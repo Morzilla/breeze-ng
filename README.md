@@ -38,7 +38,9 @@
 >
 > **Every look and setting in detail, with pictures: [NG.md](NG.md).**
 >
-> **Try it with the graphical installer:** [what it does and how to run it](NG.md#everything-at-once) (it sets up Breeze NG and, if you want, the rest of the NG desktop: Dolphin NG, the NeoLine icons, Dialog NG, all in your home folder).
+> **Try it with the graphical installer:** [what it does and how to run it](NG.md#everything-at-once) (it sets up Breeze NG and, if you want, the rest of the NG desktop: Dolphin NG, the NeoLine icons, Dialog NG, Recent Files, all in your home folder).
+>
+> <img src="ng/screenshots/installer-welcome.png" width="400" alt="The graphical installer: welcome page with a gallery"> <img src="ng/screenshots/installer-parts.png" width="400" alt="The graphical installer: the parts to install, as tiles">
 >
 > The rest of this file is the original Breeze README.
 
