@@ -33,6 +33,14 @@ TEXT = {
     "welcome_text": (
         "A different desktop for KDE Plasma 6: a file manager built around your work, a style and icons to go with it.",
         "Un desktop diverso per KDE Plasma 6: un file manager pensato per il tuo lavoro, con lo stile e le icone che lo accompagnano."),
+    "gallery": ((("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass light: your files as cards"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass dark"),
+                 ("gallery-3-recent-light.jpg", "Recent Files: what happened to your files, and with which application"),
+                 ("gallery-4-recent-dark.jpg", "Recent Files, dark: things done in one go open on their files")),
+                (("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass chiaro: i tuoi file come card"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass scuro"),
+                 ("gallery-3-recent-light.jpg", "File Recenti: cosa è successo ai tuoi file, e con quale applicazione"),
+                 ("gallery-4-recent-dark.jpg", "File Recenti, scuro: le operazioni di gruppo si aprono sui loro file"))),
     "welcome_points": (
         (("In your home folder", "Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are."),
          ("You choose the parts", "File manager, style, icons, Open/Save window, Recent Files: each one on its own."),
@@ -467,6 +475,120 @@ class Shot(QWidget):
         p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
 
 
+class Gallery(QWidget):
+    """Pictures of what gets installed, one at a time: they follow one another every few seconds, fading; a click on
+    the left or right half, the arrows drawn there, the dots or the wheel move by hand. Each has a line under it."""
+
+    def __init__(self, pictures):
+        super().__init__()
+        self.items = [(QPixmap(path), text) for path, text in pictures]
+        self.items = [(pix, text) for pix, text in self.items if not pix.isNull()]
+        self.at = 0
+        self.before = None  # the picture being left, while it fades
+        self.fade = 1.0
+        self.hover = 0  # -1 the left half, 1 the right half
+        self.scaled = {}  # (index, width, height) -> the picture at the screen's pixels
+        self.setMinimumHeight(300)
+        self.setMouseTracking(True)
+        self.turn = QTimer(self); self.turn.setInterval(5000); self.turn.timeout.connect(lambda: self.go(1))
+        self.step = QTimer(self); self.step.setInterval(16); self.step.timeout.connect(self.fading)
+        if len(self.items) > 1:
+            self.turn.start()
+
+    def go(self, by, to=None):
+        if len(self.items) < 2:
+            return
+        self.before = self.at
+        self.at = to if to is not None else (self.at + by) % len(self.items)
+        if self.at == self.before:
+            self.before = None
+            return
+        self.fade = 0.0
+        self.step.start()
+        self.turn.start()  # (a full turn of its own for the picture just chosen)
+
+    def fading(self):
+        self.fade = min(1.0, self.fade + 0.07)
+        if self.fade >= 1.0:
+            self.step.stop(); self.before = None
+        self.update()
+
+    def frame(self, pix):
+        room = QRectF(0, 0, self.width(), self.height() - 46)
+        scale = min(room.width() / pix.width(), room.height() / pix.height())
+        w, h = pix.width() * scale, pix.height() * scale
+        return QRectF((room.width() - w) / 2, (room.height() - h) / 2, w, h)
+
+    def picture(self, index, frame):
+        ratio = self.devicePixelRatioF()
+        size = QSize(max(1, round(frame.width() * ratio)), max(1, round(frame.height() * ratio)))
+        key = (index, size.width(), size.height())
+        if key not in self.scaled:
+            if len(self.scaled) > 12:
+                self.scaled.clear()
+            self.scaled[key] = self.items[index][0].scaled(size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return self.scaled[key]
+
+    def paintEvent(self, _):
+        if not self.items:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        frame = self.frame(self.items[self.at][0])
+        for index, alpha in ((self.before, 1.0 - self.fade), (self.at, self.fade if self.before is not None else 1.0)):
+            if index is None:
+                continue
+            box = self.frame(self.items[index][0])
+            clip = QPainterPath(); clip.addRoundedRect(box, 14, 14)
+            p.save(); p.setOpacity(alpha); p.setClipPath(clip)
+            scaled = self.picture(index, box)
+            p.drawPixmap(box, scaled, QRectF(scaled.rect()))
+            p.restore()
+        p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+        # the arrow of the half the pointer is on
+        if self.hover and len(self.items) > 1:
+            cx = frame.left() + 30 if self.hover < 0 else frame.right() - 30
+            cy = frame.center().y()
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(0, 0, 0, 120)); p.drawEllipse(QPointF(cx, cy), 19, 19)
+            pen = QPen(QColor("white"), 2.4); pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            d = -1 if self.hover < 0 else 1
+            arrow = QPainterPath(); arrow.moveTo(cx - 3 * d, cy - 7); arrow.lineTo(cx + 4 * d, cy); arrow.lineTo(cx - 3 * d, cy + 7)
+            p.drawPath(arrow)
+        # under the picture: what it shows, and where one is among them
+        p.setPen(QColor("#c9cdd3")); p.setFont(self.font())
+        p.drawText(QRectF(0, self.height() - 44, self.width(), 22), int(Qt.AlignmentFlag.AlignCenter), self.items[self.at][1])
+        n = len(self.items)
+        x = self.width() / 2 - (n - 1) * 9
+        for i in range(n):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#4f8fd0") if i == self.at else QColor("#4a4e56"))
+            p.drawEllipse(QPointF(x + i * 18, self.height() - 10), 4 if i == self.at else 3, 4 if i == self.at else 3)
+
+    def mouseMoveEvent(self, e):
+        hover = -1 if e.position().x() < self.width() / 2 else 1
+        if e.position().y() > self.height() - 46:
+            hover = 0
+        if hover != self.hover:
+            self.hover = hover; self.update()
+
+    def leaveEvent(self, _):
+        self.hover = 0; self.update()
+
+    def mousePressEvent(self, e):
+        if e.position().y() > self.height() - 22 and self.items:  # a dot
+            n = len(self.items)
+            first = self.width() / 2 - (n - 1) * 9
+            index = round((e.position().x() - first) / 18)
+            if 0 <= index < n:
+                self.go(0, index)
+            return
+        self.go(-1 if e.position().x() < self.width() / 2 else 1)
+
+    def wheelEvent(self, e):
+        self.go(-1 if e.angleDelta().y() > 0 else 1)
+
+
 class Tile(QFrame):
     """A part to install: its drawing, a box to tick with its name, a line about it, what kind of thing it is."""
 
@@ -602,13 +724,14 @@ class Installer(QWidget):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(14); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("welcome"), "h1"))
         v.addWidget(label(t("welcome_text"), "lede"))
-        # the desktop it installs, as large as the window allows
-        # (Dolphin NG in Aurora Glass; the older picture of the desktop where this one was not fetched)
-        picture = os.path.join(HERE, "screenshots", "welcome-aurora.png")
-        if not os.path.exists(picture):
-            picture = os.path.join(HERE, "screenshots", "01-desktop.png")
-        if os.path.exists(picture):
-            v.addWidget(Shot(picture), 1)
+        # what it installs, as large as the window allows: a few pictures that follow one another
+        shots = os.path.join(HERE, "screenshots")
+        pictures = [(os.path.join(shots, name), text) for name, text in t("gallery") if os.path.exists(os.path.join(shots, name))]
+        if not pictures and os.path.exists(os.path.join(shots, "01-desktop.png")):
+            pictures = [(os.path.join(shots, "01-desktop.png"), "")]  # (an older copy of the installer's files)
+        if pictures:
+            self.gallery = Gallery(pictures)
+            v.addWidget(self.gallery, 1)
         else:
             v.addStretch(1)
         # three things worth knowing before going on
@@ -957,6 +1080,8 @@ def main():
                 w.parts[key].blockSignals(key in ("effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
                 w.tiles[key].follow()
         w.depend(); w.summary()
+    if "--picture" in sys.argv and hasattr(w, "gallery"):  # ... on this picture of the gallery
+        w.gallery.turn.stop(); w.gallery.at = int(sys.argv[sys.argv.index("--picture") + 1]) % max(1, len(w.gallery.items))
     if "--shot" in sys.argv:  # ... saved to this file, then quit (works with QT_QPA_PLATFORM=offscreen)
         target = sys.argv[sys.argv.index("--shot") + 1]
         QTimer.singleShot(400, lambda: (w.grab().save(target), app.quit()))
