@@ -15,12 +15,12 @@ import urllib.request
 try:
     from PyQt6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal as Signal
     from PyQt6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                  QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 except ImportError:
     from PySide6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, Signal
     from PySide6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                    QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -663,14 +663,22 @@ def label(text, name=None, wrap=True):
 def installed():
     """Something of the NG desktop in the home folder (what --uninstall removes)."""
     home = os.path.expanduser("~")
-    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/share/icons/NeoLine"))
+    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/ng-recent", ".local/share/icons/NeoLine")) \
+        or os.path.exists("/usr/local/libexec/ng-fseventsd")
 
 
 class Installer(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(t("title"))
-        self.resize(1040, 940); self.setMinimumSize(1000, 900)
+        # as large as the pages are drawn for, where the screen has the room; on a smaller one the pages scroll and
+        # the buttons under them stay in reach
+        room = QApplication.primaryScreen().availableGeometry().size() if "--shot" not in sys.argv else QSize(4000, 4000)
+        if "--screen" in sys.argv:  # (to try a small screen: --screen 1366x768)
+            room = QSize(*[int(n) for n in sys.argv[sys.argv.index("--screen") + 1].split("x")])
+        room = QSize(room.width() - 20, room.height() - 60)  # (the window's frame and title bar)
+        self.setMinimumSize(min(1000, room.width()), min(900, room.height()))
+        self.resize(min(1040, room.width()), min(940, room.height()))
         self.look = "soft"
         self.proc = None
         self.relogin = False
@@ -700,9 +708,9 @@ class Installer(QWidget):
 
         self.pages = QStackedWidget()
         root.addWidget(self.pages, 1)
-        self.pages.addWidget(self.page_welcome())
-        self.pages.addWidget(self.page_parts())
-        self.pages.addWidget(self.page_look())
+        self.pages.addWidget(self.scrolling(self.page_welcome()))
+        self.pages.addWidget(self.scrolling(self.page_parts()))
+        self.pages.addWidget(self.scrolling(self.page_look()))
         self.pages.addWidget(self.page_run())
 
         nav = QHBoxLayout()
@@ -720,6 +728,14 @@ class Installer(QWidget):
         self.update_nav()
 
     # ---- pages
+    def scrolling(self, page):
+        """The page in an area that scrolls when the window is smaller than what the page needs."""
+        area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        area.setWidget(page)
+        return area
+
     def page_welcome(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(14); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("welcome"), "h1"))

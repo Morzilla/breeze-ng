@@ -210,13 +210,15 @@ uninstall() {
             ok "file change service removed, with its journal"
         else
             warn "the file change service is still installed; to remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove"
+            keep_fsevents=1 # (its sources stay, or that command would have nothing to run)
         fi
     fi
     if [ -d "$SRC/whisper.cpp" ] || [ -d "$share/ng-transcribe" ]; then
         rm -rf "$SRC/whisper.cpp" "$share/ng-transcribe"
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
-    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/ng-fsevents" "$SRC/logs"
+    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/logs"
+    [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
     rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
     ok "sources and logs removed"
 
@@ -486,10 +488,12 @@ if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     say "This system is too old for the parts that are built"
     printf '  It has Qt %s and KDE Frameworks %s; they need Qt %s and KDE Frameworks %s or later\n' "${HAVE_QT:-?}" "${HAVE_KF:-?}" "$NEED_QT" "$NEED_KF"
     printf '  (%s).\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-this distribution}")"
-    printf '  Dolphin NG, Breeze NG, Dialog NG and the KWin effects are left out: nothing of them is downloaded or built.\n'
+    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service and the KWin effects are left out:\n'
+    printf '  nothing of them is downloaded or built.\n'
     printf '  They should work on Kubuntu 26.04, Fedora 44 and later, and rolling distributions with a current Plasma.\n'
+    # (Recent Files is shown by Dolphin NG and Dialog NG: without them it and its service have no use)
     for i in "${!KEYS[@]}"; do
-        case "${KEYS[$i]}" in dolphin|breeze|dialog|effects|transcribe) PICK[$i]=0 ;; esac
+        case "${KEYS[$i]}" in dolphin|breeze|dialog|recent|fsevents|effects|transcribe) PICK[$i]=0 ;; esac
     done
     if ! any_pick; then
         echo
