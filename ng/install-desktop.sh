@@ -221,7 +221,8 @@ uninstall() {
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
     if [ -d "$HOME/.local/ng-recent" ]; then
         rm -rf "$HOME/.local/ng-recent" "$HOME/.config/plasma-workspace/env/ng-recent.sh" "$share/dbus-1/services/org.ng.Recent1.service" \
-            "$share/icons/hicolor/scalable/apps/ngfsevents.svg" \
+            "$share/icons/hicolor/scalable/apps/ngfsevents.svg" "$share/icons/hicolor/scalable/apps/ngfseventserror.svg" \
+            "$share/icons/hicolor/scalable/apps/ngfseventswarning.svg" \
             "$HOME/.config/autostart/ng-recent-status.desktop"
         ok "Recent Files removed (KDE's own list is back from the next login)"
     fi
@@ -813,7 +814,9 @@ build_recent() {
     printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh"
     printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service"
     # (the tray's icon, where the desktop looks for icons: the prefix is not among those folders)
-    [ -f "$SRC/ng-recent/data/icons/ngfsevents.svg" ] && install -Dm644 "$SRC/ng-recent/data/icons/ngfsevents.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/ngfsevents.svg"
+    for icon in "$SRC"/ng-recent/data/icons/ngfsevents*.svg; do
+        [ -f "$icon" ] && install -Dm644 "$icon" "$HOME/.local/share/icons/hicolor/scalable/apps/$(basename "$icon")"
+    done
     # (the running desktop is told that there are new icons: asked for before, a name stays "not there" for it)
     dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null || true
     if [ -x "$prefix/bin/ng-recent-status" ]; then
