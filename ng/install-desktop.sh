@@ -208,7 +208,7 @@ uninstall() {
     # 2. the parts
     local share="$HOME/.local/share"
     rm -rf "$HOME/.local/dolphin-ng" "$share/applications/dolphin-ng.desktop" "$HOME/.local/bin/dolphin-ng" \
-        "$HOME/.local/bin/ng-transcribe" "$HOME/.local/bin/ng-job" "$share/icons/hicolor/scalable/apps/dolphin-ng.svg"
+        "$HOME/.local/bin/ng-transcribe" "$HOME/.local/bin/ng-job" "$share/icons/hicolor/scalable/apps/dolphin-ng.svg" "$share/icons/hicolor/scalable/apps/dolphinng.svg"
     # Dolphin NG's toolbar file: the stock Dolphin would go on using it (it is a newer version than its own)
     grep -qs '<gui name="dolphin" version="51"' "$share/kxmlgui5/dolphin/dolphinui.rc" && rm -f "$share/kxmlgui5/dolphin/dolphinui.rc"
     ok "Dolphin NG removed"
