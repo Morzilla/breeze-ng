@@ -603,7 +603,10 @@ class Installer(QWidget):
         v.addWidget(label(t("welcome"), "h1"))
         v.addWidget(label(t("welcome_text"), "lede"))
         # the desktop it installs, as large as the window allows
-        picture = os.path.join(HERE, "screenshots", "01-desktop.png")
+        # (Dolphin NG in Aurora Glass; the older picture of the desktop where this one was not fetched)
+        picture = os.path.join(HERE, "screenshots", "welcome-aurora.png")
+        if not os.path.exists(picture):
+            picture = os.path.join(HERE, "screenshots", "01-desktop.png")
         if os.path.exists(picture):
             v.addWidget(Shot(picture), 1)
         else:
