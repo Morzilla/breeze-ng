@@ -835,7 +835,7 @@ class Installer(QWidget):
         except Exception:
             pass
         service_tags = (("tag_unavailable", "tagsys"),) if self.fsevents_no else (("tag_optional", "tag"), ("tag_system", "tagsys"))
-        tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_home", "tag"),), None), ("icons", (("tag_home", "tag"),), None),
+        tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_recommended", "tagrec"), ("tag_home", "tag")), None), ("icons", (("tag_home", "tag"),), None),
                  ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
                  ("fsevents", service_tags, None),
                  ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
