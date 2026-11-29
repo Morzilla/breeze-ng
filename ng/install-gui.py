@@ -81,6 +81,7 @@ TEXT = {
     "tag_home": ("in your home", "nella home"),
     "tag_system": ("system-wide", "di sistema"),
     "tag_new": ("new", "nuovo"),
+    "tag_recommended": ("recommended", "consigliata"),
     "tag_optional": ("optional", "a scelta"),
     "tag_third": ("third party", "di terze parti"),
     "tag_size": ("550 MB", "550 MB"),
@@ -197,6 +198,7 @@ QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
 QFrame#tile QLabel#tag { background: #363a41; color: #a9adb5; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
 QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
@@ -770,7 +772,7 @@ class Installer(QWidget):
         tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_home", "tag"),), None), ("icons", (("tag_home", "tag"),), None),
                  ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
                  ("fsevents", (("tag_optional", "tag"), ("tag_system", "tagsys")), None),
-                 ("effects", (("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
+                 ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
                  ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
         grid = QGridLayout(); grid.setSpacing(12)
         self.parts = {}
