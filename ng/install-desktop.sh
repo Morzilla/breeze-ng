@@ -814,6 +814,8 @@ build_recent() {
     printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service"
     # (the tray's icon, where the desktop looks for icons: the prefix is not among those folders)
     [ -f "$SRC/ng-recent/data/icons/ngfsevents.svg" ] && install -Dm644 "$SRC/ng-recent/data/icons/ngfsevents.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/ngfsevents.svg"
+    # (the running desktop is told that there are new icons: asked for before, a name stays "not there" for it)
+    dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null || true
     if [ -x "$prefix/bin/ng-recent-status" ]; then
         sed "s|^Exec=.*|Exec=$prefix/bin/ng-recent-status|" "$SRC/ng-recent/data/ng-recent-status.desktop" > "$HOME/.config/autostart/ng-recent-status.desktop"
     else
