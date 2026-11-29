@@ -8,19 +8,20 @@ It draws itself (Fusion + its own colours), because the theme it installs is not
 Start it with install-gui.sh, which finds a Python with Qt bindings and falls back to the text installer.
 """
 import os
+import re
 import shutil
 import sys
 import urllib.request
 
 try:
-    from PyQt6.QtCore import QProcess, QProcessEnvironment, QRectF, QSize, Qt, QUrl, pyqtSignal as Signal
+    from PyQt6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal as Signal
     from PyQt6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                  QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 except ImportError:
-    from PySide6.QtCore import QProcess, QProcessEnvironment, QRectF, QSize, Qt, QUrl, Signal
+    from PySide6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, Signal
     from PySide6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                    QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,10 +32,23 @@ TEXT = {
     "title": ("NG desktop installer", "Installazione del desktop NG"),
     "welcome": ("Welcome", "Benvenuto"),
     "welcome_text": (
-        "This installs a different look for KDE Plasma 6, made of three parts that go together. "
-        "Everything goes into your home folder: your distribution's Dolphin and Breeze are not touched.",
-        "Questo programma installa un aspetto diverso per KDE Plasma 6, fatto di tre parti che vanno insieme. "
-        "Tutto finisce nella tua cartella home: il Dolphin e il Breeze della distribuzione non vengono toccati."),
+        "A different desktop for KDE Plasma 6: a file manager built around your work, a style and icons to go with it.",
+        "Un desktop diverso per KDE Plasma 6: un file manager pensato per il tuo lavoro, con lo stile e le icone che lo accompagnano."),
+    "gallery": ((("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass light: your files as cards"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass dark"),
+                 ("gallery-3-recent-light.jpg", "Recent Files: what happened to your files, and with which application"),
+                 ("gallery-4-recent-dark.jpg", "Recent Files, dark: things done in one go open on their files")),
+                (("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass chiaro: i tuoi file come card"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass scuro"),
+                 ("gallery-3-recent-light.jpg", "File Recenti: cosa è successo ai tuoi file, e con quale applicazione"),
+                 ("gallery-4-recent-dark.jpg", "File Recenti, scuro: le operazioni di gruppo si aprono sui loro file"))),
+    "welcome_points": (
+        (("In your home folder", "Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are."),
+         ("You choose the parts", "File manager, style, icons, Open/Save window, Recent Files: each one on its own."),
+         ("One click to go back", "Uninstall removes everything and puts Breeze back.")),
+        (("Nella tua home", "Niente della distribuzione viene sostituito: il suo Dolphin e il suo Breeze restano come sono."),
+         ("Scegli tu le parti", "File manager, stile, icone, finestra Apri/Salva, File Recenti: ognuna per conto suo."),
+         ("Un clic per tornare indietro", "Disinstalla toglie tutto e rimette Breeze."))),
     "notice": (
         "Dolphin NG and Breeze NG are GPL forks of KDE software, not affiliated with KDE. NeoLine and this installer are MIT. "
         "No warranty of any kind. Building needs development packages: installing them asks for your password once.",
@@ -42,26 +56,60 @@ TEXT = {
         "Nessuna garanzia. Per compilare servono i pacchetti di sviluppo: installarli chiede la password una volta."),
     "parts": ("What to install", "Cosa installare"),
     "dolphin": ("Dolphin NG", "Dolphin NG"),
-    "dolphin_d": ("The file manager: cards view, quick actions, glass sidebar, previews", "Il file manager: vista a card, azioni rapide, pannello a vetro, anteprime"),
+    "dolphin_d": ("The file manager: cards, quick actions, previews", "Il file manager: card, azioni rapide, anteprime"),
     "breeze": ("Breeze NG", "Breeze NG"),
-    "breeze_d": ("Widget style and window decoration, no separator lines, joined menus", "Stile dei controlli e decorazione delle finestre, senza linee, menu uniti"),
+    "breeze_d": ("The style of the controls and of the windows", "Lo stile dei controlli e delle finestre"),
     "icons": ("NeoLine icons", "Icone NeoLine"),
-    "icons_d": ("Outline icon theme in three variants", "Tema di icone a contorno in tre varianti"),
+    "icons_d": ("Outline icons, in three variants", "Icone a contorno, in tre varianti"),
     "dialog": ("Dialog NG", "Dialog NG"),
-    "dialog_d": ("The file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar",
-                 "La finestra di scelta file di ogni app KDE, come Dolphin NG: righe, anteprima al volo, filtri, barra in vetro"),
-    "effects": ("Blur and rounded corners", "Blur e angoli arrotondati"),
-    "effects_d": ("Better Blur DX and KDE Rounded Corners: external projects, installed system-wide. Details when you tick it.",
-                  "Better Blur DX e KDE Rounded Corners: progetti esterni, installati a livello di sistema. Dettagli quando lo spunti."),
+    "dialog_d": ("The Open/Save window of every application", "La finestra Apri/Salva di ogni applicazione"),
+    "recent": ("Recent Files", "File Recenti"),
+    "recent_d": ("What happened to your files, and with which application", "Cosa è successo ai tuoi file, e con quale applicazione"),
+    "fsevents": ("In real time", "In tempo reale"),
+    "fsevents_d": ("Sees what changes anywhere in the home, also with every program closed", "Vede cosa cambia in tutta la home, anche a programmi chiusi"),
+    "fsevents_needs": ("Needs Recent Files", "Richiede i File Recenti"),
+    "fsevents_title": ("In real time: what you are switching on", "In tempo reale: cosa stai accendendo"),
+    "fsevents_facts": (
+        ("✓", "It adds lines such as <b>\"Modified with GIMP\"</b> and <b>\"Downloaded with Firefox\"</b> to Recent Files, anywhere in the home folder."),
+        ("✓", "It sees the <b>names</b> of the files that change. <b>Never what is in them.</b> Its journal lasts 14 days and each user gets only their own."),
+        ("!", "It is a service that runs all the time, as administrator, and is installed outside the home folder: <b>your password is asked a second time</b>."),
+        ("!", "It is new, tried on a few machines. Without it Recent Files works all the same, from the dates of the files.")),
+    "fsevents_facts_it": (
+        ("✓", "Aggiunge ai File Recenti righe come <b>\"Modificato con GIMP\"</b> e <b>\"Scaricato con Firefox\"</b>, a qualsiasi profondità della home."),
+        ("✓", "Vede i <b>nomi</b> dei file che cambiano. <b>Mai il contenuto.</b> Il diario dura 14 giorni e ogni utente riceve solo il suo."),
+        ("!", "È un servizio che gira sempre, come amministratore, e si installa fuori dalla home: <b>la password viene chiesta una seconda volta</b>."),
+        ("!", "È nuovo, provato su poche macchine. Senza, i File Recenti funzionano lo stesso dalle date dei file.")),
+    "tag_home": ("in your home", "nella home"),
+    "tag_system": ("system-wide", "di sistema"),
+    "tag_new": ("new", "nuovo"),
+    "tag_recommended": ("recommended", "consigliata"),
+    "tag_optional": ("optional", "a scelta"),
+    "tag_third": ("third party", "di terze parti"),
+    "tag_size": ("550 MB", "550 MB"),
+    "third_effects": ("<b>Third-party projects:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a> and "
+                      "<a style=\"color:#8ab8ee\" href=\"https://github.com/matinlotfali/KDE-Rounded-Corners\">KDE Rounded Corners</a>. For problems with them, ask their authors.",
+                      "<b>Progetti di terze parti:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a> e "
+                      "<a style=\"color:#8ab8ee\" href=\"https://github.com/matinlotfali/KDE-Rounded-Corners\">KDE Rounded Corners</a>. Per problemi con loro, rivolgiti a chi li fa."),
+    "third_transcribe": ("<b>Third-party projects:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/ggml-org/whisper.cpp\">whisper.cpp</a> and "
+                         "<a style=\"color:#8ab8ee\" href=\"https://github.com/openai/whisper\">OpenAI's Whisper model</a>. For problems with them, ask their authors.",
+                         "<b>Progetti di terze parti:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/ggml-org/whisper.cpp\">whisper.cpp</a> e "
+                         "<a style=\"color:#8ab8ee\" href=\"https://github.com/openai/whisper\">il modello Whisper di OpenAI</a>. Per problemi con loro, rivolgiti a chi li fa."),
+    "sum_home": ("%d in your home", "%d nella home"),
+    "sum_system": ("%d system-wide", "%d nel sistema"),
+    "sum_pw0": ("no password asked", "la password non viene chiesta"),
+    "sum_pw1": ("password asked once", "password una volta"),
+    "sum_pwn": ("password asked %d times", "password %d volte"),
+    "step_names": (("Welcome", "What to install", "Look", "Installation"), ("Benvenuto", "Cosa installare", "Aspetto", "Installazione")),
+    "effects": ("Blur and corners", "Blur e angoli"),
+    "effects_d": ("Blur behind the windows and rounded corners", "Sfocatura dietro le finestre e angoli arrotondati"),
     "effects_n": ("Better Blur DX and KDE Rounded Corners, for the look of the screenshots. They are external projects, not part of this one: "
                   "they are built from their own repositories and installed system-wide (your password is asked). "
                   "For problems with them, refer to github.com/xarblu/kwin-effects-better-blur-dx and github.com/matinlotfali/KDE-Rounded-Corners.",
                   "Better Blur DX e KDE Rounded Corners, per l'aspetto degli screenshot. Sono progetti esterni, non fanno parte di questo: "
                   "vengono compilati dai loro repository e installati a livello di sistema (viene chiesta la password). "
                   "Per problemi con loro, fai riferimento a github.com/xarblu/kwin-effects-better-blur-dx e github.com/matinlotfali/KDE-Rounded-Corners."),
-    "transcribe": ("Transcription (speech to text)", "Trascrizione (dalla voce al testo)"),
-    "transcribe_d": ("Offline speech to text for Dolphin NG (whisper.cpp and a 550 MB model). Details when you tick it.",
-                     "Dalla voce al testo, offline, per Dolphin NG (whisper.cpp e un modello da 550 MB). Dettagli quando lo spunti."),
+    "transcribe": ("Transcription", "Trascrizione"),
+    "transcribe_d": ("Speech to text, offline, for Dolphin NG's \"Transcribe\"", "Dalla voce al testo, offline, per \"Trascrivi\" di Dolphin NG"),
     "transcribe_n": ("For the \"Transcribe\" action of Dolphin NG, on audio and video files. It builds whisper.cpp (MIT) and downloads "
                      "OpenAI's Whisper large-v3-turbo model (MIT) from Hugging Face: about 550 MB, 1 GB of disk. It runs only on this "
                      "computer, nothing is uploaded; it uses the processor, about as long as the recording. Transcripts can be wrong "
@@ -90,7 +138,7 @@ TEXT = {
     "ic_colour": ("Everything in the colour of its kind", "Tutto nel colore della sua categoria"),
     "ic_yellow": ("Yellow places, file types in colour", "Luoghi gialli, tipi di file a colori"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
-    "deps": ("Install the build dependencies (asks for your password)", "Installa le dipendenze di compilazione (chiede la password)"),
+    "deps": ("Install the build dependencies", "Installa le dipendenze di compilazione"),
     "jobs": ("Parallel compile jobs:", "Processi di compilazione:"),
     "back": ("Back", "Indietro"),
     "next": ("Next", "Avanti"),
@@ -132,8 +180,34 @@ TEXT = {
 }
 
 
+# The window follows the desktop: dark where the colour scheme is dark, light where it is light. Everything is
+# written in its dark colours; on a light desktop each one is exchanged for its light counterpart from this table.
+LIGHT = False
+TO_LIGHT = {
+    "#1f2125": "#f3f4f6", "#dfdfdf": "#24272c", "#9ea2a8": "#5d636b", "#7f848b": "#737981",  # ground, text, dimmer text
+    "#3a3324": "#fbf1d5", "#f0d79a": "#6b5210", "#33301f": "#fbf3d9", "#e6dcc0": "#4f4526", "#e9c46a": "#8a6400",  # notices
+    "#292c31": "#ffffff", "#33373d": "#dcdfe4", "#26292e": "#ffffff", "#30343a": "#dcdfe4", "#3d4249": "#cfd3d9",  # sheets, buttons
+    "#4f8fd0": "#2f7fd0", "#2a3340": "#e6f0fb", "#2f5f93": "#2f6fb5", "#3a71ab": "#3a7dc6", "#3f7fc0": "#2f7fd0",  # accent
+    "#363a41": "#e6e8ec", "#a9adb5": "#555b63", "#213a2c": "#dcf3e3", "#7fd6a0": "#1c7a42", "#25354a": "#dbe9f9", "#8ab8ee": "#1f66b5",  # tags
+    "#c9cdd3": "#3f444b", "#8a8f97": "#6a7078", "#6f737a": "#a0a5ac", "#7fb4ea": "#1f66b5", "#3a3e45": "#cdd1d7",
+    "#17181b": "#ffffff", "#2c2f34": "#d9dce1", "#b9bdc3": "#3f444b",  # the log
+    "#5a6069": "#9aa0a8", "#2b2e33": "#ffffff", "#c5c9cf": "#4a5058", "#4a4e56": "#c3c7cd",  # tick boxes, arrows, dots
+}
+
+
+def c(colour):
+    """A colour written for the dark window, as it is on the desktop's colour scheme."""
+    return TO_LIGHT.get(colour.lower(), colour) if LIGHT else colour
+
+
+def themed(text):
+    """A text with colours in it (a style sheet, rich text), each exchanged like c() does."""
+    return re.sub(r"#[0-9a-fA-F]{6}\b", lambda m: c(m.group()), text) if LIGHT else text
+
+
 def t(key):
-    return TEXT[key][1 if IT else 0]
+    text = TEXT[key][1 if IT else 0]
+    return themed(text) if isinstance(text, str) else text
 
 
 STYLE = """
@@ -146,6 +220,26 @@ QLabel#warn { background: #3a3324; color: #f0d79a; border-radius: 10px; padding:
 QFrame#card { background: #292c31; border: 1px solid #33373d; border-radius: 12px; }
 QFrame#card[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#card QLabel, QFrame#card QCheckBox { background: transparent; }
+QFrame#card QLabel#iconstrip { background: #25272b; border-radius: 9px; padding: 7px 14px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #3d4249; border-radius: 4px; min-height: 30px; margin: 0 2px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QFrame#tile { background: #292c31; border: 1px solid #33373d; border-radius: 14px; }
+QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
+QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
+QFrame#tile QLabel#tag { background: #363a41; color: #a9adb5; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
+QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
+QLabel#lede { font-size: 12.5pt; color: #c9cdd3; }
+QFrame#point { background: #26292e; border: 1px solid #30343a; border-radius: 12px; }
+QFrame#point QLabel { background: transparent; }
+QLabel#pointt { font-weight: 600; }
+QLabel#stepoff { background: #292c31; color: #8a8f97; border-radius: 12px; padding: 0 11px; font-size: 9pt; }
+QLabel#stepon { background: #2f5f93; color: white; border-radius: 12px; padding: 0 11px; font-size: 9pt; font-weight: 600; }
 QPushButton { background: #33373d; border: 0; border-radius: 9px; padding: 8px 20px; }
 QPushButton:hover { background: #3d4249; }
 QPushButton:disabled { color: #6f737a; background: #292c31; }
@@ -263,8 +357,8 @@ class Check(QCheckBox):
         side = 20
         box = QRectF(1, (self.height() - side) / 2, side, side)
         on = self.isChecked()
-        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor("#5a6069"), 1.4))
-        p.setBrush(QColor("#3f7fc0") if on else QColor("#2b2e33"))
+        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor(c("#5a6069")), 1.4))
+        p.setBrush(QColor(c("#3f7fc0")) if on else QColor(c("#2b2e33")))
         p.drawRoundedRect(box, 6, 6)
         if on:
             tick = QPainterPath()
@@ -274,11 +368,11 @@ class Check(QCheckBox):
             pen = QPen(QColor("white"), 2.1)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(tick)
-        p.setPen(QColor("#dfdfdf") if self.isEnabled() else QColor("#6f737a"))
+        p.setPen(QColor(c("#dfdfdf")) if self.isEnabled() else QColor(c("#6f737a")))
         p.setFont(self.font())
         p.drawText(QRectF(side + 11, 0, self.width() - side - 11, self.height()), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
         if self.hasFocus():
-            p.setPen(QPen(QColor("#4f8fd0"), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
+            p.setPen(QPen(QColor(c("#4f8fd0")), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
 
     def sizeHint(self):
         fm = self.fontMetrics()
@@ -297,12 +391,289 @@ class Combo(QComboBox):
         super().paintEvent(e)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor("#c5c9cf"), 1.8)
+        pen = QPen(QColor(c("#c5c9cf")), 1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         p.setPen(pen)
         cx, cy = self.width() - 16, self.height() / 2
         path = QPainterPath(); path.moveTo(cx - 4.5, cy - 2); path.lineTo(cx, cy + 2.5); path.lineTo(cx + 4.5, cy - 2)
         p.drawPath(path)
+
+
+# A small drawing for each part, made of plain shapes on a 160 x 90 sheet: what the part is, at a glance. Shapes, not
+# screenshots: they stay readable at this size and do not age with the interface.
+#   ("r", x, y, w, h, radius, colour[, opacity])   a rounded rectangle
+#   ("c", cx, cy, r, colour)                       a disc
+#   ("o", cx, cy, r, colour, width)                a ring
+#   ("p", ((x, y), ...), colour, width)            a line through points
+INK = {"ground": "#232838", "S": "#323849", "L": "#56607a", "F": "#414960", "a": "#8ab8ee", "b": "#e08aa8", "c": "#a996f0", "d": "#7fd3a0", "e": "#e6b25c"}
+INK_LIGHT = {"ground": "#e9edf6", "S": "#ffffff", "L": "#9aa5bd", "F": "#cdd5e4", "a": "#4a90e0", "b": "#d9608a", "c": "#8a70e0", "d": "#3fae6e", "e": "#d9982e"}
+
+
+def ink(name):
+    return (INK_LIGHT if LIGHT else INK)[name]
+
+ART = {
+    "dolphin": [("r", 14, 12, 132, 66, 7, "S"), ("r", 14, 12, 34, 66, 7, "F")] + [("r", 20, 22 + i * 11, 22, 5, 2.5, "L") for i in range(4)]
+    + [("r", 56 + i * 29, 22, 24, 22, 4, "abc"[i]) for i in range(3)] + [("r", 56 + i * 29, 47, 24, 4, 2, "L") for i in range(3)]
+    + [("r", 56 + i * 29, 56, 24, 14, 4, "F") for i in range(3)],
+    "breeze": [("r", 22, 14, 116, 62, 10, "S"), ("c", 126, 24, 3.5, "b"), ("c", 115, 24, 3.5, "L"), ("r", 32, 20, 40, 7, 3.5, "F"),
+               ("r", 32, 38, 26, 12, 6, "a"), ("c", 52, 44, 4.5, "S"), ("r", 66, 42, 60, 4, 2, "F"), ("r", 66, 42, 34, 4, 2, "a"), ("c", 100, 44, 5, "a"),
+               ("r", 32, 58, 38, 11, 5.5, "a"), ("r", 76, 58, 38, 11, 5.5, "F")],
+    "icons": [("p", ((26, 34), (26, 57), (31, 62), (58, 62), (63, 57), (63, 39), (58, 34), (45, 34), (40, 29), (31, 29), (26, 34)), "a", 3),
+              ("p", ((77, 29), (93, 29), (102, 38), (102, 62), (77, 62), (77, 29)), "c", 3), ("p", ((93, 29), (93, 38), (102, 38)), "c", 3),
+              ("o", 124, 46, 13, "b", 3), ("p", ((124, 39), (124, 47), (129, 50)), "b", 3)],
+    "dialog": [("r", 18, 10, 124, 70, 8, "S"), ("r", 18, 10, 30, 70, 8, "F")] + [("r", 54, 18 + i * 13, 82, 10, 4, "a" if i == 1 else "F") for i in range(3)]
+    + [("r", 54, 60, 50, 9, 4, "F"), ("r", 108, 60, 28, 9, 4.5, "a")],
+    "recent": [("c", 34, 45, 17, "S"), ("o", 34, 45, 17, "a", 3), ("p", ((34, 35), (34, 46), (41, 50)), "a", 3), ("p", ((66, 20), (66, 72)), "L", 2),
+               ("c", 66, 26, 4.5, "d"), ("r", 76, 22, 62, 8, 4, "S"), ("c", 66, 44, 4.5, "a"), ("r", 76, 40, 46, 8, 4, "S"), ("c", 66, 62, 4.5, "e"), ("r", 76, 58, 70, 8, 4, "S")],
+    "fsevents": [("r", 16, 30, 26, 22, 5, "F"), ("r", 118, 30, 26, 22, 5, "F"), ("r", 67, 58, 26, 20, 5, "F"),
+                 ("p", ((10, 44), (40, 44), (48, 26), (60, 62), (70, 38), (78, 50), (100, 50), (108, 40), (118, 50), (150, 50)), "e", 3), ("c", 136, 20, 6, "b"), ("o", 136, 20, 10, "b", 1.5)],
+    "effects": [("c", 52, 40, 22, "b"), ("r", 84, 20, 42, 42, 6, "a"), ("r", 40, 34, 84, 44, 14, "S", 0.78), ("r", 52, 46, 40, 6, 3, "L"), ("r", 52, 58, 60, 6, 3, "F")],
+    "transcribe": [("r", 20 + i * 8, 45 - h / 2, 4, h, 2, "c") for i, h in enumerate((8, 18, 30, 14, 24, 10, 20))]
+    + [("p", ((80, 45), (90, 45)), "L", 2.5), ("p", ((86, 41), (90, 45), (86, 49)), "L", 2.5), ("r", 98, 26, 46, 38, 6, "S")]
+    + [("r", 104, 33 + i * 9, w, 4, 2, "L") for i, w in enumerate((34, 26, 30))],
+}
+
+
+class Art(QWidget):
+    """The drawing of a part, at the top of its tile; dimmed while the part is off."""
+
+    def __init__(self, key):
+        super().__init__()
+        self.shapes = ART.get(key, [])
+        self.on = True
+        self.setFixedHeight(92)
+
+    def set_on(self, on):
+        self.on = bool(on)
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # (the tile's round corners at the top; square where the text begins)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(1, 1, self.width() - 2, self.height() + 14), 13, 13)
+        p.setClipPath(clip)
+        p.fillRect(self.rect(), QColor(ink("ground")))
+        scale = min(self.width() / 160, self.height() / 90)
+        p.translate((self.width() - 160 * scale) / 2, (self.height() - 90 * scale) / 2)
+        p.scale(scale, scale)
+        p.setOpacity(1.0 if self.on else 0.38)
+        for shape in self.shapes:
+            kind = shape[0]
+            if kind == "r":
+                _, x, y, w, h, radius, colour, *rest = shape
+                p.save()
+                if rest:
+                    p.setOpacity(p.opacity() * rest[0])
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawRoundedRect(QRectF(x, y, w, h), radius, radius)
+                p.restore()
+            elif kind == "c":
+                _, cx, cy, r, colour = shape
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawEllipse(QPointF(cx, cy), r, r)
+            else:
+                pen = QPen(QColor(ink(shape[-2])), shape[-1])
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
+                if kind == "o":
+                    p.drawEllipse(QPointF(shape[1], shape[2]), shape[3], shape[3])
+                else:
+                    path = QPainterPath()
+                    points = shape[1]
+                    path.moveTo(*points[0])
+                    for point in points[1:]:
+                        path.lineTo(*point)
+                    p.drawPath(path)
+
+
+class Shot(QWidget):
+    """A picture that fills the room it is given: scaled to it with its proportions, sharp on a dense screen, with
+    round corners and a faint edge."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.picture = QPixmap(path)
+        self.setMinimumHeight(260)
+
+    def paintEvent(self, _):
+        if self.picture.isNull():
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        scale = min(self.width() / self.picture.width(), self.height() / self.picture.height())
+        w, h = self.picture.width() * scale, self.picture.height() * scale
+        frame = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+        # (scaled once to the pixels of the screen: drawn smaller by the painter it came out soft)
+        ratio = self.devicePixelRatioF()
+        scaled = self.picture.scaled(QSize(max(1, round(w * ratio)), max(1, round(h * ratio))), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        clip = QPainterPath(); clip.addRoundedRect(frame, 14, 14)
+        p.setClipPath(clip)
+        p.drawPixmap(frame, scaled, QRectF(scaled.rect()))
+        p.setClipping(False)
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+
+
+class Gallery(QWidget):
+    """Pictures of what gets installed, one at a time: they follow one another every few seconds, fading; a click on
+    the left or right half, the arrows drawn there, the dots or the wheel move by hand. Each has a line under it."""
+
+    def __init__(self, pictures):
+        super().__init__()
+        self.items = [(QPixmap(path), text) for path, text in pictures]
+        self.items = [(pix, text) for pix, text in self.items if not pix.isNull()]
+        self.at = 0
+        self.before = None  # the picture being left, while it fades
+        self.fade = 1.0
+        self.hover = 0  # -1 the left half, 1 the right half
+        self.scaled = {}  # (index, width, height) -> the picture at the screen's pixels
+        self.setMinimumHeight(300)
+        self.setMouseTracking(True)
+        self.turn = QTimer(self); self.turn.setInterval(5000); self.turn.timeout.connect(lambda: self.go(1))
+        self.step = QTimer(self); self.step.setInterval(16); self.step.timeout.connect(self.fading)
+        if len(self.items) > 1:
+            self.turn.start()
+
+    def go(self, by, to=None):
+        if len(self.items) < 2:
+            return
+        self.before = self.at
+        self.at = to if to is not None else (self.at + by) % len(self.items)
+        if self.at == self.before:
+            self.before = None
+            return
+        self.fade = 0.0
+        self.step.start()
+        self.turn.start()  # (a full turn of its own for the picture just chosen)
+
+    def fading(self):
+        self.fade = min(1.0, self.fade + 0.07)
+        if self.fade >= 1.0:
+            self.step.stop(); self.before = None
+        self.update()
+
+    def frame(self, pix):
+        room = QRectF(0, 0, self.width(), self.height() - 46)
+        scale = min(room.width() / pix.width(), room.height() / pix.height())
+        w, h = pix.width() * scale, pix.height() * scale
+        return QRectF((room.width() - w) / 2, (room.height() - h) / 2, w, h)
+
+    def picture(self, index, frame):
+        ratio = self.devicePixelRatioF()
+        size = QSize(max(1, round(frame.width() * ratio)), max(1, round(frame.height() * ratio)))
+        key = (index, size.width(), size.height())
+        if key not in self.scaled:
+            if len(self.scaled) > 12:
+                self.scaled.clear()
+            self.scaled[key] = self.items[index][0].scaled(size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return self.scaled[key]
+
+    def paintEvent(self, _):
+        if not self.items:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        frame = self.frame(self.items[self.at][0])
+        for index, alpha in ((self.before, 1.0 - self.fade), (self.at, self.fade if self.before is not None else 1.0)):
+            if index is None:
+                continue
+            box = self.frame(self.items[index][0])
+            clip = QPainterPath(); clip.addRoundedRect(box, 14, 14)
+            p.save(); p.setOpacity(alpha); p.setClipPath(clip)
+            scaled = self.picture(index, box)
+            p.drawPixmap(box, scaled, QRectF(scaled.rect()))
+            p.restore()
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+        # the arrow of the half the pointer is on
+        if self.hover and len(self.items) > 1:
+            cx = frame.left() + 30 if self.hover < 0 else frame.right() - 30
+            cy = frame.center().y()
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(0, 0, 0, 120)); p.drawEllipse(QPointF(cx, cy), 19, 19)
+            pen = QPen(QColor("white"), 2.4); pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            d = -1 if self.hover < 0 else 1
+            arrow = QPainterPath(); arrow.moveTo(cx - 3 * d, cy - 7); arrow.lineTo(cx + 4 * d, cy); arrow.lineTo(cx - 3 * d, cy + 7)
+            p.drawPath(arrow)
+        # under the picture: what it shows, and where one is among them
+        p.setPen(QColor(c("#c9cdd3"))); p.setFont(self.font())
+        p.drawText(QRectF(0, self.height() - 44, self.width(), 22), int(Qt.AlignmentFlag.AlignCenter), self.items[self.at][1])
+        n = len(self.items)
+        x = self.width() / 2 - (n - 1) * 9
+        for i in range(n):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(c("#4f8fd0")) if i == self.at else QColor(c("#4a4e56")))
+            p.drawEllipse(QPointF(x + i * 18, self.height() - 10), 4 if i == self.at else 3, 4 if i == self.at else 3)
+
+    def mouseMoveEvent(self, e):
+        hover = -1 if e.position().x() < self.width() / 2 else 1
+        if e.position().y() > self.height() - 46:
+            hover = 0
+        if hover != self.hover:
+            self.hover = hover; self.update()
+
+    def leaveEvent(self, _):
+        self.hover = 0; self.update()
+
+    def mousePressEvent(self, e):
+        if e.position().y() > self.height() - 22 and self.items:  # a dot
+            n = len(self.items)
+            first = self.width() / 2 - (n - 1) * 9
+            index = round((e.position().x() - first) / 18)
+            if 0 <= index < n:
+                self.go(0, index)
+            return
+        self.go(-1 if e.position().x() < self.width() / 2 else 1)
+
+    def wheelEvent(self, e):
+        self.go(-1 if e.angleDelta().y() > 0 else 1)
+
+
+class Tile(QFrame):
+    """A part to install: its drawing, a box to tick with its name, a line about it, what kind of thing it is."""
+
+    def __init__(self, key, tags, third=None):
+        super().__init__()
+        self.setObjectName("tile")
+        self.setProperty("selected", False)
+        self.key = key
+        outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+        self.art = Art(key)
+        outer.addWidget(self.art)
+        body = QVBoxLayout(); body.setContentsMargins(12, 9, 12, 12); body.setSpacing(3)
+        self.box = Check(t(key)); f = self.box.font(); f.setBold(True); self.box.setFont(f)
+        self.box.setMinimumHeight(26)
+        body.addWidget(self.box)
+        self.text = label(t(key + "_d"), "dim"); self.text.setContentsMargins(31, 0, 0, 0)
+        # (a wrapped label asks for one line: given the room of two, or the tile cuts its second)
+        self.text.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.text.setMinimumHeight(2 * self.text.fontMetrics().lineSpacing() + 2)
+        body.addWidget(self.text)
+        row = QHBoxLayout(); row.setContentsMargins(31, 3, 0, 0); row.setSpacing(5)
+        for name, kind in tags:
+            row.addWidget(label(t(name), kind, False))
+        row.addStretch()
+        body.addLayout(row)
+        if third:
+            # (somebody else's project: said in so many words, with where it lives)
+            note = label(t(third), "third"); note.setContentsMargins(31, 4, 0, 0)
+            note.setTextFormat(Qt.TextFormat.RichText); note.setOpenExternalLinks(True)
+            note.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            note.setMinimumHeight(4 * note.fontMetrics().lineSpacing() + 2)
+            body.addWidget(note)
+        body.addStretch(1)
+        outer.addLayout(body, 1)
+        self.box.toggled.connect(self.follow)
+
+    def follow(self, on=None):
+        on = self.box.isChecked() and self.box.isEnabled()
+        self.setProperty("selected", on)
+        self.style().unpolish(self); self.style().polish(self)
+        self.art.set_on(on)
+
+    def mousePressEvent(self, e):
+        if self.box.isEnabled():
+            self.box.toggle()
 
 
 class Card(QFrame):
@@ -332,14 +703,22 @@ def label(text, name=None, wrap=True):
 def installed():
     """Something of the NG desktop in the home folder (what --uninstall removes)."""
     home = os.path.expanduser("~")
-    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/share/icons/NeoLine"))
+    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/ng-recent", ".local/share/icons/NeoLine")) \
+        or os.path.exists("/usr/local/libexec/ng-fseventsd")
 
 
 class Installer(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(t("title"))
-        self.resize(880, 760); self.setMinimumSize(860, 740)
+        # as large as the pages are drawn for, where the screen has the room; on a smaller one the pages scroll and
+        # the buttons under them stay in reach
+        room = QApplication.primaryScreen().availableGeometry().size() if "--shot" not in sys.argv else QSize(4000, 4000)
+        if "--screen" in sys.argv:  # (to try a small screen: --screen 1366x768)
+            room = QSize(*[int(n) for n in sys.argv[sys.argv.index("--screen") + 1].split("x")])
+        room = QSize(room.width() - 20, room.height() - 60)  # (the window's frame and title bar)
+        self.setMinimumSize(min(1000, room.width()), min(900, room.height()))
+        self.resize(min(1040, room.width()), min(940, room.height()))
         self.look = "soft"
         self.proc = None
         self.relogin = False
@@ -360,13 +739,18 @@ class Installer(QWidget):
         titles.addWidget(label("Dolphin NG · Breeze NG · NeoLine", "h2", False))
         titles.addWidget(label(t("credits"), "small", False))
         head.addLayout(titles); head.addStretch()
+        # where one is: the four pages by name
+        self.steps = []
+        for name in t("step_names"):
+            pill = label(name, "stepoff", False); pill.setFixedHeight(24)
+            self.steps.append(pill); head.addWidget(pill)
         root.addLayout(head)
 
         self.pages = QStackedWidget()
         root.addWidget(self.pages, 1)
-        self.pages.addWidget(self.page_welcome())
-        self.pages.addWidget(self.page_parts())
-        self.pages.addWidget(self.page_look())
+        self.pages.addWidget(self.scrolling(self.page_welcome()))
+        self.pages.addWidget(self.scrolling(self.page_parts()))
+        self.pages.addWidget(self.scrolling(self.page_look()))
         self.pages.addWidget(self.page_run())
 
         nav = QHBoxLayout()
@@ -384,45 +768,113 @@ class Installer(QWidget):
         self.update_nav()
 
     # ---- pages
+    def scrolling(self, page):
+        """The page in an area that scrolls when the window is smaller than what the page needs."""
+        area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        area.setWidget(page)
+        return area
+
     def page_welcome(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(14); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("welcome"), "h1"))
-        v.addWidget(label(t("welcome_text")))
-        shot = QLabel()
-        pix = QPixmap(os.path.join(HERE, "screenshots", "01-desktop.png"))
-        if not pix.isNull():
-            shot.setPixmap(pix.scaled(QSize(700, 290), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            shot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            v.addWidget(shot, 1)
+        v.addWidget(label(t("welcome_text"), "lede"))
+        # what it installs, as large as the window allows: a few pictures that follow one another
+        shots = os.path.join(HERE, "screenshots")
+        pictures = [(os.path.join(shots, name), text) for name, text in t("gallery") if os.path.exists(os.path.join(shots, name))]
+        if not pictures and os.path.exists(os.path.join(shots, "01-desktop.png")):
+            pictures = [(os.path.join(shots, "01-desktop.png"), "")]  # (an older copy of the installer's files)
+        if not LIGHT:  # (on a dark desktop the dark pictures come first)
+            pictures.sort(key=lambda picture: "dark" not in os.path.basename(picture[0]))
+        if pictures:
+            self.gallery = Gallery(pictures)
+            v.addWidget(self.gallery, 1)
         else:
             v.addStretch(1)
+        # three things worth knowing before going on
+        row = QHBoxLayout(); row.setSpacing(12)
+        for title, text in t("welcome_points"):
+            point = QFrame(); point.setObjectName("point")
+            inner = QVBoxLayout(point); inner.setContentsMargins(14, 11, 14, 12); inner.setSpacing(3)
+            inner.addWidget(label(title, "pointt"))
+            inner.addWidget(label(text, "dim"))
+            inner.addStretch(1)
+            row.addWidget(point, 1)
+        v.addLayout(row)
         v.addWidget(label(t("notice"), "small"))
         return w
 
     def page_parts(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(12); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("parts"), "h1"))
+        # a tile for each part, four in a row: the parts of the NG desktop first, then what comes from third parties
+        tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_home", "tag"),), None), ("icons", (("tag_home", "tag"),), None),
+                 ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
+                 ("fsevents", (("tag_optional", "tag"), ("tag_system", "tagsys")), None),
+                 ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
+                 ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
+        grid = QGridLayout(); grid.setSpacing(12)
         self.parts = {}
-        for key in ("dolphin", "breeze", "icons", "dialog", "effects", "transcribe"):
-            card = Card(); h = QVBoxLayout(card); h.setContentsMargins(16, 12, 16, 12); h.setSpacing(2)
-            box = Check(t(key)); box.setChecked(key not in ("effects", "transcribe")); f = box.font()  # the external effects and the transcription are opt-in; f.setBold(True); box.setFont(f)
-            card.clicked.connect(box.toggle)
-            h.addWidget(box); d = label(t(key + "_d"), "dim"); d.setContentsMargins(28, 0, 0, 0); h.addWidget(d)
-            self.parts[key] = box
+        self.tiles = {}
+        for n, (key, tags, third) in enumerate(tiles):
+            tile = Tile(key, tags, third)
+            tile.box.setChecked(key not in ("fsevents", "effects", "transcribe"))  # the service, the effects and the transcription are opt-in
+            tile.follow()
+            self.parts[key] = tile.box
+            self.tiles[key] = tile
             if key in ("effects", "transcribe"):
                 # ticking it shows what it is and what it is not, to accept or cancel
-                box.toggled.connect(lambda on, k=key, b=box: on and self.confirm_part(k, b))
-            v.addWidget(card)
-        self.deps = Check(t("deps")); self.deps.setChecked(True)
-        v.addSpacing(6); v.addWidget(self.deps)
-        row = QHBoxLayout(); row.addWidget(label(t("jobs"), "dim", False))
+                tile.box.toggled.connect(lambda on, k=key, b=tile.box: on and self.confirm_part(k, b))
+            tile.box.toggled.connect(lambda _on: self.summary())
+            grid.addWidget(tile, n // 4, n % 4)
+        for column in range(4):
+            grid.setColumnStretch(column, 1)
+        v.addLayout(grid)
+        # the service is an addition to Recent Files: without them it is off; switched on, what it is and what it
+        # takes is said here, before going on
+        facts = TEXT["fsevents_facts_it"] if IT else TEXT["fsevents_facts"]  # (each is the four lines of one language)
+        rows = "".join('<tr><td style="padding-right:8px; color:%s"><b>%s</b></td><td style="padding-bottom:4px">%s</td></tr>'
+                       % (c("#8ab8ee") if mark == "✓" else c("#e9c46a"), mark, text) for mark, text in facts)
+        self.facts = label('<b style="color:%s">%s</b><table style="margin-top:6px">%s</table>' % (c("#e9c46a"), t("fsevents_title"), rows), "facts")
+        self.facts.setTextFormat(Qt.TextFormat.RichText)
+        v.addWidget(self.facts)
+        self.parts["recent"].toggled.connect(lambda _on: self.depend())
+        self.parts["fsevents"].toggled.connect(lambda _on: self.depend())
+        row = QHBoxLayout()
+        self.deps = Check(t("deps")); self.deps.setChecked(True); self.deps.toggled.connect(lambda _on: self.summary())
+        row.addWidget(self.deps); row.addSpacing(24); row.addWidget(label(t("jobs"), "dim", False))
         self.jobs = QSpinBox(); self.jobs.setRange(1, 64); self.jobs.setValue(max(1, (os.cpu_count() or 4) // 2))
         self.jobs.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons); self.jobs.setAlignment(Qt.AlignmentFlag.AlignCenter); self.jobs.setFixedWidth(56)
         minus = QPushButton("−"); minus.setObjectName("step"); minus.clicked.connect(self.jobs.stepDown)
         plus = QPushButton("+"); plus.setObjectName("step"); plus.clicked.connect(self.jobs.stepUp)
         row.addWidget(minus); row.addWidget(self.jobs); row.addWidget(plus); row.addStretch(); v.addLayout(row)
         v.addStretch(1)
+        self.depend()
         return w
+
+    def depend(self):
+        """The service follows Recent Files; its notice shows while it is on."""
+        recent, service = self.parts["recent"], self.parts["fsevents"]
+        if not recent.isChecked() and service.isChecked():
+            service.setChecked(False)
+        service.setEnabled(recent.isChecked())
+        tile = self.tiles["fsevents"]
+        tile.text.setText(t("fsevents_d") if recent.isChecked() else t("fsevents_needs"))
+        tile.follow()
+        self.facts.setVisible(service.isChecked())
+
+    def summary(self):
+        """On the parts page, beside the buttons: where what is chosen goes, and how often the password is asked."""
+        if not hasattr(self, "hint") or not hasattr(self, "deps") or self.pages.currentIndex() != 1:
+            return
+        on = [k for k, b in self.parts.items() if b.isChecked()]
+        system = sum(1 for k in on if k in ("fsevents", "effects"))
+        home = len(on) - system
+        passwords = (1 if self.deps.isChecked() else 0) + system
+        parts = ["🏠 " + t("sum_home") % home] + (["⚙ " + t("sum_system") % system] if system else [])
+        parts.append("🔑 " + (t("sum_pw0") if passwords == 0 else t("sum_pw1") if passwords == 1 else t("sum_pwn") % passwords))
+        self.hint.setText("    ".join(parts))
 
     def confirm_part(self, key, box):
         box_ = QMessageBox(self)
@@ -458,7 +910,7 @@ class Installer(QWidget):
         self.iconcards = {}
         for name, title, key in (("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")):
             card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
-            strip = QLabel()
+            strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
             pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
             if not pix.isNull():
                 strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
@@ -535,6 +987,10 @@ class Installer(QWidget):
         self.quit.setVisible(i < 3)  # while installing, the main button itself is Cancel, then Close
         self.uninstall.setVisible(i == 0 and installed())
         self.next.setText(t("install") if i == 2 else t("cancel") if i == 3 else t("next"))
+        for n, pill in enumerate(self.steps):
+            pill.setText(("✓ " if n < i else "") + t("step_names")[n])
+            pill.setObjectName("stepon" if n == i else "stepoff"); pill.style().unpolish(pill); pill.style().polish(pill)
+        self.summary()
         if i == 3:
             self.next.setObjectName(""); self.next.style().unpolish(self.next); self.next.style().polish(self.next)
 
@@ -670,12 +1126,33 @@ class Installer(QWidget):
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    # light or dark like the desktop (--theme light|dark decides by hand)
+    global LIGHT
+    if "--theme" in sys.argv:
+        LIGHT = sys.argv[sys.argv.index("--theme") + 1] == "light"
+    else:
+        try:
+            scheme = app.styleHints().colorScheme()
+            LIGHT = scheme == Qt.ColorScheme.Light if scheme != Qt.ColorScheme.Unknown else app.palette().window().color().lightness() > 127
+        except AttributeError:  # (Qt before 6.5)
+            LIGHT = app.palette().window().color().lightness() > 127
+    app.setStyleSheet(themed(STYLE))
     app.setApplicationName("ng-installer")
     w = Installer()
     w.show()
     if "--page" in sys.argv:  # for screenshots
         w.pages.setCurrentIndex(int(sys.argv[sys.argv.index("--page") + 1])); w.update_nav()
+    if "--tick" in sys.argv:  # ... with these parts ticked too (comma separated)
+        for key in sys.argv[sys.argv.index("--tick") + 1].split(","):
+            if key in w.parts and w.parts[key].isEnabled():
+                w.parts[key].blockSignals(key in ("effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
+                w.tiles[key].follow()
+        w.depend(); w.summary()
+    if "--picture" in sys.argv and hasattr(w, "gallery"):  # ... on this picture of the gallery
+        w.gallery.turn.stop(); w.gallery.at = int(sys.argv[sys.argv.index("--picture") + 1]) % max(1, len(w.gallery.items))
+    if "--shot" in sys.argv:  # ... saved to this file, then quit (works with QT_QPA_PLATFORM=offscreen)
+        target = sys.argv[sys.argv.index("--shot") + 1]
+        QTimer.singleShot(400, lambda: (w.grab().save(target), app.quit()))
     sys.exit(app.exec())
 
 
