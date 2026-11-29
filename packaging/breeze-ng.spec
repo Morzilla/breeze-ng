@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      a4ec7314c0df42b69b824bac22f1e94572c4c3f3
+%global commit      34ce01aac74505d15bfb9e9ab073eef40e3e018d
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611261402
+%global snapdate    202611292150
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -129,6 +129,10 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Sun Nov 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611292150git34ce01a-1
+- Aurora: the window's lights are drawn once and kept (faster repaints and scrolling)
+- Aurora: the location bar's path is a card like the panels; in the light look path and tool bar fields are white sheets
+
 * Thu Nov 26 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611261402gita4ec731-1
 - Aurora: modern controls (pills, cards, segmented tabs), lighter window shadows in the accent
 - Plasma in Aurora: panel and popups of the same glass, a floating panel by default (options)

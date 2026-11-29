@@ -22,11 +22,11 @@ sudo add-apt-repository ppa:mori-daniele/desktop-ng
 sudo apt install breeze-ng
 ```
 
-The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng` and `neoline-icons` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
+The same PPA has `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons`, `ng-recent` and `ng-fsevents` ([project page](https://launchpad.net/~mori-daniele/+archive/ubuntu/desktop-ng)).
 
 **Try it with the graphical installer: [what it does, step by step](#everything-at-once).** Pick the parts of the NG
-desktop (Breeze NG, [Dolphin NG](https://github.com/Morzilla/dolphin-ng), the NeoLine icons, Dialog NG), pick a look,
-and watch it build. Everything goes into your home folder, next to the stock applications, and nothing is replaced:
+desktop (Breeze NG, [Dolphin NG](https://github.com/Morzilla/dolphin-ng), the NeoLine icons, Dialog NG, Recent
+Files), pick a look, and watch it build. Everything goes into your home folder, next to the stock applications, and nothing is replaced:
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-gui.sh)
@@ -161,7 +161,7 @@ fallback.
 ## Everything at once
 
 [`ng/install-desktop.sh`](ng/install-desktop.sh) installs the whole desktop this style belongs to: [Dolphin NG](https://github.com/Morzilla/dolphin-ng),
-Breeze NG, the [NeoLine icons](https://github.com/Morzilla/neoline-icons) and the [NG file dialog](https://github.com/Morzilla/dialog-ng), dependencies included. It asks what to
+Breeze NG, the [NeoLine icons](https://github.com/Morzilla/neoline-icons), the [NG file dialog](https://github.com/Morzilla/dialog-ng) and [Recent Files](https://github.com/Morzilla/ng-recent), dependencies included. It asks what to
 install and whether to switch the desktop to it; `--yes` runs it without questions, `--help` lists the options,
 `--licence` prints the notices (the installer is MIT; Breeze NG and Dolphin NG stay GPL).
 
@@ -170,17 +170,66 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/ins
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-desktop.sh)  # in the terminal
 ```
 
-The graphical installer is a small wizard: pick the parts, pick a look (Classic, Soft or Glass), watch it build. It
-needs Python with PyQt6 or PySide6 and offers to install them; without them it falls back to the terminal one.
+### The graphical installer
+
+A small wizard in four pages: welcome, what to install, the look, the installation. It is light or dark like your
+desktop, and on a small screen its pages scroll while the buttons stay in reach. It needs Python with PyQt6 or
+PySide6 and offers to install them; without them it falls back to the terminal one.
+
+| Welcome (dark desktop) | Welcome (light desktop) |
+|---|---|
+| <img src="ng/screenshots/installer-welcome.png" width="420" alt="The installer's first page on a dark desktop: a gallery of what gets installed, and three things worth knowing"> | <img src="ng/screenshots/installer-welcome-light.png" width="420" alt="The same page on a light desktop, the gallery on the Recent Files picture"> |
+
+The first page shows what you are about to install, in a gallery that moves by itself (a click on either half of the
+picture, the dots or the wheel move it by hand), and says the three things that matter: everything goes into your
+home folder, you choose the parts, and **Uninstall** on this same page takes it all away again.
+
+| What to install | With the service ticked |
+|---|---|
+| <img src="ng/screenshots/installer-parts.png" width="420" alt="The parts as tiles, each with a drawing, a tick box and what kind of thing it is"> | <img src="ng/screenshots/installer-service.png" width="420" alt="The same page with the real-time service ticked: a panel says what is being switched on"> |
+
+Each part is a tile with a tick box. The small labels say where it goes (*in your home*, *system-wide*), whether it is
+somebody else's project (*third party*, with links to it), and which ones are *recommended*. The line beside the
+buttons counts what goes into the home folder, what goes into the system, and how many times the password will be
+asked. With nothing ticked there is no going on.
+
+| Part | What it is | Where it goes | Ticked at the start |
+|---|---|---|---|
+| **Dolphin NG** | The file manager: cards, quick actions, previews ([repository](https://github.com/Morzilla/dolphin-ng)) | `~/.local/dolphin-ng`, beside the distribution's Dolphin | yes |
+| **Breeze NG** | The style of the controls and of the windows: Soft, Glass, Aurora Glass | `~/.local/breeze-ng` | yes (recommended) |
+| **NeoLine icons** | Outline icons, in three variants ([repository](https://github.com/Morzilla/neoline-icons)) | `~/.local/share/icons` | yes |
+| **Dialog NG** | The Open/Save window of every KDE application ([repository](https://github.com/Morzilla/dialog-ng)); builds one KIO library | `~/.local/dialog-ng` | yes |
+| **Recent Files** | What happened to your files, and with which application, shown by Dolphin NG and Dialog NG ([repository](https://github.com/Morzilla/ng-recent)) | `~/.local/ng-recent` | yes |
+| **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
+| **Blur and corners** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx) and [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), the two KWin effects the screenshots rely on. Third-party projects | system-wide | no (recommended) |
+| **Transcription** | Speech to text, offline, for Dolphin NG's "Transcribe": [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a 550 MB speech model. Third-party projects | `~/.local/src`, `~/.local/share/ng-transcribe` | no |
+
+**In real time** is the one part of ours that is not in your home folder, so the installer says what you are
+switching on before you go on: it adds lines such as "Modified with GIMP" and "Downloaded with Firefox" to Recent
+Files; it sees the *names* of the files that change, never what is in them; its journal lasts 14 days and each user
+gets only their own; it runs all the time, as administrator. Without it Recent Files works all the same, from the
+dates of the files. It is offered only where it can work: the installer looks at the kernel (fanotify, Linux 5.13 or
+later) and at the filesystem of the home folder (the overlay of live systems, network and FUSE filesystems cannot be
+watched as a whole), and where it cannot work the tile is off and says why.
+
+| Choose a look |
+|---|
+| <img src="ng/screenshots/installer-look.png" width="420" alt="The third page: four looks (Classic, Soft, Glass, Aurora Glass) and the three icon variants"> |
+
+The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and one of the three NeoLine variants;
+every detail can be changed later from the settings. The desktop is switched to it at the end only if you tick the
+box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
+others go on, and a button opens a report already filled in with your versions and the end of the log.
 
 To remove it all, press **Uninstall** on the wizard's first page, or run the terminal installer with `--uninstall`.
-It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, sources and logs) and
-switches the desktop back to Breeze; your settings files stay. The two KWin effects are system files: it prints the
-command that removes them.
+It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, Recent Files, sources
+and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
+root, with its journal. The two KWin effects are system files: it prints the command that removes them.
 
-Tested from a fresh install, as a normal user with sudo, in November 2026, with the parts it picks by default
+Tested from a fresh install, as a normal user with sudo, in November 2026, with the parts it picked by default then
 (Dolphin NG, Breeze NG, NeoLine, Dialog NG): Fedora 44, Arch, openSUSE Tumbleweed, Debian sid and Ubuntu 26.10 all
-build, install, and open the wizard. On Debian and Ubuntu it switches on the source repositories (deb-src) to read
+build, install, and open the wizard. Recent Files and the real-time service were added later and tried on Kubuntu
+26.04 (install, start, uninstall). On Debian and Ubuntu it switches on the source repositories (deb-src) to read
 the build dependencies of Breeze and KIO, and says so. They need KDE Frameworks 6.23 or newer, so older releases
 (Debian stable, Ubuntu LTS) cannot build them yet.
 
@@ -198,10 +247,6 @@ and [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). 
 they are external projects, not part of this one. The installer only builds them from their own repositories, the way
 their READMEs describe, and installs them system-wide (the one step outside your home folder). For anything about
 them, refer to their repositories.
-
-| What to install | Choose a look |
-|---|---|
-| <img src="ng/screenshots/installer-parts.png" width="420" alt="The graphical installer: the parts to install"> | <img src="ng/screenshots/installer-look.png" width="420" alt="The graphical installer: choosing the look and the icons"> |
 
 `python3 ~/.local/src/breeze-ng/ng/demo-controls.py` opens the small window of the first screenshot, with the common controls, to see the style at a
 glance.
@@ -236,14 +281,17 @@ background keeps it (Gwenview's view has solid bands). Applications that bundle 
 ## What the installers change on your system
 
 - **Build dependencies** are installed with your distribution's package manager. That step asks for root (sudo, or
-  pkexec in the graphical installer) and is the only one that runs as root.
+  pkexec in the graphical installer); besides the two optional system-wide parts below, it is the only one that runs
+  as root.
 - **Sources** go into `~/.local/src`, and **everything is installed into `~/.local`**, next to the stock Breeze and
   Dolphin, which stay as they are. Nothing of your distribution is overwritten.
 - **Applying a look** (only if you choose it) changes the widget style, window decoration, colours and icons of your
   session; `~/.local/src/breeze-ng/ng/breeze-ng off` goes back to Breeze.
-- **The two optional KWin effects** (off unless you tick them) are the one exception: they are built from their own
+- **The two optional KWin effects** (off unless you tick them) are an exception: they are built from their own
   repositories and installed system-wide, under `/usr`.
-- [`install-system.sh`](ng/install-system.sh) (for every user of the computer) is the other exception, by design: it copies into `/opt/ng`,
+- **The real-time service of Recent Files** (off unless you tick it) is the other: a program under `/usr/local`, a
+  systemd unit and a D-Bus policy under `/etc`, and its journal in `/var/lib/ng-fsevents`. Uninstall removes them.
+- [`install-system.sh`](ng/install-system.sh) (for every user of the computer) is an exception by design: it copies into `/opt/ng`,
   `/usr/local/share` and one file in `/etc/xdg`, and `--uninstall` removes them.
 
 ## Licence

@@ -125,9 +125,29 @@ CREDITS
 END
 }
 
+# Can the file change service work on this computer? Prints nothing when it can; otherwise why not, as
+# "kernel" (no fanotify as the service uses it: /proc/sys/fs/fanotify is there from Linux 5.13 with fanotify built
+# in) or "fs:<type>" (the home folder is on a filesystem that cannot be watched as a whole: the live systems'
+# overlay, network and FUSE filesystems). NG_FSEVENTS_CHECK stands in for the answer, to try the installer.
+fsevents_cannot() {
+    local fs
+    if [ -n "${NG_FSEVENTS_CHECK+x}" ]; then echo "$NG_FSEVENTS_CHECK"; return; fi
+    [ -d /proc/sys/fs/fanotify ] || { echo kernel; return; }
+    fs=$(findmnt -no FSTYPE -T "$HOME" 2>/dev/null | head -n1) || fs=""
+    [ -n "$fs" ] || fs=$(stat -f -c %T "$HOME" 2>/dev/null) || fs=""
+    case "$fs" in overlay|overlayfs|nfs*|cifs|smb*|fuse*|9p|ecryptfs|squashfs|ceph|afs|ncpfs|virtiofs) echo "fs:$fs" ;; esac
+}
+fsevents_why() { # the same, in words
+    case "$1" in
+        kernel) echo "this kernel does not offer what it needs (fanotify, Linux 5.13 or later)" ;;
+        fs:*) echo "the home folder is on ${1#fs:}, a filesystem that cannot be watched as a whole" ;;
+    esac
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1 ;;
+        --check-fsevents) FSE_NO=$(fsevents_cannot); [ -z "$FSE_NO" ] && exit 0; echo "$FSE_NO"; exit 1 ;;
         --apply) APPLY=soft; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
         --icons) ICONS="$2"; shift ;;
         --no-deps) DEPS=0 ;;
@@ -188,7 +208,7 @@ uninstall() {
     # 2. the parts
     local share="$HOME/.local/share"
     rm -rf "$HOME/.local/dolphin-ng" "$share/applications/dolphin-ng.desktop" "$HOME/.local/bin/dolphin-ng" \
-        "$HOME/.local/bin/ng-transcribe" "$HOME/.local/bin/ng-job" "$share/icons/hicolor/scalable/apps/dolphin-ng.svg"
+        "$HOME/.local/bin/ng-transcribe" "$HOME/.local/bin/ng-job" "$share/icons/hicolor/scalable/apps/dolphin-ng.svg" "$share/icons/hicolor/scalable/apps/dolphinng.svg"
     # Dolphin NG's toolbar file: the stock Dolphin would go on using it (it is a newer version than its own)
     grep -qs '<gui name="dolphin" version="51"' "$share/kxmlgui5/dolphin/dolphinui.rc" && rm -f "$share/kxmlgui5/dolphin/dolphinui.rc"
     ok "Dolphin NG removed"
@@ -201,22 +221,25 @@ uninstall() {
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
     if [ -d "$HOME/.local/ng-recent" ]; then
         rm -rf "$HOME/.local/ng-recent" "$HOME/.config/plasma-workspace/env/ng-recent.sh" "$share/dbus-1/services/org.ng.Recent1.service" \
+            "$share/icons/hicolor/scalable/apps/ngfsevents.svg" \
             "$HOME/.config/autostart/ng-recent-status.desktop"
         ok "Recent Files removed (KDE's own list is back from the next login)"
     fi
     # the file change service is the one thing of ours outside the home folder: removed as root, with its journal
     if [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; then
-        if as_root sh -c 'systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf; rm -rf /var/lib/ng-fsevents; systemctl daemon-reload'; then
+        if as_root sh -c 'systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf; rm -rf /var/lib/ng-fsevents /etc/ng-fsevents; systemctl daemon-reload'; then
             ok "file change service removed, with its journal"
         else
             warn "the file change service is still installed; to remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove"
+            keep_fsevents=1 # (its sources stay, or that command would have nothing to run)
         fi
     fi
     if [ -d "$SRC/whisper.cpp" ] || [ -d "$share/ng-transcribe" ]; then
         rm -rf "$SRC/whisper.cpp" "$share/ng-transcribe"
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
-    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/ng-fsevents" "$SRC/logs"
+    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/logs"
+    [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
     rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
     ok "sources and logs removed"
 
@@ -259,6 +282,18 @@ if [ -n "$ONLY" ]; then
         for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$w" ] && PICK[$i]=1 && found=1; done
         [ "$found" = 1 ] || die "unknown part: $w (dolphin, breeze, icons, dialog, recent, fsevents, effects, transcribe)"
     done
+fi
+
+# the file change service only where it can work: elsewhere it is not offered, and a request for it is left out
+FSE_NO=$(fsevents_cannot)
+if [ -n "$FSE_NO" ]; then
+    for i in "${!KEYS[@]}"; do
+        [ "${KEYS[$i]}" = fsevents ] || continue
+        NOTES[$i]="NOT AVAILABLE HERE: $(fsevents_why "$FSE_NO")"
+        [ "${PICK[$i]}" = 1 ] && warn "Recent Files in real time is left out: $(fsevents_why "$FSE_NO")"
+        PICK[$i]=0
+    done
+    any_pick || { echo "Nothing else was selected: nothing to do."; exit 0; }
 fi
 
 # questions are read from the terminal, also when the script itself comes from a pipe
@@ -316,6 +351,7 @@ checklist() {
             n) PICK=(0 0 0 0 0 0 0 0) ;;
             '') break ;;
         esac
+        [ -n "$FSE_NO" ] && for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = fsevents ] && PICK[$i]=0; done
         printf '\e[%dA' "$n"
     done
 }
@@ -486,10 +522,12 @@ if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     say "This system is too old for the parts that are built"
     printf '  It has Qt %s and KDE Frameworks %s; they need Qt %s and KDE Frameworks %s or later\n' "${HAVE_QT:-?}" "${HAVE_KF:-?}" "$NEED_QT" "$NEED_KF"
     printf '  (%s).\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-this distribution}")"
-    printf '  Dolphin NG, Breeze NG, Dialog NG and the KWin effects are left out: nothing of them is downloaded or built.\n'
+    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service and the KWin effects are left out:\n'
+    printf '  nothing of them is downloaded or built.\n'
     printf '  They should work on Kubuntu 26.04, Fedora 44 and later, and rolling distributions with a current Plasma.\n'
+    # (Recent Files is shown by Dolphin NG and Dialog NG: without them it and its service have no use)
     for i in "${!KEYS[@]}"; do
-        case "${KEYS[$i]}" in dolphin|breeze|dialog|effects|transcribe) PICK[$i]=0 ;; esac
+        case "${KEYS[$i]}" in dolphin|breeze|dialog|recent|fsevents|effects|transcribe) PICK[$i]=0 ;; esac
     done
     if ! any_pick; then
         echo
@@ -774,6 +812,8 @@ build_recent() {
     mkdir -p "$HOME/.config/plasma-workspace/env" "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart" || return 1
     printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh"
     printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service"
+    # (the tray's icon, where the desktop looks for icons: the prefix is not among those folders)
+    [ -f "$SRC/ng-recent/data/icons/ngfsevents.svg" ] && install -Dm644 "$SRC/ng-recent/data/icons/ngfsevents.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/ngfsevents.svg"
     if [ -x "$prefix/bin/ng-recent-status" ]; then
         sed "s|^Exec=.*|Exec=$prefix/bin/ng-recent-status|" "$SRC/ng-recent/data/ng-recent-status.desktop" > "$HOME/.config/autostart/ng-recent-status.desktop"
     else

@@ -8,6 +8,7 @@ It draws itself (Fusion + its own colours), because the theme it installs is not
 Start it with install-gui.sh, which finds a Python with Qt bindings and falls back to the text installer.
 """
 import os
+import re
 import shutil
 import sys
 import urllib.request
@@ -15,12 +16,12 @@ import urllib.request
 try:
     from PyQt6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal as Signal
     from PyQt6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                  QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 except ImportError:
     from PySide6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, Signal
     from PySide6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar,
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                    QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +34,14 @@ TEXT = {
     "welcome_text": (
         "A different desktop for KDE Plasma 6: a file manager built around your work, a style and icons to go with it.",
         "Un desktop diverso per KDE Plasma 6: un file manager pensato per il tuo lavoro, con lo stile e le icone che lo accompagnano."),
+    "gallery": ((("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass light: your files as cards"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass dark"),
+                 ("gallery-3-recent-light.jpg", "Recent Files: what happened to your files, and with which application"),
+                 ("gallery-4-recent-dark.jpg", "Recent Files, dark: things done in one go open on their files")),
+                (("gallery-1-cards-light.jpg", "Dolphin NG, Aurora Glass chiaro: i tuoi file come card"),
+                 ("gallery-2-cards-dark.jpg", "Dolphin NG, Aurora Glass scuro"),
+                 ("gallery-3-recent-light.jpg", "File Recenti: cosa è successo ai tuoi file, e con quale applicazione"),
+                 ("gallery-4-recent-dark.jpg", "File Recenti, scuro: le operazioni di gruppo si aprono sui loro file"))),
     "welcome_points": (
         (("In your home folder", "Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are."),
          ("You choose the parts", "File manager, style, icons, Open/Save window, Recent Files: each one on its own."),
@@ -58,6 +67,11 @@ TEXT = {
     "recent_d": ("What happened to your files, and with which application", "Cosa è successo ai tuoi file, e con quale applicazione"),
     "fsevents": ("In real time", "In tempo reale"),
     "fsevents_d": ("Sees what changes anywhere in the home, also with every program closed", "Vede cosa cambia in tutta la home, anche a programmi chiusi"),
+    "fsevents_no_kernel": ("Not available here: this kernel does not offer what it needs (fanotify, Linux 5.13 or later)",
+                           "Non disponibile qui: questo kernel non offre ciò che serve (fanotify, Linux 5.13 o successivo)"),
+    "fsevents_no_fs": ("Not available here: the home folder is on %s, which cannot be watched as a whole",
+                       "Non disponibile qui: la home è su %s, che non si può osservare per intero"),
+    "tag_unavailable": ("not available", "non disponibile"),
     "fsevents_needs": ("Needs Recent Files", "Richiede i File Recenti"),
     "fsevents_title": ("In real time: what you are switching on", "In tempo reale: cosa stai accendendo"),
     "fsevents_facts": (
@@ -73,6 +87,7 @@ TEXT = {
     "tag_home": ("in your home", "nella home"),
     "tag_system": ("system-wide", "di sistema"),
     "tag_new": ("new", "nuovo"),
+    "tag_recommended": ("recommended", "consigliata"),
     "tag_optional": ("optional", "a scelta"),
     "tag_third": ("third party", "di terze parti"),
     "tag_size": ("550 MB", "550 MB"),
@@ -170,8 +185,34 @@ TEXT = {
 }
 
 
+# The window follows the desktop: dark where the colour scheme is dark, light where it is light. Everything is
+# written in its dark colours; on a light desktop each one is exchanged for its light counterpart from this table.
+LIGHT = False
+TO_LIGHT = {
+    "#1f2125": "#f3f4f6", "#dfdfdf": "#24272c", "#9ea2a8": "#5d636b", "#7f848b": "#737981",  # ground, text, dimmer text
+    "#3a3324": "#fbf1d5", "#f0d79a": "#6b5210", "#33301f": "#fbf3d9", "#e6dcc0": "#4f4526", "#e9c46a": "#8a6400",  # notices
+    "#292c31": "#ffffff", "#33373d": "#dcdfe4", "#26292e": "#ffffff", "#30343a": "#dcdfe4", "#3d4249": "#cfd3d9",  # sheets, buttons
+    "#4f8fd0": "#2f7fd0", "#2a3340": "#e6f0fb", "#2f5f93": "#2f6fb5", "#3a71ab": "#3a7dc6", "#3f7fc0": "#2f7fd0",  # accent
+    "#363a41": "#e6e8ec", "#a9adb5": "#555b63", "#213a2c": "#dcf3e3", "#7fd6a0": "#1c7a42", "#25354a": "#dbe9f9", "#8ab8ee": "#1f66b5",  # tags
+    "#c9cdd3": "#3f444b", "#8a8f97": "#6a7078", "#6f737a": "#a0a5ac", "#7fb4ea": "#1f66b5", "#3a3e45": "#cdd1d7",
+    "#17181b": "#ffffff", "#2c2f34": "#d9dce1", "#b9bdc3": "#3f444b",  # the log
+    "#5a6069": "#9aa0a8", "#2b2e33": "#ffffff", "#c5c9cf": "#4a5058", "#4a4e56": "#c3c7cd",  # tick boxes, arrows, dots
+}
+
+
+def c(colour):
+    """A colour written for the dark window, as it is on the desktop's colour scheme."""
+    return TO_LIGHT.get(colour.lower(), colour) if LIGHT else colour
+
+
+def themed(text):
+    """A text with colours in it (a style sheet, rich text), each exchanged like c() does."""
+    return re.sub(r"#[0-9a-fA-F]{6}\b", lambda m: c(m.group()), text) if LIGHT else text
+
+
 def t(key):
-    return TEXT[key][1 if IT else 0]
+    text = TEXT[key][1 if IT else 0]
+    return themed(text) if isinstance(text, str) else text
 
 
 STYLE = """
@@ -184,11 +225,17 @@ QLabel#warn { background: #3a3324; color: #f0d79a; border-radius: 10px; padding:
 QFrame#card { background: #292c31; border: 1px solid #33373d; border-radius: 12px; }
 QFrame#card[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#card QLabel, QFrame#card QCheckBox { background: transparent; }
+QFrame#card QLabel#iconstrip { background: #25272b; border-radius: 9px; padding: 7px 14px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #3d4249; border-radius: 4px; min-height: 30px; margin: 0 2px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QFrame#tile { background: #292c31; border: 1px solid #33373d; border-radius: 14px; }
 QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
 QFrame#tile QLabel#tag { background: #363a41; color: #a9adb5; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 9px; padding: 2px 9px; font-size: 8pt; font-weight: 600; }
 QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
 QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
@@ -203,6 +250,7 @@ QPushButton:hover { background: #3d4249; }
 QPushButton:disabled { color: #6f737a; background: #292c31; }
 QPushButton#primary { background: #2f5f93; color: white; font-weight: 600; }
 QPushButton#primary:hover { background: #3a71ab; }
+QPushButton#primary:disabled { background: #292c31; color: #6f737a; }
 QPushButton#link { background: transparent; color: #7fb4ea; padding: 4px 6px; }
 QCheckBox { spacing: 10px; background: transparent; }
 QPushButton#step { padding: 0; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; border-radius: 8px; font-size: 13pt; }
@@ -315,8 +363,8 @@ class Check(QCheckBox):
         side = 20
         box = QRectF(1, (self.height() - side) / 2, side, side)
         on = self.isChecked()
-        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor("#5a6069"), 1.4))
-        p.setBrush(QColor("#3f7fc0") if on else QColor("#2b2e33"))
+        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor(c("#5a6069")), 1.4))
+        p.setBrush(QColor(c("#3f7fc0")) if on else QColor(c("#2b2e33")))
         p.drawRoundedRect(box, 6, 6)
         if on:
             tick = QPainterPath()
@@ -326,11 +374,11 @@ class Check(QCheckBox):
             pen = QPen(QColor("white"), 2.1)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(tick)
-        p.setPen(QColor("#dfdfdf") if self.isEnabled() else QColor("#6f737a"))
+        p.setPen(QColor(c("#dfdfdf")) if self.isEnabled() else QColor(c("#6f737a")))
         p.setFont(self.font())
         p.drawText(QRectF(side + 11, 0, self.width() - side - 11, self.height()), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
         if self.hasFocus():
-            p.setPen(QPen(QColor("#4f8fd0"), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
+            p.setPen(QPen(QColor(c("#4f8fd0")), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
 
     def sizeHint(self):
         fm = self.fontMetrics()
@@ -349,7 +397,7 @@ class Combo(QComboBox):
         super().paintEvent(e)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor("#c5c9cf"), 1.8)
+        pen = QPen(QColor(c("#c5c9cf")), 1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         p.setPen(pen)
         cx, cy = self.width() - 16, self.height() / 2
@@ -364,6 +412,12 @@ class Combo(QComboBox):
 #   ("o", cx, cy, r, colour, width)                a ring
 #   ("p", ((x, y), ...), colour, width)            a line through points
 INK = {"ground": "#232838", "S": "#323849", "L": "#56607a", "F": "#414960", "a": "#8ab8ee", "b": "#e08aa8", "c": "#a996f0", "d": "#7fd3a0", "e": "#e6b25c"}
+INK_LIGHT = {"ground": "#e9edf6", "S": "#ffffff", "L": "#9aa5bd", "F": "#cdd5e4", "a": "#4a90e0", "b": "#d9608a", "c": "#8a70e0", "d": "#3fae6e", "e": "#d9982e"}
+
+
+def ink(name):
+    return (INK_LIGHT if LIGHT else INK)[name]
+
 ART = {
     "dolphin": [("r", 14, 12, 132, 66, 7, "S"), ("r", 14, 12, 34, 66, 7, "F")] + [("r", 20, 22 + i * 11, 22, 5, 2.5, "L") for i in range(4)]
     + [("r", 56 + i * 29, 22, 24, 22, 4, "abc"[i]) for i in range(3)] + [("r", 56 + i * 29, 47, 24, 4, 2, "L") for i in range(3)]
@@ -407,7 +461,7 @@ class Art(QWidget):
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(1, 1, self.width() - 2, self.height() + 14), 13, 13)
         p.setClipPath(clip)
-        p.fillRect(self.rect(), QColor(INK["ground"]))
+        p.fillRect(self.rect(), QColor(ink("ground")))
         scale = min(self.width() / 160, self.height() / 90)
         p.translate((self.width() - 160 * scale) / 2, (self.height() - 90 * scale) / 2)
         p.scale(scale, scale)
@@ -419,13 +473,13 @@ class Art(QWidget):
                 p.save()
                 if rest:
                     p.setOpacity(p.opacity() * rest[0])
-                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(INK[colour])); p.drawRoundedRect(QRectF(x, y, w, h), radius, radius)
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawRoundedRect(QRectF(x, y, w, h), radius, radius)
                 p.restore()
             elif kind == "c":
                 _, cx, cy, r, colour = shape
-                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(INK[colour])); p.drawEllipse(QPointF(cx, cy), r, r)
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawEllipse(QPointF(cx, cy), r, r)
             else:
-                pen = QPen(QColor(INK[shape[-2]]), shape[-1])
+                pen = QPen(QColor(ink(shape[-2])), shape[-1])
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                 p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
                 if kind == "o":
@@ -463,8 +517,122 @@ class Shot(QWidget):
         p.setClipPath(clip)
         p.drawPixmap(frame, scaled, QRectF(scaled.rect()))
         p.setClipping(False)
-        p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+
+
+class Gallery(QWidget):
+    """Pictures of what gets installed, one at a time: they follow one another every few seconds, fading; a click on
+    the left or right half, the arrows drawn there, the dots or the wheel move by hand. Each has a line under it."""
+
+    def __init__(self, pictures):
+        super().__init__()
+        self.items = [(QPixmap(path), text) for path, text in pictures]
+        self.items = [(pix, text) for pix, text in self.items if not pix.isNull()]
+        self.at = 0
+        self.before = None  # the picture being left, while it fades
+        self.fade = 1.0
+        self.hover = 0  # -1 the left half, 1 the right half
+        self.scaled = {}  # (index, width, height) -> the picture at the screen's pixels
+        self.setMinimumHeight(300)
+        self.setMouseTracking(True)
+        self.turn = QTimer(self); self.turn.setInterval(5000); self.turn.timeout.connect(lambda: self.go(1))
+        self.step = QTimer(self); self.step.setInterval(16); self.step.timeout.connect(self.fading)
+        if len(self.items) > 1:
+            self.turn.start()
+
+    def go(self, by, to=None):
+        if len(self.items) < 2:
+            return
+        self.before = self.at
+        self.at = to if to is not None else (self.at + by) % len(self.items)
+        if self.at == self.before:
+            self.before = None
+            return
+        self.fade = 0.0
+        self.step.start()
+        self.turn.start()  # (a full turn of its own for the picture just chosen)
+
+    def fading(self):
+        self.fade = min(1.0, self.fade + 0.07)
+        if self.fade >= 1.0:
+            self.step.stop(); self.before = None
+        self.update()
+
+    def frame(self, pix):
+        room = QRectF(0, 0, self.width(), self.height() - 46)
+        scale = min(room.width() / pix.width(), room.height() / pix.height())
+        w, h = pix.width() * scale, pix.height() * scale
+        return QRectF((room.width() - w) / 2, (room.height() - h) / 2, w, h)
+
+    def picture(self, index, frame):
+        ratio = self.devicePixelRatioF()
+        size = QSize(max(1, round(frame.width() * ratio)), max(1, round(frame.height() * ratio)))
+        key = (index, size.width(), size.height())
+        if key not in self.scaled:
+            if len(self.scaled) > 12:
+                self.scaled.clear()
+            self.scaled[key] = self.items[index][0].scaled(size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return self.scaled[key]
+
+    def paintEvent(self, _):
+        if not self.items:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        frame = self.frame(self.items[self.at][0])
+        for index, alpha in ((self.before, 1.0 - self.fade), (self.at, self.fade if self.before is not None else 1.0)):
+            if index is None:
+                continue
+            box = self.frame(self.items[index][0])
+            clip = QPainterPath(); clip.addRoundedRect(box, 14, 14)
+            p.save(); p.setOpacity(alpha); p.setClipPath(clip)
+            scaled = self.picture(index, box)
+            p.drawPixmap(box, scaled, QRectF(scaled.rect()))
+            p.restore()
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+        # the arrow of the half the pointer is on
+        if self.hover and len(self.items) > 1:
+            cx = frame.left() + 30 if self.hover < 0 else frame.right() - 30
+            cy = frame.center().y()
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(0, 0, 0, 120)); p.drawEllipse(QPointF(cx, cy), 19, 19)
+            pen = QPen(QColor("white"), 2.4); pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            d = -1 if self.hover < 0 else 1
+            arrow = QPainterPath(); arrow.moveTo(cx - 3 * d, cy - 7); arrow.lineTo(cx + 4 * d, cy); arrow.lineTo(cx - 3 * d, cy + 7)
+            p.drawPath(arrow)
+        # under the picture: what it shows, and where one is among them
+        p.setPen(QColor(c("#c9cdd3"))); p.setFont(self.font())
+        p.drawText(QRectF(0, self.height() - 44, self.width(), 22), int(Qt.AlignmentFlag.AlignCenter), self.items[self.at][1])
+        n = len(self.items)
+        x = self.width() / 2 - (n - 1) * 9
+        for i in range(n):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(c("#4f8fd0")) if i == self.at else QColor(c("#4a4e56")))
+            p.drawEllipse(QPointF(x + i * 18, self.height() - 10), 4 if i == self.at else 3, 4 if i == self.at else 3)
+
+    def mouseMoveEvent(self, e):
+        hover = -1 if e.position().x() < self.width() / 2 else 1
+        if e.position().y() > self.height() - 46:
+            hover = 0
+        if hover != self.hover:
+            self.hover = hover; self.update()
+
+    def leaveEvent(self, _):
+        self.hover = 0; self.update()
+
+    def mousePressEvent(self, e):
+        if e.position().y() > self.height() - 22 and self.items:  # a dot
+            n = len(self.items)
+            first = self.width() / 2 - (n - 1) * 9
+            index = round((e.position().x() - first) / 18)
+            if 0 <= index < n:
+                self.go(0, index)
+            return
+        self.go(-1 if e.position().x() < self.width() / 2 else 1)
+
+    def wheelEvent(self, e):
+        self.go(-1 if e.angleDelta().y() > 0 else 1)
 
 
 class Tile(QFrame):
@@ -488,7 +656,11 @@ class Tile(QFrame):
         self.text.setMinimumHeight(2 * self.text.fontMetrics().lineSpacing() + 2)
         body.addWidget(self.text)
         row = QHBoxLayout(); row.setContentsMargins(31, 3, 0, 0); row.setSpacing(5)
+        self.badge = None
         for name, kind in tags:
+            if kind == "tagrec":  # ("recommended" is not a kind of thing like the others: it sits on the drawing, top right)
+                self.badge = label(t(name), kind, False); self.badge.setParent(self); self.badge.adjustSize()
+                continue
             row.addWidget(label(t(name), kind, False))
         row.addStretch()
         body.addLayout(row)
@@ -502,6 +674,12 @@ class Tile(QFrame):
         body.addStretch(1)
         outer.addLayout(body, 1)
         self.box.toggled.connect(self.follow)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.badge:
+            self.badge.adjustSize()
+            self.badge.move(self.width() - self.badge.width() - 10, 10); self.badge.raise_()
 
     def follow(self, on=None):
         on = self.box.isChecked() and self.box.isEnabled()
@@ -541,14 +719,22 @@ def label(text, name=None, wrap=True):
 def installed():
     """Something of the NG desktop in the home folder (what --uninstall removes)."""
     home = os.path.expanduser("~")
-    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/share/icons/NeoLine"))
+    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/ng-recent", ".local/share/icons/NeoLine")) \
+        or os.path.exists("/usr/local/libexec/ng-fseventsd")
 
 
 class Installer(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(t("title"))
-        self.resize(1040, 940); self.setMinimumSize(1000, 900)
+        # as large as the pages are drawn for, where the screen has the room; on a smaller one the pages scroll and
+        # the buttons under them stay in reach
+        room = QApplication.primaryScreen().availableGeometry().size() if "--shot" not in sys.argv else QSize(4000, 4000)
+        if "--screen" in sys.argv:  # (to try a small screen: --screen 1366x768)
+            room = QSize(*[int(n) for n in sys.argv[sys.argv.index("--screen") + 1].split("x")])
+        room = QSize(room.width() - 20, room.height() - 60)  # (the window's frame and title bar)
+        self.setMinimumSize(min(1000, room.width()), min(900, room.height()))
+        self.resize(min(1040, room.width()), min(940, room.height()))
         self.look = "soft"
         self.proc = None
         self.relogin = False
@@ -578,9 +764,9 @@ class Installer(QWidget):
 
         self.pages = QStackedWidget()
         root.addWidget(self.pages, 1)
-        self.pages.addWidget(self.page_welcome())
-        self.pages.addWidget(self.page_parts())
-        self.pages.addWidget(self.page_look())
+        self.pages.addWidget(self.scrolling(self.page_welcome()))
+        self.pages.addWidget(self.scrolling(self.page_parts()))
+        self.pages.addWidget(self.scrolling(self.page_look()))
         self.pages.addWidget(self.page_run())
 
         nav = QHBoxLayout()
@@ -598,17 +784,28 @@ class Installer(QWidget):
         self.update_nav()
 
     # ---- pages
+    def scrolling(self, page):
+        """The page in an area that scrolls when the window is smaller than what the page needs."""
+        area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        area.setWidget(page)
+        return area
+
     def page_welcome(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(14); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("welcome"), "h1"))
         v.addWidget(label(t("welcome_text"), "lede"))
-        # the desktop it installs, as large as the window allows
-        # (Dolphin NG in Aurora Glass; the older picture of the desktop where this one was not fetched)
-        picture = os.path.join(HERE, "screenshots", "welcome-aurora.png")
-        if not os.path.exists(picture):
-            picture = os.path.join(HERE, "screenshots", "01-desktop.png")
-        if os.path.exists(picture):
-            v.addWidget(Shot(picture), 1)
+        # what it installs, as large as the window allows: a few pictures that follow one another
+        shots = os.path.join(HERE, "screenshots")
+        pictures = [(os.path.join(shots, name), text) for name, text in t("gallery") if os.path.exists(os.path.join(shots, name))]
+        if not pictures and os.path.exists(os.path.join(shots, "01-desktop.png")):
+            pictures = [(os.path.join(shots, "01-desktop.png"), "")]  # (an older copy of the installer's files)
+        if not LIGHT:  # (on a dark desktop the dark pictures come first)
+            pictures.sort(key=lambda picture: "dark" not in os.path.basename(picture[0]))
+        if pictures:
+            self.gallery = Gallery(pictures)
+            v.addWidget(self.gallery, 1)
         else:
             v.addStretch(1)
         # three things worth knowing before going on
@@ -628,10 +825,20 @@ class Installer(QWidget):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(12); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("parts"), "h1"))
         # a tile for each part, four in a row: the parts of the NG desktop first, then what comes from third parties
-        tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_home", "tag"),), None), ("icons", (("tag_home", "tag"),), None),
+        # can the file change service work here? (the script knows: kernel and the home folder's filesystem)
+        self.fsevents_no = ""
+        try:
+            import subprocess
+            check = subprocess.run(["bash", os.path.join(HERE, "install-desktop.sh"), "--check-fsevents"], capture_output=True, text=True, timeout=10)
+            if check.returncode == 1:
+                self.fsevents_no = check.stdout.strip()
+        except Exception:
+            pass
+        service_tags = (("tag_unavailable", "tagsys"),) if self.fsevents_no else (("tag_optional", "tag"), ("tag_system", "tagsys"))
+        tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_recommended", "tagrec"), ("tag_home", "tag")), None), ("icons", (("tag_home", "tag"),), None),
                  ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
-                 ("fsevents", (("tag_optional", "tag"), ("tag_system", "tagsys")), None),
-                 ("effects", (("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
+                 ("fsevents", service_tags, None),
+                 ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
                  ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
         grid = QGridLayout(); grid.setSpacing(12)
         self.parts = {}
@@ -654,8 +861,8 @@ class Installer(QWidget):
         # takes is said here, before going on
         facts = TEXT["fsevents_facts_it"] if IT else TEXT["fsevents_facts"]  # (each is the four lines of one language)
         rows = "".join('<tr><td style="padding-right:8px; color:%s"><b>%s</b></td><td style="padding-bottom:4px">%s</td></tr>'
-                       % ("#8ab8ee" if mark == "✓" else "#e9c46a", mark, text) for mark, text in facts)
-        self.facts = label('<b style="color:#e9c46a">%s</b><table style="margin-top:6px">%s</table>' % (t("fsevents_title"), rows), "facts")
+                       % (c("#8ab8ee") if mark == "✓" else c("#e9c46a"), mark, text) for mark, text in facts)
+        self.facts = label('<b style="color:%s">%s</b><table style="margin-top:6px">%s</table>' % (c("#e9c46a"), t("fsevents_title"), rows), "facts")
         self.facts.setTextFormat(Qt.TextFormat.RichText)
         v.addWidget(self.facts)
         self.parts["recent"].toggled.connect(lambda _on: self.depend())
@@ -675,11 +882,14 @@ class Installer(QWidget):
     def depend(self):
         """The service follows Recent Files; its notice shows while it is on."""
         recent, service = self.parts["recent"], self.parts["fsevents"]
-        if not recent.isChecked() and service.isChecked():
+        if (not recent.isChecked() or self.fsevents_no) and service.isChecked():
             service.setChecked(False)
-        service.setEnabled(recent.isChecked())
+        service.setEnabled(recent.isChecked() and not self.fsevents_no)
         tile = self.tiles["fsevents"]
-        tile.text.setText(t("fsevents_d") if recent.isChecked() else t("fsevents_needs"))
+        if self.fsevents_no:  # (this computer cannot run it: said on the tile, which stays off)
+            tile.text.setText(t("fsevents_no_kernel") if self.fsevents_no == "kernel" else t("fsevents_no_fs") % self.fsevents_no.partition(":")[2])
+        else:
+            tile.text.setText(t("fsevents_d") if recent.isChecked() else t("fsevents_needs"))
         tile.follow()
         self.facts.setVisible(service.isChecked())
 
@@ -688,6 +898,10 @@ class Installer(QWidget):
         if not hasattr(self, "hint") or not hasattr(self, "deps") or self.pages.currentIndex() != 1:
             return
         on = [k for k, b in self.parts.items() if b.isChecked()]
+        self.next.setEnabled(bool(on))  # (with nothing chosen there is nothing to go on to)
+        if not on:
+            self.hint.setText(t("nothing"))
+            return
         system = sum(1 for k in on if k in ("fsevents", "effects"))
         home = len(on) - system
         passwords = (1 if self.deps.isChecked() else 0) + system
@@ -729,7 +943,7 @@ class Installer(QWidget):
         self.iconcards = {}
         for name, title, key in (("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")):
             card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
-            strip = QLabel()
+            strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
             pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
             if not pix.isNull():
                 strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
@@ -809,6 +1023,8 @@ class Installer(QWidget):
         for n, pill in enumerate(self.steps):
             pill.setText(("✓ " if n < i else "") + t("step_names")[n])
             pill.setObjectName("stepon" if n == i else "stepoff"); pill.style().unpolish(pill); pill.style().polish(pill)
+        if i != 1:
+            self.next.setEnabled(True)
         self.summary()
         if i == 3:
             self.next.setObjectName(""); self.next.style().unpolish(self.next); self.next.style().polish(self.next)
@@ -945,7 +1161,17 @@ class Installer(QWidget):
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    # light or dark like the desktop (--theme light|dark decides by hand)
+    global LIGHT
+    if "--theme" in sys.argv:
+        LIGHT = sys.argv[sys.argv.index("--theme") + 1] == "light"
+    else:
+        try:
+            scheme = app.styleHints().colorScheme()
+            LIGHT = scheme == Qt.ColorScheme.Light if scheme != Qt.ColorScheme.Unknown else app.palette().window().color().lightness() > 127
+        except AttributeError:  # (Qt before 6.5)
+            LIGHT = app.palette().window().color().lightness() > 127
+    app.setStyleSheet(themed(STYLE))
     app.setApplicationName("ng-installer")
     w = Installer()
     w.show()
@@ -957,6 +1183,12 @@ def main():
                 w.parts[key].blockSignals(key in ("effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
                 w.tiles[key].follow()
         w.depend(); w.summary()
+    if "--none" in sys.argv:  # ... or with nothing ticked
+        for box in w.parts.values():
+            box.setChecked(False)
+        w.depend(); w.summary()
+    if "--picture" in sys.argv and hasattr(w, "gallery"):  # ... on this picture of the gallery
+        w.gallery.turn.stop(); w.gallery.at = int(sys.argv[sys.argv.index("--picture") + 1]) % max(1, len(w.gallery.items))
     if "--shot" in sys.argv:  # ... saved to this file, then quit (works with QT_QPA_PLATFORM=offscreen)
         target = sys.argv[sys.argv.index("--shot") + 1]
         QTimer.singleShot(400, lambda: (w.grab().save(target), app.quit()))
