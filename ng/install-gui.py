@@ -31,10 +31,15 @@ TEXT = {
     "title": ("NG desktop installer", "Installazione del desktop NG"),
     "welcome": ("Welcome", "Benvenuto"),
     "welcome_text": (
-        "This installs a different look for KDE Plasma 6, made of three parts that go together. "
-        "Everything goes into your home folder: your distribution's Dolphin and Breeze are not touched.",
-        "Questo programma installa un aspetto diverso per KDE Plasma 6, fatto di tre parti che vanno insieme. "
-        "Tutto finisce nella tua cartella home: il Dolphin e il Breeze della distribuzione non vengono toccati."),
+        "A different desktop for KDE Plasma 6: a file manager built around your work, a style and icons to go with it.",
+        "Un desktop diverso per KDE Plasma 6: un file manager pensato per il tuo lavoro, con lo stile e le icone che lo accompagnano."),
+    "welcome_points": (
+        (("In your home folder", "Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are."),
+         ("You choose the parts", "File manager, style, icons, Open/Save window, Recent Files: each one on its own."),
+         ("One click to go back", "Uninstall removes everything and puts Breeze back.")),
+        (("Nella tua home", "Niente della distribuzione viene sostituito: il suo Dolphin e il suo Breeze restano come sono."),
+         ("Scegli tu le parti", "File manager, stile, icone, finestra Apri/Salva, File Recenti: ognuna per conto suo."),
+         ("Un clic per tornare indietro", "Disinstalla toglie tutto e rimette Breeze."))),
     "notice": (
         "Dolphin NG and Breeze NG are GPL forks of KDE software, not affiliated with KDE. NeoLine and this installer are MIT. "
         "No warranty of any kind. Building needs development packages: installing them asks for your password once.",
@@ -187,6 +192,10 @@ QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 
 QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
 QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
+QLabel#lede { font-size: 12.5pt; color: #c9cdd3; }
+QFrame#point { background: #26292e; border: 1px solid #30343a; border-radius: 12px; }
+QFrame#point QLabel { background: transparent; }
+QLabel#pointt { font-weight: 600; }
 QLabel#stepoff { background: #292c31; color: #8a8f97; border-radius: 12px; padding: 0 11px; font-size: 9pt; }
 QLabel#stepon { background: #2f5f93; color: white; border-radius: 12px; padding: 0 11px; font-size: 9pt; font-weight: 600; }
 QPushButton { background: #33373d; border: 0; border-radius: 9px; padding: 8px 20px; }
@@ -430,6 +439,34 @@ class Art(QWidget):
                     p.drawPath(path)
 
 
+class Shot(QWidget):
+    """A picture that fills the room it is given: scaled to it with its proportions, sharp on a dense screen, with
+    round corners and a faint edge."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.picture = QPixmap(path)
+        self.setMinimumHeight(260)
+
+    def paintEvent(self, _):
+        if self.picture.isNull():
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        scale = min(self.width() / self.picture.width(), self.height() / self.picture.height())
+        w, h = self.picture.width() * scale, self.picture.height() * scale
+        frame = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+        # (scaled once to the pixels of the screen: drawn smaller by the painter it came out soft)
+        ratio = self.devicePixelRatioF()
+        scaled = self.picture.scaled(QSize(max(1, round(w * ratio)), max(1, round(h * ratio))), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        clip = QPainterPath(); clip.addRoundedRect(frame, 14, 14)
+        p.setClipPath(clip)
+        p.drawPixmap(frame, scaled, QRectF(scaled.rect()))
+        p.setClipping(False)
+        p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+
+
 class Tile(QFrame):
     """A part to install: its drawing, a box to tick with its name, a line about it, what kind of thing it is."""
 
@@ -564,15 +601,23 @@ class Installer(QWidget):
     def page_welcome(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(14); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("welcome"), "h1"))
-        v.addWidget(label(t("welcome_text")))
-        shot = QLabel()
-        pix = QPixmap(os.path.join(HERE, "screenshots", "01-desktop.png"))
-        if not pix.isNull():
-            shot.setPixmap(pix.scaled(QSize(700, 290), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            shot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            v.addWidget(shot, 1)
+        v.addWidget(label(t("welcome_text"), "lede"))
+        # the desktop it installs, as large as the window allows
+        picture = os.path.join(HERE, "screenshots", "01-desktop.png")
+        if os.path.exists(picture):
+            v.addWidget(Shot(picture), 1)
         else:
             v.addStretch(1)
+        # three things worth knowing before going on
+        row = QHBoxLayout(); row.setSpacing(12)
+        for title, text in t("welcome_points"):
+            point = QFrame(); point.setObjectName("point")
+            inner = QVBoxLayout(point); inner.setContentsMargins(14, 11, 14, 12); inner.setSpacing(3)
+            inner.addWidget(label(title, "pointt"))
+            inner.addWidget(label(text, "dim"))
+            inner.addStretch(1)
+            row.addWidget(point, 1)
+        v.addLayout(row)
         v.addWidget(label(t("notice"), "small"))
         return w
 
