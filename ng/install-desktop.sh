@@ -3,7 +3,9 @@
 # Copyright (c) 2026 Morzilla
 #
 # The NG desktop installer: Dolphin NG, the Breeze NG style and window decoration, the NeoLine icons,
-# the NG file dialog, and (optional) speech to text on this computer for Dolphin NG's "Transcribe".
+# the NG file dialog, Recent Files (what happened lately to your files), and optional: the system service that
+# tells Recent Files what programs change anywhere in the home, two third-party KWin effects, and speech to text on
+# this computer for Dolphin NG's "Transcribe".
 #
 #   ng/install-desktop.sh                 from a clone of breeze-ng
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-desktop.sh)
@@ -13,8 +15,10 @@
 #
 # Options (any of them skips the matching question):
 #   --yes                  no questions: install every part, do not switch the desktop
-#   --only LIST            parts to install, comma separated: dolphin,breeze,icons,dialog,effects,transcribe
-#                          (effects = Better Blur and KDE Rounded Corners, two external projects: see --licence;
+#   --only LIST            parts to install, comma separated: dolphin,breeze,icons,dialog,recent,fsevents,effects,transcribe
+#                          (recent = ng-recent, in your home folder; fsevents = ng-fsevents, a system service that
+#                          runs as root and is installed outside the home folder, under /usr/local and /etc: opt-in;
+#                          effects = Better Blur and KDE Rounded Corners, two third-party projects: see --licence;
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default soft) and to the NeoLine icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow
@@ -25,7 +29,8 @@
 #   --deps-only            only install the build dependencies (this is what the graphical installer runs as root)
 #   --licence              print the licence and the notices, then exit
 #   --uninstall            remove everything this installer put in your home folder and go back to Breeze
-#                          (with --yes: without asking). Your settings files are kept.
+#                          (with --yes: without asking). Your settings files are kept. The file change service,
+#                          when it was installed, is removed too (that asks for your password).
 #
 # This script is MIT licensed (text below, in notices()). The software it builds has its own licences.
 set -euo pipefail
@@ -140,6 +145,13 @@ while [ $# -gt 0 ]; do
 done
 export JOBS
 
+# a command as root: sudo on a terminal, the graphical prompt when there is none (the graphical installer)
+as_root() {
+    if [ -z "$SUDO" ]; then "$@"
+    elif [ ! -t 0 ] && command -v pkexec >/dev/null; then pkexec "$@"
+    else $SUDO "$@"; fi
+}
+
 # ---- uninstall: everything the parts put in the home folder, and the desktop back to Breeze
 uninstall() {
     say "Uninstalling the NG desktop"
@@ -187,11 +199,24 @@ uninstall() {
     ok "NeoLine icons removed"
     rm -rf "$HOME/.local/dialog-ng" "$HOME/.config/plasma-workspace/env/dialog-ng.sh"
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
+    if [ -d "$HOME/.local/ng-recent" ]; then
+        rm -rf "$HOME/.local/ng-recent" "$HOME/.config/plasma-workspace/env/ng-recent.sh" "$share/dbus-1/services/org.ng.Recent1.service" \
+            "$HOME/.config/autostart/ng-recent-status.desktop"
+        ok "Recent Files removed (KDE's own list is back from the next login)"
+    fi
+    # the file change service is the one thing of ours outside the home folder: removed as root, with its journal
+    if [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; then
+        if as_root sh -c 'systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf; rm -rf /var/lib/ng-fsevents; systemctl daemon-reload'; then
+            ok "file change service removed, with its journal"
+        else
+            warn "the file change service is still installed; to remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove"
+        fi
+    fi
     if [ -d "$SRC/whisper.cpp" ] || [ -d "$share/ng-transcribe" ]; then
         rm -rf "$SRC/whisper.cpp" "$share/ng-transcribe"
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
-    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/logs"
+    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/ng-fsevents" "$SRC/logs"
     rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
     ok "sources and logs removed"
 
@@ -206,7 +231,7 @@ uninstall() {
 }
 if [ "$UNINSTALL" = 1 ]; then
     if [ "$YES" != 1 ] && [ -t 0 ]; then
-        printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"
+        printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"
         read -r answer
         case "$answer" in y|Y|yes|s|S|si|sì) ;; *) echo "Nothing removed."; exit 0 ;; esac
     fi
@@ -215,22 +240,24 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 # ---- the parts
-KEYS=(dolphin breeze icons dialog effects transcribe)
-NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Blur + corners" "Transcription")
+KEYS=(dolphin breeze icons dialog recent fsevents effects transcribe)
+NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "Blur + corners" "Transcription")
 NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon theme: colour, white, yellow"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
-       "Better Blur and KDE Rounded Corners: EXTERNAL projects, installed system-wide (sudo)"
+       "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
+       "a SYSTEM SERVICE (root, outside the home folder) that sees what changes anywhere in the home; needs Recent Files"
+       "Better Blur and KDE Rounded Corners: THIRD-PARTY projects, installed system-wide (sudo)"
        "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download")
-PICK=(1 1 1 1 0 0) # the external effects and the transcription (a large download) are opt-in
+PICK=(1 1 1 1 1 0 0 0) # the system service, the third-party effects and the transcription (a large download) are opt-in
 pick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && { [ "${PICK[$i]}" = 1 ]; return; }; done; return 1; }
 any_pick() { local p; for p in "${PICK[@]}"; do [ "$p" = 1 ] && return 0; done; return 1; }
 if [ -n "$ONLY" ]; then
-    PICK=(0 0 0 0 0 0)
+    PICK=(0 0 0 0 0 0 0 0)
     IFS=',' read -ra wanted <<<"$ONLY"
     for w in "${wanted[@]}"; do
         found=0
         for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$w" ] && PICK[$i]=1 && found=1; done
-        [ "$found" = 1 ] || die "unknown part: $w (dolphin, breeze, icons, dialog, effects, transcribe)"
+        [ "$found" = 1 ] || die "unknown part: $w (dolphin, breeze, icons, dialog, recent, fsevents, effects, transcribe)"
     done
 fi
 
@@ -285,8 +312,8 @@ checklist() {
             k) cur=$(( (cur + n - 1) % n )) ;;
             j) cur=$(( (cur + 1) % n )) ;;
             ' ') PICK[$cur]=$(( 1 - PICK[$cur] )) ;;
-            a) PICK=(1 1 1 1 1 1) ;;
-            n) PICK=(0 0 0 0 0 0) ;;
+            a) PICK=(1 1 1 1 1 1 1 1) ;;
+            n) PICK=(0 0 0 0 0 0 0 0) ;;
             '') break ;;
         esac
         printf '\e[%dA' "$n"
@@ -353,12 +380,6 @@ if [ -n "$TTY" ]; then
     ask $'\nGo?' y || { echo "Nothing was changed."; exit 0; }
 fi
 SESSION="${XDG_SESSION_TYPE:-}"; [ -n "$SESSION" ] || { [ -n "${WAYLAND_DISPLAY:-}" ] && SESSION=wayland || SESSION=x11; }
-# a command as root: sudo on a terminal, the graphical prompt when there is none (the graphical installer)
-as_root() {
-    if [ -z "$SUDO" ]; then "$@"
-    elif [ ! -t 0 ] && command -v pkexec >/dev/null; then pkexec "$@"
-    else $SUDO "$@"; fi
-}
 want() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && [ "${PICK[$i]}" = 1 ] && return 0; done; return 1; }
 
 # ---- 1. dependencies
@@ -488,6 +509,7 @@ if [ "$DEPS" = 1 ]; then
         safe_pkgs dnf builddep dolphin breeze || safe_pkgs dnf builddep dolphin plasma-breeze || warn "the build dependencies of Dolphin and Breeze were not installed"
         want breeze && { safe_pkgs dnf install kf6-kirigami-devel || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
         want dialog && { safe_pkgs dnf builddep kf6-kio || warn "dialog: could not install the build dependencies of KIO"; }
+        want recent && { safe_pkgs dnf install kf6-kio-devel kf6-kstatusnotifieritem-devel || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
         if want effects; then
             # what the two READMEs list for Fedora; the X11 session needs the X11 flavour of the KWin headers.
             # (kwin-devel must match the installed KWin: if it needs a newer one, safe_pkgs stops here)
@@ -513,6 +535,7 @@ if [ "$DEPS" = 1 ]; then
             safe_pkgs apt-get build-dep dolphin breeze || die "the build dependencies of dolphin and breeze were not installed (apt-get build-dep dolphin breeze)."
         fi
         want breeze && { safe_pkgs apt-get install libkirigami-dev || safe_pkgs apt-get install libkf6kirigami-dev || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
+        want recent && { safe_pkgs apt-get install libkf6kio-dev libkf6statusnotifieritem-dev || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
         want dialog && { safe_pkgs apt-get install qt6-base-dev-tools; safe_pkgs apt-get build-dep kf6-kio || safe_pkgs apt-get build-dep kio || warn "dialog: could not install the build dependencies of KIO"; }
         if want effects; then
             safe_pkgs apt-get install kwin-dev qt6-base-private-dev qt6-base-dev-tools qt6-tools-dev libkf6kcmutils-dev libkf6configwidgets-dev libdrm-dev \
@@ -537,6 +560,7 @@ if [ "$DEPS" = 1 ]; then
             kio kxmlgui kparts knewstuff kcmutils baloo baloo-widgets kfilemetadata kuserfeedback phonon-qt6 ktextwidgets kcompletion kcodecs kcrash kdbusaddons \
             kbookmarks knotifications solid kwidgetsaddons kitemviews kjobwidgets kservice ktexteditor kwallet plasma-activities packagekit-qt6 \
             kdecoration kwindowsystem kconfigwidgets kguiaddons ki18n kiconthemes kcoreaddons kcolorscheme frameworkintegration kirigami
+        want recent && { pac -S --needed --noconfirm kstatusnotifieritem || true; }
         if want effects; then
             pac -S --needed --noconfirm qt6-tools vulkan-headers kwin || true
             [ "$SESSION" = x11 ] && command -v kwin_x11 >/dev/null && { pac -S --needed --noconfirm kwin-x11 || true; }
@@ -561,6 +585,7 @@ if [ "$DEPS" = 1 ]; then
         want dialog && { $SUDO zypper install -y 'cmake(Qt6Network)' 'cmake(Qt6Xml)' 'cmake(Qt6Test)' 'cmake(KF6KDED)' 'cmake(KF6Service)' \
             'cmake(KF6ItemViews)' 'cmake(KF6JobWidgets)' 'cmake(KF6DocTools)' 'pkgconfig(mount)' libacl-devel \
             || warn "dialog: could not install the build dependencies of KIO"; }
+        want recent && { $SUDO zypper install -y 'cmake(KF6StatusNotifierItem)' || warn "recent: KStatusNotifierItem's development files were not installed (the tray icon is left out)"; }
         want effects && warn "effects: install the KWin development packages listed in the two projects' READMEs if the build fails"
     else
         die "No known package manager (dnf, apt, pacman, zypper): install the build dependencies of Dolphin and Breeze by hand, then use --no-deps."
@@ -724,6 +749,69 @@ if want dialog; then
         ok "Dialog NG installed"
         DONE+=("Dialog NG    active from the next login in every KDE app's file dialog; off with: $SRC/dialog-ng/dialog-ng off")
         DONE+=("             after an update of KDE Frameworks the stock dialog is back until: $SRC/dialog-ng/dialog-ng build")
+    fi
+fi
+
+# Recent Files: in a prefix of its own in the home folder. The list is a KIO plugin, found by every application
+# through QT_PLUGIN_PATH (set for the session from the next login); ng-recentd is started by the session bus when
+# something calls it, the tray icon with the session.
+build_recent() {
+    # (every step is checked by hand: this runs where the shell's "stop at the first error" is switched off)
+    fetch ng-recent main || return 1
+    local prefix="$HOME/.local/ng-recent" build="$SRC/ng-recent/build"
+    cmake -S "$SRC/ng-recent" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DKDE_INSTALL_USE_QT_SYS_PATHS=OFF -DBUILD_TESTING=OFF || return 1
+    cmake --build "$build" -j"$JOBS" || return 1
+    # installed beside and swapped in: programs that have the old plugin open keep their copy until they end
+    rm -rf "$prefix.new" "$prefix.old"
+    cmake --install "$build" --prefix "$prefix.new" >/dev/null || return 1
+    if [ -d "$prefix" ]; then mv "$prefix" "$prefix.old" || return 1; fi
+    mv "$prefix.new" "$prefix" || return 1
+    rm -rf "$prefix.old"
+    local plugin plugins
+    plugin=$(find "$prefix" -name ngrecent.so | head -n1)
+    [ -n "$plugin" ] || { echo "the list's plugin (ngrecent.so) was not installed"; return 1; }
+    plugins=$(dirname "$(dirname "$(dirname "$plugin")")")
+    mkdir -p "$HOME/.config/plasma-workspace/env" "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart" || return 1
+    printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh"
+    printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service"
+    if [ -x "$prefix/bin/ng-recent-status" ]; then
+        sed "s|^Exec=.*|Exec=$prefix/bin/ng-recent-status|" "$SRC/ng-recent/data/ng-recent-status.desktop" > "$HOME/.config/autostart/ng-recent-status.desktop"
+    else
+        echo "the tray icon was not built (KStatusNotifierItem's development files are missing): the list works without it"
+    fi
+}
+if want recent; then
+    say "Recent Files"
+    if ready "Recent Files" ng-recent KF6KIO && part "Recent Files" ng-recent build_recent; then
+        ok "Recent Files installed"
+        DONE+=("Recent Files  from the next login \"Recent Files\" in Dolphin NG and Dialog NG tells what happened to your files")
+        DONE+=("              KDE's own list back: Dolphin NG's settings, NG > Sidebar")
+        echo "NG-RELOGIN"
+    fi
+fi
+
+# The file change service: built as you; only the copying into /usr/local and /etc and the start of the service run
+# as root (ng-fsevents' own packaging/try-here.sh, which also removes it).
+build_fsevents() {
+    fetch ng-fsevents main || return 1
+    cmake -S "$SRC/ng-fsevents" -B "$SRC/ng-fsevents/build-local" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DSYSTEMD_SYSTEM_UNIT_DIR=/etc/systemd/system -DDBUS_SYSTEM_POLICY_DIR=/etc/dbus-1/system.d || return 1
+    cmake --build "$SRC/ng-fsevents/build-local" -j"$JOBS" || return 1
+}
+if want fsevents; then
+    say "Recent Files in real time (a system service: asks for your password)"
+    want recent || [ -d "$HOME/.local/ng-recent" ] || warn "this service is only used by Recent Files, which is not being installed"
+    if part "File change service" ng-fsevents build_fsevents; then
+        # (in the foreground: the password is asked here, on the terminal or by the desktop's own prompt)
+        if as_root bash "$SRC/ng-fsevents/packaging/try-here.sh" >"$LOGS/ng-fsevents-root.log" 2>&1; then
+            ok "file change service installed and started"
+            DONE+=("Real time     the service ng-fsevents runs from now on; its state: the clock icon in the system tray")
+            DONE+=("              what it leaves out: ~/.config/ng-fsevents/exclude   remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove")
+        else
+            printf '%s' "$RE"; tail -n 8 "$LOGS/ng-fsevents-root.log" | sed 's/^/    /'; printf '%s' "$R"
+            warn "the file change service was built but not installed (no password given, or it did not start); Recent Files works without it. Log: $LOGS/ng-fsevents-root.log"
+            FAILED+=("File change service   log: $LOGS/ng-fsevents-root.log")
+        fi
     fi
 fi
 
