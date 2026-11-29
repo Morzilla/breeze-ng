@@ -250,6 +250,7 @@ QPushButton:hover { background: #3d4249; }
 QPushButton:disabled { color: #6f737a; background: #292c31; }
 QPushButton#primary { background: #2f5f93; color: white; font-weight: 600; }
 QPushButton#primary:hover { background: #3a71ab; }
+QPushButton#primary:disabled { background: #292c31; color: #6f737a; }
 QPushButton#link { background: transparent; color: #7fb4ea; padding: 4px 6px; }
 QCheckBox { spacing: 10px; background: transparent; }
 QPushButton#step { padding: 0; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; border-radius: 8px; font-size: 13pt; }
@@ -897,6 +898,10 @@ class Installer(QWidget):
         if not hasattr(self, "hint") or not hasattr(self, "deps") or self.pages.currentIndex() != 1:
             return
         on = [k for k, b in self.parts.items() if b.isChecked()]
+        self.next.setEnabled(bool(on))  # (with nothing chosen there is nothing to go on to)
+        if not on:
+            self.hint.setText(t("nothing"))
+            return
         system = sum(1 for k in on if k in ("fsevents", "effects"))
         home = len(on) - system
         passwords = (1 if self.deps.isChecked() else 0) + system
@@ -1018,6 +1023,8 @@ class Installer(QWidget):
         for n, pill in enumerate(self.steps):
             pill.setText(("✓ " if n < i else "") + t("step_names")[n])
             pill.setObjectName("stepon" if n == i else "stepoff"); pill.style().unpolish(pill); pill.style().polish(pill)
+        if i != 1:
+            self.next.setEnabled(True)
         self.summary()
         if i == 3:
             self.next.setObjectName(""); self.next.style().unpolish(self.next); self.next.style().polish(self.next)
@@ -1175,6 +1182,10 @@ def main():
             if key in w.parts and w.parts[key].isEnabled():
                 w.parts[key].blockSignals(key in ("effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
                 w.tiles[key].follow()
+        w.depend(); w.summary()
+    if "--none" in sys.argv:  # ... or with nothing ticked
+        for box in w.parts.values():
+            box.setChecked(False)
         w.depend(); w.summary()
     if "--picture" in sys.argv and hasattr(w, "gallery"):  # ... on this picture of the gallery
         w.gallery.turn.stop(); w.gallery.at = int(sys.argv[sys.argv.index("--picture") + 1]) % max(1, len(w.gallery.items))
