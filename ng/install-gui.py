@@ -67,6 +67,11 @@ TEXT = {
     "recent_d": ("What happened to your files, and with which application", "Cosa è successo ai tuoi file, e con quale applicazione"),
     "fsevents": ("In real time", "In tempo reale"),
     "fsevents_d": ("Sees what changes anywhere in the home, also with every program closed", "Vede cosa cambia in tutta la home, anche a programmi chiusi"),
+    "fsevents_no_kernel": ("Not available here: this kernel does not offer what it needs (fanotify, Linux 5.13 or later)",
+                           "Non disponibile qui: questo kernel non offre ciò che serve (fanotify, Linux 5.13 o successivo)"),
+    "fsevents_no_fs": ("Not available here: the home folder is on %s, which cannot be watched as a whole",
+                       "Non disponibile qui: la home è su %s, che non si può osservare per intero"),
+    "tag_unavailable": ("not available", "non disponibile"),
     "fsevents_needs": ("Needs Recent Files", "Richiede i File Recenti"),
     "fsevents_title": ("In real time: what you are switching on", "In tempo reale: cosa stai accendendo"),
     "fsevents_facts": (
@@ -809,9 +814,19 @@ class Installer(QWidget):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(12); v.setContentsMargins(0, 8, 0, 0)
         v.addWidget(label(t("parts"), "h1"))
         # a tile for each part, four in a row: the parts of the NG desktop first, then what comes from third parties
+        # can the file change service work here? (the script knows: kernel and the home folder's filesystem)
+        self.fsevents_no = ""
+        try:
+            import subprocess
+            check = subprocess.run(["bash", os.path.join(HERE, "install-desktop.sh"), "--check-fsevents"], capture_output=True, text=True, timeout=10)
+            if check.returncode == 1:
+                self.fsevents_no = check.stdout.strip()
+        except Exception:
+            pass
+        service_tags = (("tag_unavailable", "tagsys"),) if self.fsevents_no else (("tag_optional", "tag"), ("tag_system", "tagsys"))
         tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_home", "tag"),), None), ("icons", (("tag_home", "tag"),), None),
                  ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
-                 ("fsevents", (("tag_optional", "tag"), ("tag_system", "tagsys")), None),
+                 ("fsevents", service_tags, None),
                  ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
                  ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
         grid = QGridLayout(); grid.setSpacing(12)
@@ -856,11 +871,14 @@ class Installer(QWidget):
     def depend(self):
         """The service follows Recent Files; its notice shows while it is on."""
         recent, service = self.parts["recent"], self.parts["fsevents"]
-        if not recent.isChecked() and service.isChecked():
+        if (not recent.isChecked() or self.fsevents_no) and service.isChecked():
             service.setChecked(False)
-        service.setEnabled(recent.isChecked())
+        service.setEnabled(recent.isChecked() and not self.fsevents_no)
         tile = self.tiles["fsevents"]
-        tile.text.setText(t("fsevents_d") if recent.isChecked() else t("fsevents_needs"))
+        if self.fsevents_no:  # (this computer cannot run it: said on the tile, which stays off)
+            tile.text.setText(t("fsevents_no_kernel") if self.fsevents_no == "kernel" else t("fsevents_no_fs") % self.fsevents_no.partition(":")[2])
+        else:
+            tile.text.setText(t("fsevents_d") if recent.isChecked() else t("fsevents_needs"))
         tile.follow()
         self.facts.setVisible(service.isChecked())
 

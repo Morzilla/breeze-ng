@@ -125,9 +125,29 @@ CREDITS
 END
 }
 
+# Can the file change service work on this computer? Prints nothing when it can; otherwise why not, as
+# "kernel" (no fanotify as the service uses it: /proc/sys/fs/fanotify is there from Linux 5.13 with fanotify built
+# in) or "fs:<type>" (the home folder is on a filesystem that cannot be watched as a whole: the live systems'
+# overlay, network and FUSE filesystems). NG_FSEVENTS_CHECK stands in for the answer, to try the installer.
+fsevents_cannot() {
+    local fs
+    if [ -n "${NG_FSEVENTS_CHECK+x}" ]; then echo "$NG_FSEVENTS_CHECK"; return; fi
+    [ -d /proc/sys/fs/fanotify ] || { echo kernel; return; }
+    fs=$(findmnt -no FSTYPE -T "$HOME" 2>/dev/null | head -n1) || fs=""
+    [ -n "$fs" ] || fs=$(stat -f -c %T "$HOME" 2>/dev/null) || fs=""
+    case "$fs" in overlay|overlayfs|nfs*|cifs|smb*|fuse*|9p|ecryptfs|squashfs|ceph|afs|ncpfs|virtiofs) echo "fs:$fs" ;; esac
+}
+fsevents_why() { # the same, in words
+    case "$1" in
+        kernel) echo "this kernel does not offer what it needs (fanotify, Linux 5.13 or later)" ;;
+        fs:*) echo "the home folder is on ${1#fs:}, a filesystem that cannot be watched as a whole" ;;
+    esac
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1 ;;
+        --check-fsevents) FSE_NO=$(fsevents_cannot); [ -z "$FSE_NO" ] && exit 0; echo "$FSE_NO"; exit 1 ;;
         --apply) APPLY=soft; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
         --icons) ICONS="$2"; shift ;;
         --no-deps) DEPS=0 ;;
@@ -263,6 +283,18 @@ if [ -n "$ONLY" ]; then
     done
 fi
 
+# the file change service only where it can work: elsewhere it is not offered, and a request for it is left out
+FSE_NO=$(fsevents_cannot)
+if [ -n "$FSE_NO" ]; then
+    for i in "${!KEYS[@]}"; do
+        [ "${KEYS[$i]}" = fsevents ] || continue
+        NOTES[$i]="NOT AVAILABLE HERE: $(fsevents_why "$FSE_NO")"
+        [ "${PICK[$i]}" = 1 ] && warn "Recent Files in real time is left out: $(fsevents_why "$FSE_NO")"
+        PICK[$i]=0
+    done
+    any_pick || { echo "Nothing else was selected: nothing to do."; exit 0; }
+fi
+
 # questions are read from the terminal, also when the script itself comes from a pipe
 TTY=""
 if [ "$YES" = 0 ] && { exec 3</dev/tty; } 2>/dev/null; then TTY=1; fi
@@ -318,6 +350,7 @@ checklist() {
             n) PICK=(0 0 0 0 0 0 0 0) ;;
             '') break ;;
         esac
+        [ -n "$FSE_NO" ] && for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = fsevents ] && PICK[$i]=0; done
         printf '\e[%dA' "$n"
     done
 }
