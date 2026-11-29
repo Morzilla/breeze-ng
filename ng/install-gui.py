@@ -235,7 +235,7 @@ QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
 QFrame#tile QLabel#tag { background: #363a41; color: #a9adb5; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
-QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 9px; padding: 2px 9px; font-size: 8pt; font-weight: 600; }
 QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
 QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
@@ -655,7 +655,11 @@ class Tile(QFrame):
         self.text.setMinimumHeight(2 * self.text.fontMetrics().lineSpacing() + 2)
         body.addWidget(self.text)
         row = QHBoxLayout(); row.setContentsMargins(31, 3, 0, 0); row.setSpacing(5)
+        self.badge = None
         for name, kind in tags:
+            if kind == "tagrec":  # ("recommended" is not a kind of thing like the others: it sits on the drawing, top right)
+                self.badge = label(t(name), kind, False); self.badge.setParent(self); self.badge.adjustSize()
+                continue
             row.addWidget(label(t(name), kind, False))
         row.addStretch()
         body.addLayout(row)
@@ -669,6 +673,12 @@ class Tile(QFrame):
         body.addStretch(1)
         outer.addLayout(body, 1)
         self.box.toggled.connect(self.follow)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.badge:
+            self.badge.adjustSize()
+            self.badge.move(self.width() - self.badge.width() - 10, 10); self.badge.raise_()
 
     def follow(self, on=None):
         on = self.box.isChecked() and self.box.isEnabled()
