@@ -173,10 +173,14 @@ TEXT = {
     "launch": ("Start Dolphin NG", "Avvia Dolphin NG"),
     "nothing": ("Select at least one part.", "Seleziona almeno una parte."),
     "uninstall": ("Uninstall", "Disinstalla"),
-    "uninstall_ask": ("Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG and their sources from your home folder, and go back to "
-                      "Breeze?\n\nYour settings files are kept.",
-                      "Rimuovere Dolphin NG, Breeze NG, le icone NeoLine, Dialog NG e i loro sorgenti dalla cartella home, e tornare a "
-                      "Breeze?\n\nI file delle impostazioni restano."),
+    "uninstall_ask": ("Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources from your home folder, "
+                      "and go back to Breeze?\n\nYour settings files are kept.",
+                      "Rimuovere Dolphin NG, Breeze NG, le icone NeoLine, Dialog NG, i File Recenti e i loro sorgenti dalla cartella home, "
+                      "e tornare a Breeze?\n\nI file delle impostazioni restano."),
+    "uninstall_service": ("\n\nThe real-time service of Recent Files is installed too: it is removed from the system, with its journal of "
+                          "what changed. Your password is asked for that.",
+                          "\n\nÈ installato anche il servizio in tempo reale dei File Recenti: viene rimosso dal sistema, con il suo diario "
+                          "delle modifiche. Per questo viene chiesta la password."),
     "removing": ("Uninstalling…", "Disinstallazione…"),
     "removed": ("Uninstalled", "Disinstallato"),
     "removed_text": ("The NG desktop was removed and the desktop is back to Breeze. Log out and in once to finish.",
@@ -230,6 +234,10 @@ QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
 QScrollBar::handle:vertical { background: #3d4249; border-radius: 4px; min-height: 30px; margin: 0 2px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #3d4249; border-radius: 4px; min-width: 30px; margin: 2px 0; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
 QFrame#tile { background: #292c31; border: 1px solid #33373d; border-radius: 14px; }
 QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
@@ -787,7 +795,8 @@ class Installer(QWidget):
     def scrolling(self, page):
         """The page in an area that scrolls when the window is smaller than what the page needs."""
         area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # (sideways only when a page is wider than a small screen: the four looks need 772 pixels)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
         area.setWidget(page)
         return area
@@ -1031,7 +1040,9 @@ class Installer(QWidget):
 
     # ---- the work
     def ask_uninstall(self):
-        if QMessageBox.question(self, t("uninstall"), t("uninstall_ask")) != QMessageBox.StandardButton.Yes:
+        # (what is outside the home folder is named before it is removed)
+        service = os.path.exists("/usr/local/libexec/ng-fseventsd") or os.path.exists("/etc/systemd/system/ng-fsevents.service")
+        if QMessageBox.question(self, t("uninstall"), t("uninstall_ask") + (t("uninstall_service") if service else "")) != QMessageBox.StandardButton.Yes:
             return
         try:
             script = self.script()
