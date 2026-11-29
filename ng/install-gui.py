@@ -8,6 +8,7 @@ It draws itself (Fusion + its own colours), because the theme it installs is not
 Start it with install-gui.sh, which finds a Python with Qt bindings and falls back to the text installer.
 """
 import os
+import re
 import shutil
 import sys
 import urllib.request
@@ -179,8 +180,34 @@ TEXT = {
 }
 
 
+# The window follows the desktop: dark where the colour scheme is dark, light where it is light. Everything is
+# written in its dark colours; on a light desktop each one is exchanged for its light counterpart from this table.
+LIGHT = False
+TO_LIGHT = {
+    "#1f2125": "#f3f4f6", "#dfdfdf": "#24272c", "#9ea2a8": "#5d636b", "#7f848b": "#737981",  # ground, text, dimmer text
+    "#3a3324": "#fbf1d5", "#f0d79a": "#6b5210", "#33301f": "#fbf3d9", "#e6dcc0": "#4f4526", "#e9c46a": "#8a6400",  # notices
+    "#292c31": "#ffffff", "#33373d": "#dcdfe4", "#26292e": "#ffffff", "#30343a": "#dcdfe4", "#3d4249": "#cfd3d9",  # sheets, buttons
+    "#4f8fd0": "#2f7fd0", "#2a3340": "#e6f0fb", "#2f5f93": "#2f6fb5", "#3a71ab": "#3a7dc6", "#3f7fc0": "#2f7fd0",  # accent
+    "#363a41": "#e6e8ec", "#a9adb5": "#555b63", "#213a2c": "#dcf3e3", "#7fd6a0": "#1c7a42", "#25354a": "#dbe9f9", "#8ab8ee": "#1f66b5",  # tags
+    "#c9cdd3": "#3f444b", "#8a8f97": "#6a7078", "#6f737a": "#a0a5ac", "#7fb4ea": "#1f66b5", "#3a3e45": "#cdd1d7",
+    "#17181b": "#ffffff", "#2c2f34": "#d9dce1", "#b9bdc3": "#3f444b",  # the log
+    "#5a6069": "#9aa0a8", "#2b2e33": "#ffffff", "#c5c9cf": "#4a5058", "#4a4e56": "#c3c7cd",  # tick boxes, arrows, dots
+}
+
+
+def c(colour):
+    """A colour written for the dark window, as it is on the desktop's colour scheme."""
+    return TO_LIGHT.get(colour.lower(), colour) if LIGHT else colour
+
+
+def themed(text):
+    """A text with colours in it (a style sheet, rich text), each exchanged like c() does."""
+    return re.sub(r"#[0-9a-fA-F]{6}\b", lambda m: c(m.group()), text) if LIGHT else text
+
+
 def t(key):
-    return TEXT[key][1 if IT else 0]
+    text = TEXT[key][1 if IT else 0]
+    return themed(text) if isinstance(text, str) else text
 
 
 STYLE = """
@@ -193,6 +220,11 @@ QLabel#warn { background: #3a3324; color: #f0d79a; border-radius: 10px; padding:
 QFrame#card { background: #292c31; border: 1px solid #33373d; border-radius: 12px; }
 QFrame#card[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#card QLabel, QFrame#card QCheckBox { background: transparent; }
+QFrame#card QLabel#iconstrip { background: #25272b; border-radius: 9px; padding: 7px 14px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #3d4249; border-radius: 4px; min-height: 30px; margin: 0 2px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QFrame#tile { background: #292c31; border: 1px solid #33373d; border-radius: 14px; }
 QFrame#tile[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#tile QLabel, QFrame#tile QCheckBox { background: transparent; }
@@ -325,8 +357,8 @@ class Check(QCheckBox):
         side = 20
         box = QRectF(1, (self.height() - side) / 2, side, side)
         on = self.isChecked()
-        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor("#5a6069"), 1.4))
-        p.setBrush(QColor("#3f7fc0") if on else QColor("#2b2e33"))
+        p.setPen(Qt.PenStyle.NoPen if on else QPen(QColor(c("#5a6069")), 1.4))
+        p.setBrush(QColor(c("#3f7fc0")) if on else QColor(c("#2b2e33")))
         p.drawRoundedRect(box, 6, 6)
         if on:
             tick = QPainterPath()
@@ -336,11 +368,11 @@ class Check(QCheckBox):
             pen = QPen(QColor("white"), 2.1)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(tick)
-        p.setPen(QColor("#dfdfdf") if self.isEnabled() else QColor("#6f737a"))
+        p.setPen(QColor(c("#dfdfdf")) if self.isEnabled() else QColor(c("#6f737a")))
         p.setFont(self.font())
         p.drawText(QRectF(side + 11, 0, self.width() - side - 11, self.height()), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
         if self.hasFocus():
-            p.setPen(QPen(QColor("#4f8fd0"), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
+            p.setPen(QPen(QColor(c("#4f8fd0")), 1.2)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7)
 
     def sizeHint(self):
         fm = self.fontMetrics()
@@ -359,7 +391,7 @@ class Combo(QComboBox):
         super().paintEvent(e)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor("#c5c9cf"), 1.8)
+        pen = QPen(QColor(c("#c5c9cf")), 1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         p.setPen(pen)
         cx, cy = self.width() - 16, self.height() / 2
@@ -374,6 +406,12 @@ class Combo(QComboBox):
 #   ("o", cx, cy, r, colour, width)                a ring
 #   ("p", ((x, y), ...), colour, width)            a line through points
 INK = {"ground": "#232838", "S": "#323849", "L": "#56607a", "F": "#414960", "a": "#8ab8ee", "b": "#e08aa8", "c": "#a996f0", "d": "#7fd3a0", "e": "#e6b25c"}
+INK_LIGHT = {"ground": "#e9edf6", "S": "#ffffff", "L": "#9aa5bd", "F": "#cdd5e4", "a": "#4a90e0", "b": "#d9608a", "c": "#8a70e0", "d": "#3fae6e", "e": "#d9982e"}
+
+
+def ink(name):
+    return (INK_LIGHT if LIGHT else INK)[name]
+
 ART = {
     "dolphin": [("r", 14, 12, 132, 66, 7, "S"), ("r", 14, 12, 34, 66, 7, "F")] + [("r", 20, 22 + i * 11, 22, 5, 2.5, "L") for i in range(4)]
     + [("r", 56 + i * 29, 22, 24, 22, 4, "abc"[i]) for i in range(3)] + [("r", 56 + i * 29, 47, 24, 4, 2, "L") for i in range(3)]
@@ -417,7 +455,7 @@ class Art(QWidget):
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(1, 1, self.width() - 2, self.height() + 14), 13, 13)
         p.setClipPath(clip)
-        p.fillRect(self.rect(), QColor(INK["ground"]))
+        p.fillRect(self.rect(), QColor(ink("ground")))
         scale = min(self.width() / 160, self.height() / 90)
         p.translate((self.width() - 160 * scale) / 2, (self.height() - 90 * scale) / 2)
         p.scale(scale, scale)
@@ -429,13 +467,13 @@ class Art(QWidget):
                 p.save()
                 if rest:
                     p.setOpacity(p.opacity() * rest[0])
-                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(INK[colour])); p.drawRoundedRect(QRectF(x, y, w, h), radius, radius)
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawRoundedRect(QRectF(x, y, w, h), radius, radius)
                 p.restore()
             elif kind == "c":
                 _, cx, cy, r, colour = shape
-                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(INK[colour])); p.drawEllipse(QPointF(cx, cy), r, r)
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ink(colour))); p.drawEllipse(QPointF(cx, cy), r, r)
             else:
-                pen = QPen(QColor(INK[shape[-2]]), shape[-1])
+                pen = QPen(QColor(ink(shape[-2])), shape[-1])
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
                 p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
                 if kind == "o":
@@ -473,7 +511,7 @@ class Shot(QWidget):
         p.setClipPath(clip)
         p.drawPixmap(frame, scaled, QRectF(scaled.rect()))
         p.setClipping(False)
-        p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
 
 
@@ -546,7 +584,7 @@ class Gallery(QWidget):
             scaled = self.picture(index, box)
             p.drawPixmap(box, scaled, QRectF(scaled.rect()))
             p.restore()
-        p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 40) if LIGHT else QColor(255, 255, 255, 38), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(frame.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
         # the arrow of the half the pointer is on
         if self.hover and len(self.items) > 1:
@@ -559,12 +597,12 @@ class Gallery(QWidget):
             arrow = QPainterPath(); arrow.moveTo(cx - 3 * d, cy - 7); arrow.lineTo(cx + 4 * d, cy); arrow.lineTo(cx - 3 * d, cy + 7)
             p.drawPath(arrow)
         # under the picture: what it shows, and where one is among them
-        p.setPen(QColor("#c9cdd3")); p.setFont(self.font())
+        p.setPen(QColor(c("#c9cdd3"))); p.setFont(self.font())
         p.drawText(QRectF(0, self.height() - 44, self.width(), 22), int(Qt.AlignmentFlag.AlignCenter), self.items[self.at][1])
         n = len(self.items)
         x = self.width() / 2 - (n - 1) * 9
         for i in range(n):
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#4f8fd0") if i == self.at else QColor("#4a4e56"))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(c("#4f8fd0")) if i == self.at else QColor(c("#4a4e56")))
             p.drawEllipse(QPointF(x + i * 18, self.height() - 10), 4 if i == self.at else 3, 4 if i == self.at else 3)
 
     def mouseMoveEvent(self, e):
@@ -747,6 +785,8 @@ class Installer(QWidget):
         pictures = [(os.path.join(shots, name), text) for name, text in t("gallery") if os.path.exists(os.path.join(shots, name))]
         if not pictures and os.path.exists(os.path.join(shots, "01-desktop.png")):
             pictures = [(os.path.join(shots, "01-desktop.png"), "")]  # (an older copy of the installer's files)
+        if not LIGHT:  # (on a dark desktop the dark pictures come first)
+            pictures.sort(key=lambda picture: "dark" not in os.path.basename(picture[0]))
         if pictures:
             self.gallery = Gallery(pictures)
             v.addWidget(self.gallery, 1)
@@ -795,8 +835,8 @@ class Installer(QWidget):
         # takes is said here, before going on
         facts = TEXT["fsevents_facts_it"] if IT else TEXT["fsevents_facts"]  # (each is the four lines of one language)
         rows = "".join('<tr><td style="padding-right:8px; color:%s"><b>%s</b></td><td style="padding-bottom:4px">%s</td></tr>'
-                       % ("#8ab8ee" if mark == "✓" else "#e9c46a", mark, text) for mark, text in facts)
-        self.facts = label('<b style="color:#e9c46a">%s</b><table style="margin-top:6px">%s</table>' % (t("fsevents_title"), rows), "facts")
+                       % (c("#8ab8ee") if mark == "✓" else c("#e9c46a"), mark, text) for mark, text in facts)
+        self.facts = label('<b style="color:%s">%s</b><table style="margin-top:6px">%s</table>' % (c("#e9c46a"), t("fsevents_title"), rows), "facts")
         self.facts.setTextFormat(Qt.TextFormat.RichText)
         v.addWidget(self.facts)
         self.parts["recent"].toggled.connect(lambda _on: self.depend())
@@ -870,7 +910,7 @@ class Installer(QWidget):
         self.iconcards = {}
         for name, title, key in (("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")):
             card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
-            strip = QLabel()
+            strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
             pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
             if not pix.isNull():
                 strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
@@ -1086,7 +1126,17 @@ class Installer(QWidget):
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    # light or dark like the desktop (--theme light|dark decides by hand)
+    global LIGHT
+    if "--theme" in sys.argv:
+        LIGHT = sys.argv[sys.argv.index("--theme") + 1] == "light"
+    else:
+        try:
+            scheme = app.styleHints().colorScheme()
+            LIGHT = scheme == Qt.ColorScheme.Light if scheme != Qt.ColorScheme.Unknown else app.palette().window().color().lightness() > 127
+        except AttributeError:  # (Qt before 6.5)
+            LIGHT = app.palette().window().color().lightness() > 127
+    app.setStyleSheet(themed(STYLE))
     app.setApplicationName("ng-installer")
     w = Installer()
     w.show()
