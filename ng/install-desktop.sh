@@ -226,7 +226,7 @@ uninstall() {
     fi
     # the file change service is the one thing of ours outside the home folder: removed as root, with its journal
     if [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; then
-        if as_root sh -c 'systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf; rm -rf /var/lib/ng-fsevents; systemctl daemon-reload'; then
+        if as_root sh -c 'systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf; rm -rf /var/lib/ng-fsevents /etc/ng-fsevents; systemctl daemon-reload'; then
             ok "file change service removed, with its journal"
         else
             warn "the file change service is still installed; to remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove"
