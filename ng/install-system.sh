@@ -101,22 +101,33 @@ command -v git >/dev/null || die "git is needed to download the sources (install
 
 fetch() { # name branch
     local dir="$SRC/$1"
+    # the sources here are the installer's own copy: brought to the branch's last commit whatever happened to them
+    # (another branch checked out, local edits, a pull that could not fast-forward), and the commit built is said
     if [ -d "$dir/.git" ]; then
-        git -C "$dir" pull --ff-only --quiet && ok "$1 updated"
+        git -C "$dir" fetch --quiet --depth 1 origin "$2" && git -C "$dir" reset --quiet --hard FETCH_HEAD \
+            || die "$1 could not be brought to the last commit of $2 (no network?)"
+        ok "$1 updated to $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
     else
         mkdir -p "$SRC"
-        git clone --quiet --depth 1 --branch "$2" "https://github.com/Morzilla/$1.git" "$dir" && ok "$1 downloaded into $dir"
+        git clone --quiet --depth 1 --branch "$2" "https://github.com/Morzilla/$1.git" "$dir" || die "$1 could not be downloaded"
+        ok "$1 downloaded into $dir: $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
     fi
 }
 # this script may be running from a clone of breeze-ng: use it instead of downloading another
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-/nonexistent}")" 2>/dev/null && pwd || true)"
 BREEZE="$SRC/breeze-ng"
-if [ -n "$HERE" ] && [ -f "$HERE/breeze-ng" ]; then BREEZE="$(cd "$HERE/.." && pwd)"; else fetch breeze-ng ng; fi
+if [ -n "$HERE" ] && [ -f "$HERE/breeze-ng" ]; then
+    # (a clone is its owner's working copy: built as it is, never reset; which commit that is gets said)
+    BREEZE="$(cd "$HERE/.." && pwd)"
+    ok "Breeze NG from this clone, as it is: $BREEZE at $(git -C "$BREEZE" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null || echo 'unknown commit')"
+else
+    fetch breeze-ng ng
+fi
 
 # ---- 1. build dependencies: the same as the per-user installer
 if [ "$DEPS" = 1 ] && [ -z "$STAGE" ]; then
     say "Build dependencies (sudo)"
-    sudo env "XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-}" bash "$BREEZE/ng/install-desktop.sh" --deps-only --only "${ONLY//effects/}" | sed -n '/==>/,$p'
+    as_root env "XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-}" bash "$BREEZE/ng/install-desktop.sh" --deps-only --only "${ONLY//effects/}" | sed -n '/==>/,$p'
 fi
 
 # extra CMake options, space separated, for unusual setups (development packages unpacked by hand, for one):
@@ -203,7 +214,9 @@ ENTRY
     if [ "$DEFAULT" = 1 ]; then
         # for everybody who has not chosen a file manager: the system-wide list of default applications
         list="$LOCAL/share/applications/mimeapps.list"
-        { [ -f "$STAGE$list" ] && grep -v '^inode/directory=' "$STAGE$list" || true; } > "$TMP/mimeapps.list"
+        # (only the line of the defaults is replaced: the same type under "Added Associations" or "Removed
+        # Associations" is somebody's choice of what else may open folders, and stays)
+        { [ -f "$STAGE$list" ] && awk '/^\[/ { defaults = ($0 == "[Default Applications]") } !(defaults && /^inode\/directory=/)' "$STAGE$list" || true; } > "$TMP/mimeapps.list"
         grep -q '^\[Default Applications\]' "$TMP/mimeapps.list" || printf '[Default Applications]\n' >> "$TMP/mimeapps.list"
         sed -i '/^\[Default Applications\]/a inode/directory=dolphin-ng.desktop;' "$TMP/mimeapps.list"
         put "$TMP/mimeapps.list" "$list"
@@ -237,4 +250,10 @@ fi
 printf '\n%s%sDone.%s\n' "$GR" "$B" "$R"
 for line in "${DONE[@]}"; do printf '  %s\n' "$line"; done
 [ -n "$STAGE" ] && printf '\n  %sStaged under %s: nothing was installed in the system.%s\n' "$D" "$STAGE" "$R"
-printf '\n  %sTo remove it all: %s --uninstall%s\n\n' "$D" "$(basename "${BASH_SOURCE[0]:-install-system.sh}")" "$R"
+# (what was staged is removed from where it was staged: without --stage the same command would remove an
+# installation in the system itself)
+if [ -n "$STAGE" ]; then
+    printf '\n  %sTo remove what was staged: %s --stage %q --uninstall%s\n\n' "$D" "$(basename "${BASH_SOURCE[0]:-install-system.sh}")" "$STAGE" "$R"
+else
+    printf '\n  %sTo remove it all: %s --uninstall%s\n\n' "$D" "$(basename "${BASH_SOURCE[0]:-install-system.sh}")" "$R"
+fi

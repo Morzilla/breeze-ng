@@ -18,10 +18,22 @@ else
     # started from the web: fetch the installer into the cache, fresh every time
     DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
     mkdir -p "$DIR/screenshots"
+    # Each file is downloaded beside its place and moved there only when it came whole: a transfer cut short leaves
+    # no half script behind (the two scripts are then run, one of them as root). The two scripts must be the ones
+    # just downloaded: a copy from an earlier run is not run in their place. The pictures can be missing.
     for f in install-gui.py install-desktop.sh logo.png screenshots/gallery-1-cards-light.jpg screenshots/gallery-2-cards-dark.jpg screenshots/gallery-3-recent-light.jpg screenshots/gallery-4-recent-dark.jpg screenshots/icons-NeoLine.png screenshots/icons-NeoLine-White.png screenshots/icons-NeoLine-Yellow.png; do
-        curl -fsSL "$RAW/$f" -o "$DIR/$f" || { [ "$f" = install-gui.py ] || [ "$f" = install-desktop.sh ]; } && [ -s "$DIR/$f" ] || true
+        rm -f "$DIR/$f.part"
+        if curl -fsSL "$RAW/$f" -o "$DIR/$f.part" && [ -s "$DIR/$f.part" ]; then
+            mv -f "$DIR/$f.part" "$DIR/$f"
+        else
+            rm -f "$DIR/$f.part"
+            case "$f" in
+                install-gui.py|install-desktop.sh) echo "Could not download the installer ($f): no network?" >&2; exit 1 ;;
+            esac
+        fi
     done
-    [ -s "$DIR/install-gui.py" ] && [ -s "$DIR/install-desktop.sh" ] || { echo "Could not download the installer (no network?)." >&2; exit 1; }
+    # (whole, as far as the shell and Python can tell: a file that ends in the middle does not parse)
+    bash -n "$DIR/install-desktop.sh" 2>/dev/null || { echo "The installer that was downloaded is damaged (install-desktop.sh): try again." >&2; exit 1; }
 fi
 
 has_qt() { python3 -c 'import PyQt6.QtWidgets' 2>/dev/null || python3 -c 'import PySide6.QtWidgets' 2>/dev/null; }

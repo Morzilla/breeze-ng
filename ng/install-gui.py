@@ -144,6 +144,10 @@ TEXT = {
     "ic_yellow": ("Yellow places, file types in colour", "Luoghi gialli, tipi di file a colori"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
     "deps": ("Install the build dependencies", "Installa le dipendenze di compilazione"),
+    "update_system": ("If they need newer packages of the system, update the whole system first",
+                      "Se richiedono pacchetti più recenti del sistema, aggiorna prima tutto il sistema"),
+    "update_system_tip": ("Off: nothing of your system is upgraded, and the parts that cannot be built without it say so at the end.",
+                          "Spenta: niente del tuo sistema viene aggiornato, e le parti che senza non si possono compilare lo dicono alla fine."),
     "jobs": ("Parallel compile jobs:", "Processi di compilazione:"),
     "back": ("Back", "Indietro"),
     "next": ("Next", "Avanti"),
@@ -884,6 +888,10 @@ class Installer(QWidget):
         minus = QPushButton("−"); minus.setObjectName("step"); minus.clicked.connect(self.jobs.stepDown)
         plus = QPushButton("+"); plus.setObjectName("step"); plus.clicked.connect(self.jobs.stepUp)
         row.addWidget(minus); row.addWidget(self.jobs); row.addWidget(plus); row.addStretch(); v.addLayout(row)
+        # a whole-system update is never done unasked: only with this box, which goes with the dependencies
+        self.update_system = Check(t("update_system")); self.update_system.setChecked(False); self.update_system.setToolTip(t("update_system_tip"))
+        self.deps.toggled.connect(self.update_system.setEnabled)
+        v.addWidget(self.update_system)
         v.addStretch(1)
         self.depend()
         return w
@@ -1077,7 +1085,8 @@ class Installer(QWidget):
         self.queue = []
         if self.deps.isChecked():
             elevate = shutil.which("pkexec")
-            self.queue.append((t("step_deps"), ([elevate] if elevate else []) + ["env", "XDG_SESSION_TYPE=" + os.environ.get("XDG_SESSION_TYPE", ""), "bash", script, "--deps-only", "--only", ",".join(chosen)]))
+            self.queue.append((t("step_deps"), ([elevate] if elevate else []) + ["env", "XDG_SESSION_TYPE=" + os.environ.get("XDG_SESSION_TYPE", ""), "bash", script, "--deps-only", "--only", ",".join(chosen)]
+                               + (["--update-system"] if self.update_system.isChecked() else [])))
         self.queue.append((None, args))
         self.steps_total = (1 if self.deps.isChecked() else 0) + len(chosen) + 1 + (1 if self.apply.isChecked() else 0)
         self.steps_done = 0
@@ -1090,6 +1099,7 @@ class Installer(QWidget):
             self.finish(True)
             return
         title, args = self.queue.pop(0)
+        self.in_deps = title == t("step_deps")
         if title:
             self.step(title)
         self.proc = QProcess(self)
@@ -1120,7 +1130,9 @@ class Installer(QWidget):
         self.bar.setValue(min(self.steps_total * 10 - 4, self.steps_done * 10 - 6))
 
     def ended(self, code, _status):
-        if code != 0:
+        # (the dependency step ends with 3 when some of them could not be installed: the parts are tried all the
+        # same, each one checks for what it needs and says what is missing)
+        if code != 0 and not (code == 3 and getattr(self, "in_deps", False)):
             self.queue = []
             self.finish(False)
             return

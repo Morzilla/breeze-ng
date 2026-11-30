@@ -23,6 +23,8 @@
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default soft) and to the NeoLine icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow
 #   --no-deps              do not install build dependencies (no sudo)
+#   --update-system        with --yes (no questions): if the build dependencies need newer packages of the system,
+#                          update the whole system first. Without it nothing of the system is upgraded unasked.
 #   --src DIR              keep the sources in DIR instead of ~/.local/src
 #   --jobs N               parallel compile jobs (default: half of the processors)
 #   --preset NAME          Dolphin NG settings preset: classic, soft, glass or aurora
@@ -96,9 +98,11 @@ NOTICES
   build that fails, a bug, a newer Plasma - refer to their repositories, not to this one.
 
   What this script does to your system: it installs build dependencies with your package manager (that step
-  asks for sudo and is the only one that runs as root), downloads sources into ~/.local/src and installs into
-  ~/.local. With "apply" it changes the widget style, window decoration, colours and icons of your session.
-  Only the optional "effects" part installs outside your home folder (see above).
+  asks for sudo), downloads sources into ~/.local/src and installs into ~/.local. With "apply" it changes the
+  widget style, window decoration, colours and icons of your session. Two optional parts, off unless you choose
+  them, also run as root and install outside your home folder: "effects" (the two KWin plugins above, under
+  /usr; on Fedora their COPR repositories are enabled and stay enabled) and "fsevents" (the file change
+  service: a program that runs as root, under /usr/local and /etc, with its journal in /var/lib/ng-fsevents).
 
 MIT License
 
@@ -152,6 +156,7 @@ while [ $# -gt 0 ]; do
         --icons) ICONS="$2"; shift ;;
         --no-deps) DEPS=0 ;;
         --deps-only) DEPS_ONLY=1; YES=1 ;;
+        --update-system) UPDATE_SYSTEM=1 ;;
         --preset) PRESET="$2"; shift ;;
         --only) ONLY="$2"; shift ;;
         --src) SRC="$2"; shift ;;
@@ -229,7 +234,7 @@ uninstall() {
     # the file change service is the one thing of ours outside the home folder: removed as root, with its journal
     # (a file that could not be removed makes the whole step fail: then the sources stay for the command below)
     if [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; then
-        if as_root sh -c 'left=0; systemctl disable --now ng-fsevents 2>/dev/null; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf || left=1; rm -rf /var/lib/ng-fsevents /etc/ng-fsevents || left=1; systemctl daemon-reload; exit $left'; then
+        if as_root sh -c 'left=0; systemctl disable --now ng-fsevents 2>/dev/null; if systemctl is-active --quiet ng-fsevents 2>/dev/null; then echo "the service ng-fsevents could not be stopped: nothing of it was removed" >&2; exit 3; fi; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf || left=1; rm -rf /var/lib/ng-fsevents /etc/ng-fsevents || left=1; systemctl daemon-reload; exit $left'; then
             ok "file change service removed, with its journal"
         else
             warn "the file change service is still installed; to remove it: sudo $SRC/ng-fsevents/packaging/try-here.sh remove"
@@ -255,9 +260,15 @@ uninstall() {
     printf '\n  Your settings (dolphinrc, breezengrc) are kept. Log out and in once to finish.\n'
 }
 if [ "$UNINSTALL" = 1 ]; then
-    if [ "$YES" != 1 ] && [ -t 0 ]; then
+    if [ "$YES" != 1 ]; then
+        # (asked on the terminal even when the input is a pipe; with no terminal at all nothing is removed unasked)
+        if [ -t 0 ]; then exec 4<&0; elif ! { exec 4</dev/tty; } 2>/dev/null; then
+            echo "Nothing removed: there is no terminal to ask on. To remove without being asked: --uninstall --yes"
+            exit 1
+        fi
         printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"
-        read -r answer
+        read -r -u 4 answer || answer=""
+        exec 4<&-
         case "$answer" in y|Y|yes|s|S|si|sì) ;; *) echo "Nothing removed."; exit 0 ;; esac
     fi
     uninstall
@@ -275,6 +286,7 @@ NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "w
        "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download")
 PICK=(1 1 1 1 1 0 0 0) # the system service, the third-party effects and the transcription (a large download) are opt-in
 pick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && { [ "${PICK[$i]}" = 1 ]; return; }; done; return 1; }
+unpick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && PICK[$i]=0; done; return 0; }
 any_pick() { local p; for p in "${PICK[@]}"; do [ "$p" = 1 ] && return 0; done; return 1; }
 if [ -n "$ONLY" ]; then
     PICK=(0 0 0 0 0 0 0 0)
@@ -397,7 +409,7 @@ if [ -n "$TTY" ]; then
     fi
     if pick transcribe; then
         transcribe_notice
-        ask "Install the transcription part, with the notes above?" n || PICK[5]=0
+        ask "Install the transcription part, with the notes above?" n || unpick transcribe
     fi
     if [ "$DEPS" = 1 ] && ! ask $'\nInstall the build dependencies now (sudo)?' y; then DEPS=0; fi
     if [ "$APPLY_SET" = 0 ] && { pick breeze || pick icons; }; then
@@ -444,6 +456,7 @@ risky_changes() { # manager, simulated output -> one "name  what" line per chang
     esac
 }
 SYSTEM_UPDATED=0
+PKGS_WHY="" # why safe_pkgs last said no: "declined" (a plan seen and refused), "unknown" (no plan could be made)
 update_system() { # manager: bring the whole system up to date (once per run)
     [ "$SYSTEM_UPDATED" = 1 ] && return 1
     SYSTEM_UPDATED=1
@@ -458,11 +471,18 @@ update_system() { # manager: bring the whole system up to date (once per run)
 simulate() { # manager, command and packages -> the changes that need a decision
     local manager="$1" sim
     shift
+    # (a simulation that did not give a plan says nothing about the plan: "SIMULATION-FAILED" instead of an empty,
+    # reassuring list. dnf --assumeno ends with an error also after a good plan: told apart by what it printed)
+    local status=0
     if [ "$manager" = dnf ]; then
-        sim=$(LC_ALL=C $SUDO dnf "$@" --assumeno 2>&1 || true)
+        sim=$(LC_ALL=C $SUDO dnf "$@" --assumeno 2>&1) || status=$?
+        if [ "$status" != 0 ] && ! grep -qE 'Transaction Summary|Nothing to do|Operation aborted|already installed' <<<"$sim"; then
+            echo "SIMULATION-FAILED"; printf '%s\n' "$sim" | tail -n 4; return 0
+        fi
         risky_changes dnf "$sim"
     else
-        sim=$(LC_ALL=C $SUDO apt-get -s "$@" 2>&1 || true)
+        sim=$(LC_ALL=C $SUDO apt-get -s "$@" 2>&1) || status=$?
+        if [ "$status" != 0 ]; then echo "SIMULATION-FAILED"; printf '%s\n' "$sim" | tail -n 4; return 0; fi
         risky_changes apt "$sim"
     fi
 }
@@ -470,9 +490,17 @@ safe_pkgs() { # manager (dnf or apt-get), command and packages (without -y)
     local manager="$1" changes
     shift
     changes=$(simulate "$manager" "$@")
+    PKGS_WHY=""
+    if [ "$(head -n1 <<<"$changes")" = SIMULATION-FAILED ]; then
+        warn "\"$manager $*\" could not be worked out (nothing was changed):"
+        tail -n +2 <<<"$changes" | sed 's/^/      /'
+        PKGS_WHY=unknown
+        return 1
+    fi
     # Only upgrades of the system's own packages: the system is behind the repositories (a live image, a machine
     # not updated in a while). The way out is to update it as a whole, not to stop: from a terminal it is asked
-    # (default yes), otherwise (--yes, the graphical installer) it is done. Then the step is simulated again.
+    # (default yes); without questions (--yes, the graphical installer) only when --update-system says so, which
+    # the graphical installer passes when its own box for it is ticked. Then the step is simulated again.
     if [ -n "$changes" ] && ! grep -qvE '  upgrading$' <<<"$changes"; then
         local update=1
         # (an X11 session and an update of Plasma or KWin: newer Plasma has no X11 session any more, the next login
@@ -489,8 +517,12 @@ safe_pkgs() { # manager (dnf or apt-get), command and packages (without -y)
             warn "\"$manager $*\" needs a newer version of packages of your system:"
             printf '%s\n' "$changes" | head -n 12 | sed 's/^/      /'
             ask "  Update the whole system now (recommended)?" y || update=0
+        elif [ "${UPDATE_SYSTEM:-0}" != 1 ]; then
+            warn "\"$manager $*\" needs a newer version of packages of your system:"
+            printf '%s\n' "$changes" | head -n 12 | sed 's/^/      /'
+            update=0
         fi
-        [ "$update" = 0 ] && { warn "the system was not updated: run the installer again from a terminal to decide, or update by hand"; }
+        [ "$update" = 0 ] && { warn "the system was not updated (that is never done unasked): update it by hand, run the installer from a terminal to be asked, or allow it (--update-system; in the graphical installer, the box under the dependencies)"; }
         if [ "$update" = 1 ] && update_system "$manager"; then
             changes=$(simulate "$manager" "$@")
         fi
@@ -501,13 +533,17 @@ safe_pkgs() { # manager (dnf or apt-get), command and packages (without -y)
         [ "$(printf '%s\n' "$changes" | wc -l)" -gt 25 ] && echo "      ..."
         if [ -n "$TTY" ] && [ "$YES" = 0 ]; then
             printf '  It would remove or downgrade packages of your desktop: safer to install by hand.\n'
-            ask "  Go on with this anyway?" n || { warn "skipped: $manager $*"; return 1; }
+            ask "  Go on with this anyway?" n || { warn "skipped: $manager $*"; PKGS_WHY=declined; return 1; }
         else
+            PKGS_WHY=declined
             warn "skipped (nothing was changed): it would remove or downgrade packages. Run the installer from a terminal to decide."
             return 1
         fi
     fi
-    if [ "$manager" = dnf ]; then $SUDO dnf "$@" -y; else $SUDO apt-get "$@" -y; fi
+    # (apt works its plan out again now: when the one just looked at removed nothing, this one may not either)
+    if [ "$manager" = dnf ]; then $SUDO dnf "$@" -y
+    elif [ -z "$changes" ]; then $SUDO apt-get "$@" -y --no-remove
+    else $SUDO apt-get "$@" -y; fi
 }
 
 # The parts that are built (Dolphin NG, Breeze NG, Dialog NG, the KWin effects) need a recent Qt and KDE Frameworks:
@@ -540,14 +576,23 @@ if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     DEPS=0 # (what is left, the icons, is not built: no development packages to install)
 fi
 
+# The icons alone are not built: they are drawn by a Python script. No development packages for them, only git and
+# Python, which are checked for and asked of the user when missing
+if [ "$DEPS" = 1 ] && want icons && ! want dolphin && ! want breeze && ! want dialog && ! want recent && ! want fsevents && ! want effects && ! want transcribe; then
+    DEPS=0
+    [ "$DEPS_ONLY" = 1 ] && { ok "the icons need no build dependencies"; exit 0; }
+    command -v git >/dev/null && command -v python3 >/dev/null || die "the icons need git and python3: install them with your package manager and run this again."
+fi
+
+DEPS_MISSING=0 # (a required set of packages that could not be installed: --deps-only then says so with its status)
 if [ "$DEPS" = 1 ]; then
     say "Build dependencies (sudo)"
     if command -v dnf >/dev/null; then
         safe_pkgs dnf install git cmake gcc-c++ extra-cmake-modules 'dnf-command(builddep)' python3 \
-            poppler-utils qt6-qtmultimedia-devel qt6-qtsvg-devel kf6-frameworkintegration-devel ImageMagick || warn "some build tools were not installed"
+            poppler-utils qt6-qtmultimedia-devel qt6-qtsvg-devel kf6-frameworkintegration-devel ImageMagick || { warn "some build tools were not installed"; DEPS_MISSING=1; }
         # ffmpeg is only a runtime helper, and ffmpeg-free conflicts with the RPM Fusion ffmpeg many people have
         command -v ffmpeg >/dev/null || safe_pkgs dnf install ffmpeg-free || echo "ffmpeg not installed: video thumbnails in the preview may be missing"
-        safe_pkgs dnf builddep dolphin breeze || safe_pkgs dnf builddep dolphin plasma-breeze || warn "the build dependencies of Dolphin and Breeze were not installed"
+        safe_pkgs dnf builddep dolphin breeze || safe_pkgs dnf builddep dolphin plasma-breeze || { warn "the build dependencies of Dolphin and Breeze were not installed"; DEPS_MISSING=1; }
         want breeze && { safe_pkgs dnf install kf6-kirigami-devel || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
         want dialog && { safe_pkgs dnf builddep kf6-kio || warn "dialog: could not install the build dependencies of KIO"; }
         want recent && { safe_pkgs dnf install kf6-kio-devel kf6-kstatusnotifieritem-devel || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
@@ -561,8 +606,14 @@ if [ "$DEPS" = 1 ]; then
         fi
     elif command -v apt-get >/dev/null; then
         $SUDO apt-get update
-        safe_pkgs apt-get install git cmake g++ extra-cmake-modules python3 poppler-utils qt6-multimedia-dev qt6-svg-dev imagemagick ffmpeg || warn "some build tools were not installed"
-        if ! safe_pkgs apt-get build-dep dolphin breeze; then
+        safe_pkgs apt-get install git cmake g++ extra-cmake-modules python3 poppler-utils qt6-multimedia-dev qt6-svg-dev imagemagick ffmpeg || { warn "some build tools were not installed"; DEPS_MISSING=1; }
+        if safe_pkgs apt-get build-dep dolphin breeze; then
+            :
+        elif [ "$PKGS_WHY" = declined ]; then
+            # (a plan that was looked at and refused: the sources of the system are not touched to try it again)
+            warn "the build dependencies of dolphin and breeze were not installed: the plan above was not accepted"
+            DEPS_MISSING=1
+        else
             # "apt build-dep" reads the build dependencies from the source packages, and the list of sources is
             # off on a fresh Ubuntu or Debian: switch it on (it only adds the source index) and try again
             warn "the source repositories are off: enabling them (deb-src) to read the build dependencies"
@@ -573,7 +624,7 @@ if [ "$DEPS" = 1 ]; then
                 $SUDO sh -c "sed -n 's/^deb /deb-src /p' /etc/apt/sources.list >> /etc/apt/sources.list"
             fi
             $SUDO apt-get update
-            safe_pkgs apt-get build-dep dolphin breeze || die "the build dependencies of dolphin and breeze were not installed (apt-get build-dep dolphin breeze)."
+            safe_pkgs apt-get build-dep dolphin breeze || { [ "$PKGS_WHY" = declined ] && DEPS_MISSING=1; } || die "the build dependencies of dolphin and breeze were not installed (apt-get build-dep dolphin breeze)."
         fi
         want breeze && { safe_pkgs apt-get install libkirigami-dev || safe_pkgs apt-get install libkf6kirigami-dev || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
         want recent && { safe_pkgs apt-get install libkf6kio-dev libkf6statusnotifieritem-dev || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
@@ -592,19 +643,47 @@ if [ "$DEPS" = 1 ]; then
             $SUDO env LC_ALL=C pacman "$@" 2>&1 | { grep -v -E '^warning: .+ is up to date -- skipping$' || true; } || status=$?
             return "$status"
         }
+        # What asking for these packages would upgrade of what is installed. "--needed" leaves alone what is up to
+        # date, but a package the local lists know a newer version of is upgraded on its own: a partial upgrade.
+        pac_upgrades() {
+            local n v cur
+            LC_ALL=C pacman -Sp --needed --print-format '%n %v' "$@" 2>/dev/null | while read -r n v; do
+                cur=$(LC_ALL=C pacman -Q "$n" 2>/dev/null | awk '{print $2}') || cur=""
+                [ -n "$cur" ] && [ "$cur" != "$v" ] && echo "$n  upgrading ($cur -> $v)"
+            done
+            return 0
+        }
+        # Installed only when nothing already there is upgraded by it; else the whole system is updated first, when
+        # that is agreed to (asked on a terminal; --update-system without questions), or nothing is done
+        pac_safe() {
+            local up
+            up=$(pac_upgrades "$@")
+            if [ -n "$up" ]; then
+                warn "installing these would upgrade packages of your system on their own (a partial upgrade, which can break the desktop):"
+                printf '%s\n' "$up" | head -n 15 | sed 's/^/      /'
+                if { [ -n "$TTY" ] && [ "$YES" = 0 ] && ask "  Update the whole system first (pacman -Syu)?" y; } || { [ -z "$TTY" ] && [ "${UPDATE_SYSTEM:-0}" = 1 ]; }; then
+                    $SUDO pacman -Syu --noconfirm || return 1
+                else
+                    warn "nothing was installed: update the system (sudo pacman -Syu) and run this again"
+                    return 1
+                fi
+            fi
+            pac -S --needed --noconfirm "$@"
+        }
         # Arch has no "build-dep", but its packages carry their headers: installing Dolphin and Breeze themselves
         # brings every library they are built on. The rest are the tools and the few build-only libraries.
         # No "-Sy": refreshing the package lists without upgrading is a partial upgrade, which can break the desktop.
         # If a package is not found, update the system first (sudo pacman -Syu) and run this again.
-        pac -S --needed --noconfirm git cmake base-devel extra-cmake-modules kdoctools qt6-tools python poppler qt6-multimedia qt6-svg imagemagick ffmpeg \
+        pac_safe git cmake base-devel extra-cmake-modules kdoctools qt6-tools python poppler qt6-multimedia qt6-svg imagemagick ffmpeg \
             dolphin breeze \
             kio kxmlgui kparts knewstuff kcmutils baloo baloo-widgets kfilemetadata kuserfeedback phonon-qt6 ktextwidgets kcompletion kcodecs kcrash kdbusaddons \
             kbookmarks knotifications solid kwidgetsaddons kitemviews kjobwidgets kservice ktexteditor kwallet plasma-activities packagekit-qt6 \
-            kdecoration kwindowsystem kconfigwidgets kguiaddons ki18n kiconthemes kcoreaddons kcolorscheme frameworkintegration kirigami
-        want recent && { pac -S --needed --noconfirm kstatusnotifieritem || true; }
+            kdecoration kwindowsystem kconfigwidgets kguiaddons ki18n kiconthemes kcoreaddons kcolorscheme frameworkintegration kirigami \
+            || { warn "the build dependencies were not installed"; DEPS_MISSING=1; }
+        want recent && { pac_safe kstatusnotifieritem || true; }
         if want effects; then
-            pac -S --needed --noconfirm qt6-tools vulkan-headers kwin || true
-            [ "$SESSION" = x11 ] && command -v kwin_x11 >/dev/null && { pac -S --needed --noconfirm kwin-x11 || true; }
+            pac_safe qt6-tools vulkan-headers kwin || true
+            [ "$SESSION" = x11 ] && command -v kwin_x11 >/dev/null && { pac_safe kwin-x11 || true; }
         fi
     elif command -v zypper >/dev/null; then
         $SUDO zypper install -y git cmake gcc-c++ extra-cmake-modules python3 poppler-tools qt6-multimedia-devel qt6-svg-devel ImageMagick ffmpeg \
@@ -631,9 +710,15 @@ if [ "$DEPS" = 1 ]; then
     else
         die "No known package manager (dnf, apt, pacman, zypper): install the build dependencies of Dolphin and Breeze by hand, then use --no-deps."
     fi
-    ok "dependencies installed"
+    if [ "$DEPS_MISSING" = 1 ]; then
+        warn "not every build dependency was installed (see above): the parts that need them will say what is missing"
+    else
+        ok "dependencies installed"
+    fi
 fi
-[ "$DEPS_ONLY" = 1 ] && exit 0
+# (--deps-only: 3 when a required set could not be installed. The graphical installer goes on to the parts, each of
+# which checks for what it needs; a script that only wanted the dependencies knows they are not all there)
+if [ "$DEPS_ONLY" = 1 ]; then [ "$DEPS_MISSING" = 0 ] && exit 0; exit 3; fi
 command -v git >/dev/null || die "git is needed to download the sources."
 
 # ---- 2. sources
@@ -657,6 +742,8 @@ fetch() { # name branch
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-/nonexistent}")" 2>/dev/null && pwd || true)"
 BREEZE="$SRC/breeze-ng"
 [ -n "$HERE" ] && [ -f "$HERE/breeze-ng" ] && BREEZE="$(cd "$HERE/.." && pwd)"
+# (a clone is its owner's working copy: built as it is, never reset. Which commit that is gets said where it is built)
+breeze_commit() { git -C "$BREEZE" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null || echo "unknown commit"; }
 
 # Each part is built on its own: one that fails (a library too old on this distribution, say) is reported at the
 # end with its log, and the others are installed all the same.
@@ -667,7 +754,8 @@ mkdir -p "$LOGS"
 rm -f "$LOGS/issues.txt"   # one "title<TAB>link" line per part that fails: the graphical installer offers them
 
 # A pre-filled GitHub issue for a part that failed: system versions and the end of its log. The home folder and
-# the user name are taken out; nothing is sent, the link only opens the form, to read and submit by hand.
+# the user name are taken out. The text is in the link itself: nothing leaves this computer until the link is
+# opened, and opening it gives that text to GitHub (as part of the address) before the form is submitted.
 issue_url() { # title log
     local repo=breeze-ng
     case "$1" in "Dolphin NG"*|"Transcription"*) repo=dolphin-ng ;; "NeoLine"*) repo=neoline-icons ;; "Dialog NG"*) repo=dialog-ng ;; esac
@@ -760,16 +848,17 @@ ready() { # title, log name, CMake package names: true when they are all there; 
 if want dolphin; then
     say "Dolphin NG (the longest part: several minutes)"
     if ready "Dolphin NG" dolphin-ng KF6KIO KF6Parts KF6NewStuff KF6TextWidgets KF6KCMUtils KF6Bookmarks KF6Notifications \
-        && part "Dolphin NG" dolphin-ng bash -c "$(declare -f fetch ok warn); SRC='$SRC'; GR='' R=''; fetch dolphin-ng ng && bash '$SRC/dolphin-ng/ng/install.sh' --no-deps --no-theme"; then
+        && part "Dolphin NG" dolphin-ng env SRC="$SRC" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch dolphin-ng ng && bash "$SRC/dolphin-ng/ng/install.sh" --no-deps --no-theme'; then
         ok "Dolphin NG installed"
         DONE+=("Dolphin NG   start it from the menu or with: dolphin-ng   (cards view: Ctrl+4)")
     fi
 fi
 if want breeze; then
     say "Breeze NG"
-    [ "$BREEZE" = "$SRC/breeze-ng" ] && fetch breeze-ng ng
+    # (a download that fails is this part's failure, told at the end: the other parts go on)
+    if [ "$BREEZE" = "$SRC/breeze-ng" ]; then fetch breeze-ng ng || true; else ok "Breeze NG from this clone, as it is: $BREEZE at $(breeze_commit)"; fi
     if ready "Breeze NG" breeze-ng KDecoration3 KF6FrameworkIntegration KF6KCMUtils KF6ColorScheme \
-        && part "Breeze NG" breeze-ng bash -c "'$BREEZE/ng/breeze-ng' build && '$BREEZE/ng/breeze-ng' env"; then
+        && part "Breeze NG" breeze-ng env BREEZE="$BREEZE" bash -c '"$BREEZE/ng/breeze-ng" build && "$BREEZE/ng/breeze-ng" env'; then
         ok "Breeze NG installed"
         DONE+=("Breeze NG    log out and in once, then System Settings > Global Theme > Breeze NG Soft / Glass / Aurora")
         DONE+=("             or: $BREEZE/ng/breeze-ng use soft|glass|aurora   (without logging out: ... now)")
@@ -777,7 +866,7 @@ if want breeze; then
 fi
 if want icons; then
     say "NeoLine icons"
-    if part "NeoLine icons" neoline bash -c "$(declare -f fetch ok warn); SRC='$SRC'; GR='' R=''; fetch neoline-icons master && python3 '$SRC/neoline-icons/make-icons.py'"; then
+    if part "NeoLine icons" neoline env SRC="$SRC" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch neoline-icons master && python3 "$SRC/neoline-icons/make-icons.py"'; then
         ok "NeoLine installed"
         DONE+=("NeoLine      System Settings > Icons > NeoLine, NeoLine White or NeoLine Yellow")
     fi
@@ -786,7 +875,7 @@ fi
 if want dialog; then
     say "Dialog NG (builds one KIO library: a few minutes)"
     if ready "Dialog NG" dialog-ng KF6KIO KF6Service KF6ItemViews KF6JobWidgets \
-        && part "Dialog NG" dialog-ng bash -c "$(declare -f fetch ok warn); SRC='$SRC'; GR='' R=''; fetch dialog-ng main && JOBS='$JOBS' SRC='$SRC/dialog-ng-src' '$SRC/dialog-ng/dialog-ng' build && '$SRC/dialog-ng/dialog-ng' on"; then
+        && part "Dialog NG" dialog-ng env SRC="$SRC" JOBS="$JOBS" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch dialog-ng main && SRC="$SRC/dialog-ng-src" "$SRC/dialog-ng/dialog-ng" build && "$SRC/dialog-ng/dialog-ng" on'; then
         ok "Dialog NG installed"
         DONE+=("Dialog NG    active from the next login in every KDE app's file dialog; off with: $SRC/dialog-ng/dialog-ng off")
         DONE+=("             after an update of KDE Frameworks the stock dialog is back until: $SRC/dialog-ng/dialog-ng build")
@@ -805,16 +894,23 @@ build_recent() {
     # installed beside and swapped in: programs that have the old plugin open keep their copy until they end
     rm -rf "$prefix.new" "$prefix.old"
     cmake --install "$build" --prefix "$prefix.new" >/dev/null || return 1
+    # (looked at before the one in use is moved away: an install without the list's plugin replaces nothing)
+    [ -n "$(find "$prefix.new" -name ngrecent.so | head -n1)" ] || { echo "the list's plugin (ngrecent.so) was not installed"; rm -rf "$prefix.new"; return 1; }
     if [ -d "$prefix" ]; then mv "$prefix" "$prefix.old" || return 1; fi
-    mv "$prefix.new" "$prefix" || return 1
+    if ! mv "$prefix.new" "$prefix"; then
+        [ -d "$prefix.old" ] && mv "$prefix.old" "$prefix" # (the one that was in use, back in its place)
+        return 1
+    fi
     rm -rf "$prefix.old"
     local plugin plugins
     plugin=$(find "$prefix" -name ngrecent.so | head -n1)
     [ -n "$plugin" ] || { echo "the list's plugin (ngrecent.so) was not installed"; return 1; }
     plugins=$(dirname "$(dirname "$(dirname "$plugin")")")
     mkdir -p "$HOME/.config/plasma-workspace/env" "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart" || return 1
-    printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh"
-    printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service"
+    printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh" \
+        || { echo "the session could not be told where the list's plugin is ($HOME/.config/plasma-workspace/env/ng-recent.sh)"; return 1; }
+    printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service" \
+        || { echo "the service of the list could not be registered ($HOME/.local/share/dbus-1/services/org.ng.Recent1.service)"; return 1; }
     # (the tray's icon, where the desktop looks for icons: the prefix is not among those folders)
     for icon in "$SRC"/ng-recent/data/icons/ngfsevents*.svg; do
         [ -f "$icon" ] && install -Dm644 "$icon" "$HOME/.local/share/icons/hicolor/scalable/apps/$(basename "$icon")"
@@ -858,6 +954,7 @@ if want fsevents; then
             printf '%s' "$RE"; tail -n 8 "$LOGS/ng-fsevents-root.log" | sed 's/^/    /'; printf '%s' "$R"
             warn "the file change service was built but not installed (no password given, or it did not start); Recent Files works without it. Log: $LOGS/ng-fsevents-root.log"
             FAILED+=("File change service   log: $LOGS/ng-fsevents-root.log")
+            printf '%s\t%s\n' "File change service" "$(issue_url "File change service" "$LOGS/ng-fsevents-root.log")" >> "$LOGS/issues.txt"
         fi
     fi
 fi
@@ -866,11 +963,11 @@ if want transcribe; then
     say "Transcription (builds whisper.cpp and downloads a 550 MB speech model: a while)"
     [ -n "$TTY" ] || transcribe_notice
     # the script lives in Dolphin NG's sources; whisper.cpp goes where ng-transcribe looks for it (~/.local/src)
-    if part "Transcription" whisper bash -c "$(declare -f fetch ok warn); SRC='$SRC'; GR='' R=''; [ -x '$SRC/dolphin-ng/ng/ng-transcribe' ] || fetch dolphin-ng ng
-            mkdir -p '$HOME/.local/bin'
-            ln -sf '$SRC/dolphin-ng/ng/ng-transcribe' '$HOME/.local/bin/ng-transcribe'
-            ln -sf '$SRC/dolphin-ng/ng/ng-job' '$HOME/.local/bin/ng-job'
-            JOBS='$JOBS' '$SRC/dolphin-ng/ng/ng-transcribe' --setup"; then
+    if part "Transcription" whisper env SRC="$SRC" JOBS="$JOBS" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'[ -x "$SRC/dolphin-ng/ng/ng-transcribe" ] || fetch dolphin-ng ng
+            mkdir -p "$HOME/.local/bin"
+            ln -sf "$SRC/dolphin-ng/ng/ng-transcribe" "$HOME/.local/bin/ng-transcribe"
+            ln -sf "$SRC/dolphin-ng/ng/ng-job" "$HOME/.local/bin/ng-job"
+            "$SRC/dolphin-ng/ng/ng-transcribe" --setup'; then
         ok "Transcription installed"
         DONE+=("Transcription  in Dolphin NG, on an audio or video file: Transcribe (the text is written next to it)")
         DONE+=("               runs on this computer; check what it writes. Remove: ~/.local/src/whisper.cpp, ~/.local/share/ng-transcribe")
@@ -907,8 +1004,14 @@ effect_from_package() {
             corners) copr=matinlotfali/KDE-Rounded-Corners; pkg=kwin-effect-roundcorners ;;
         esac
         [ "$SESSION" = x11 ] && pkg="$pkg-x11"
-        $SUDO dnf install -y 'dnf-command(copr)' >/dev/null 2>&1 || true
+        # (the "copr" command of dnf is a package of its own: with --no-deps it is not installed, and without it
+        # this way is not taken)
+        if ! dnf copr --help >/dev/null 2>&1; then
+            [ "$DEPS" = 1 ] || return 1
+            $SUDO dnf install -y 'dnf-command(copr)' >/dev/null 2>&1 || return 1
+        fi
         $SUDO dnf copr enable -y "$copr" >/dev/null 2>&1 || return 1
+        COPR_ENABLED+=("$copr")
         safe_pkgs dnf install "$pkg" || return 1
         EFFECT_FROM="the package $pkg (COPR $copr)"
         return 0
@@ -945,43 +1048,58 @@ build_effect() { # which (blur | corners), title, repository, plugin pattern, kw
     else
         # (built again at every run: a copy built for an older KWin is still there, and does not load)
         mkdir -p "$SRC/external"
-        if [ -d "$dir/.git" ]; then git -C "$dir" pull --ff-only --quiet || true; else git clone --quiet --depth 1 "$repo" "$dir" || { warn "$title: could not download $repo"; return 0; }; fi
+        # (not a report to this project: an external project, its log and its repository are named)
+        if [ -d "$dir/.git" ]; then git -C "$dir" pull --ff-only --quiet || true; else git clone --quiet --depth 1 "$repo" "$dir" || { warn "$title: could not download $repo"; FAILED+=("$title   could not be downloaded from $repo"); return 1; }; fi
         if ! { cmake -S "$dir" -B "$dir/build" "$@" >"$dir/build.log" 2>&1 && cmake --build "$dir/build" -j"$JOBS" >>"$dir/build.log" 2>&1; }; then
             warn "$title did not build (log: $dir/build.log). It is an external project: see $repo"
-            return 0
+            FAILED+=("$title   did not build; an external project, see $repo   log: $dir/build.log")
+            return 1
         fi
         say "$title: installing system-wide (asks for your password)"
-        as_root cmake --install "$dir/build" || { warn "$title was built but not installed"; return 0; }
+        as_root cmake --install "$dir/build" || { warn "$title was built but not installed"; FAILED+=("$title   was built but not installed (no password given?)"); return 1; }
         ok "$title built and installed from $repo (no package for it here)"
         EFFECTS_BUILT=1
     fi
     kwriteconfig6 --file kwinrc --group Plugins --key "${key}Enabled" true 2>/dev/null || true
+    return 0
 }
 if want effects; then
     say "Blur and rounded corners (external projects)"
     printf '  %sBetter Blur and KDE Rounded Corners are not part of this project. Problems with them: their repositories.%s\n' "$D" "$R"
+    # (each on its own: one that fails does not stop the other, and only what is there is called installed)
+    BLUR_OK=0 CORNERS_OK=0 COPR_ENABLED=()
     if [ "$SESSION" = x11 ]; then
-        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr -DBBDX_X11=ON
-        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr -DKWIN_X11=ON
+        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr -DBBDX_X11=ON && BLUR_OK=1
+        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr -DKWIN_X11=ON && CORNERS_OK=1
     else
-        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr
-        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr
+        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr && BLUR_OK=1
+        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr && CORNERS_OK=1
     fi
-    # KWin's own blur and Better Blur do not go together: KWin's is switched off only when Better Blur is really there
-    # (it was switched off always: where Better Blur did not build, nothing blurred any more, and the glass showed the
-    # windows behind it sharp)
-    if effect_present 'better_blur_dx*.so'; then
+    # KWin's own blur and Better Blur do not go together: KWin's is switched off only when Better Blur was installed
+    # or found as a package in this run (it was switched off always: where Better Blur did not build, nothing blurred
+    # any more, and the glass showed the windows behind it sharp. And not because a file is there: a copy built for an
+    # older KWin stays on the disk and does not load)
+    if [ "$BLUR_OK" = 1 ]; then
         kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false 2>/dev/null || true
     else
+        kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled false 2>/dev/null || true
         kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true 2>/dev/null || true
         warn "Better Blur DX is not installed: KWin's own blur stays on"
     fi
-    DONE+=("Effects      log out and in (or restart KWin); settings in System Settings > Window Management > Desktop Effects")
-    [ -z "${EFFECTS_BUILT:-}" ] || DONE+=("             built here: after a KWin update run this installer again with --only effects")
+    if [ "$BLUR_OK" = 1 ] || [ "$CORNERS_OK" = 1 ]; then
+        local_done=""; [ "$BLUR_OK" = 1 ] && local_done="Better Blur DX"; [ "$CORNERS_OK" = 1 ] && local_done="${local_done:+$local_done, }KDE Rounded Corners"
+        DONE+=("Effects      $local_done: log out and in (or restart KWin); settings in System Settings > Window Management > Desktop Effects")
+        [ -z "${EFFECTS_BUILT:-}" ] || DONE+=("             built here: after a KWin update run this installer again with --only effects")
+    fi
+    # (said, because it outlives this installer: uninstalling does not undo it)
+    for copr in "${COPR_ENABLED[@]:-}"; do
+        [ -n "$copr" ] && DONE+=("             the COPR repository $copr was enabled and stays so; to undo: sudo dnf copr remove $copr")
+    done
 fi
 
 # ---- a preset for the settings of Dolphin NG (the three of its settings page; Aurora Glass starts from Glass)
 failed() { local f; for f in "${FAILED[@]:-}"; do case "$f" in "$1"*) return 0 ;; esac; done; return 1; }
+case "$PRESET" in ""|classic|soft|glass|aurora) ;; *) warn "unknown preset: $PRESET (classic, soft, glass, aurora): the settings of Dolphin NG are left as they are"; PRESET="" ;; esac
 if [ -n "$PRESET" ] && want dolphin && ! failed "Dolphin NG"; then
     say "Dolphin NG preset: $PRESET"
     key() { if [ -n "$2" ]; then kwriteconfig6 --file dolphinrc --group DolphinNG --key "$1" "$2"; else kwriteconfig6 --file dolphinrc --group DolphinNG --key "$1" --delete; fi; }
@@ -990,21 +1108,21 @@ if [ -n "$PRESET" ] && want dolphin && ! failed "Dolphin NG"; then
         classic) key SIDEBAR plain; key DEVICES show; key SIDEBAR_FILTERS hide; key LIST columns; key ICONS show; key TILES off; key RowStyle stripe ;;
         soft) key SIDEBAR plain; key DEVICES show ;;
         glass|aurora) key GLASS_RIM diagonal ;;
-        *) warn "unknown preset: $PRESET (classic, soft, glass, aurora)" ;;
     esac
     ok "settings written (change them later in Dolphin NG > Configure > NG)"
 fi
 
 if [ -n "$APPLY" ]; then
     say "Switching the desktop"
-    if want breeze && ! failed "Breeze NG"; then NG_NO_RELOGIN_NOTE=1 "$BREEZE/ng/breeze-ng" use "$APPLY" && ok "Breeze NG $APPLY"; fi
+    # (what is installed stays installed: a look that could not be switched to is said, with the way to do it by hand)
+    if want breeze && ! failed "Breeze NG"; then
+        if NG_NO_RELOGIN_NOTE=1 "$BREEZE/ng/breeze-ng" use "$APPLY"; then ok "Breeze NG $APPLY"
+        else warn "Breeze NG is installed, but the desktop was not switched to it; by hand: $BREEZE/ng/breeze-ng use $APPLY"; fi
+    fi
     if want icons && ! failed "NeoLine"; then
-        if [ -x /usr/libexec/plasma-changeicons ]; then
-            /usr/libexec/plasma-changeicons "$ICONS" >/dev/null 2>&1 || true
-        else
-            kwriteconfig6 --file kdeglobals --group Icons --key Theme "$ICONS"
-        fi
-        ok "icons: $ICONS"
+        if [ -x /usr/libexec/plasma-changeicons ] && /usr/libexec/plasma-changeicons "$ICONS" >/dev/null 2>&1; then ok "icons: $ICONS"
+        elif kwriteconfig6 --file kdeglobals --group Icons --key Theme "$ICONS" 2>/dev/null; then ok "icons: $ICONS (from the next login)"
+        else warn "the icons are installed, but the desktop was not switched to them; by hand: System Settings > Icons > $ICONS"; fi
     fi
     want breeze && warn "applications already open pick the style up when you start them again"
 fi
@@ -1024,9 +1142,9 @@ for line in "${DONE[@]:-}"; do [ -n "$line" ] && printf '  %s\n' "$line"; done
 if [ "${#FAILED[@]}" -gt 0 ]; then
     printf '\n  %sNot installed:%s\n' "$B" "$R"
     for line in "${FAILED[@]}"; do printf '  %s✗%s %s\n' "$RE" "$R" "$line"; done
-    printf '\n  %sA report for each, already filled in with the versions and the end of the log (your home folder and\n  user name are taken out; it is only a form to read and submit, nothing is sent): %s/issues.txt%s\n' "$D" "$LOGS" "$R"
+    printf '\n  %sA report for each, already filled in with the versions and the end of the log (your home folder and\n  user name are taken out). Nothing has been sent. The text is inside the link: opening it gives the\n  versions and that end of the log to GitHub, where you read the form and decide whether to submit it: %s/issues.txt%s\n' "$D" "$LOGS" "$R"
     printf '  %sEvery report helps the NG desktop grow and get better: it is how problems on other systems get found and fixed.%s\n' "$B" "$R"
-    if [ -n "$TTY" ] && command -v xdg-open >/dev/null && ask "Open the report in the browser, to send it to GitHub?" y; then
+    if [ -n "$TTY" ] && command -v xdg-open >/dev/null && ask "Open the report in the browser? (this gives GitHub the versions and the end of the log shown above)" y; then
         while IFS=$'\t' read -r title url; do xdg-open "$url" >/dev/null 2>&1 & done < "$LOGS/issues.txt"
     fi
 fi
