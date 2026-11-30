@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      b45ea6959155e4e959164935f634195c76d50b33
+%global commit      d34158350d7e37b953ba61286bdd947f8663a629
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611301436
+%global snapdate    202611302034
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -129,6 +129,10 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611302034gitd341583-1
+- Tool buttons: an application's own grey icons (VLC's) take the text's colour
+- Installer: fixes from the review of the whole installer
+
 * Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611301436gitb45ea69-1
 - A field without a frame has a field's corners; a card that holds widgets is the whole frame (KCalc)
 
