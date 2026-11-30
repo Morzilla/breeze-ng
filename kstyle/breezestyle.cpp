@@ -57,6 +57,8 @@
 #include <QMenuBar>
 #include <QMetaEnum>
 #include <QPainter>
+#include <QPixmapCache>
+#include <QImage>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
@@ -7493,6 +7495,60 @@ bool Style::drawIconButtonControl(const QStyleOption *option, QPainter *painter,
 }
 
 //___________________________________________________________________________________
+// Breeze NG: a picture whose grey parts are all of a tone far from the text's (dark greys where the text is light, or
+// the other way round) gets those parts in the text's colour; its coloured parts stay as they are. Anything else (a
+// picture in colours, one with both dark and light greys, one that reads well already) comes back untouched.
+static QPixmap ngReadableIcon(const QPixmap &pixmap, const QColor &text)
+{
+    if (pixmap.isNull() || !text.isValid()) {
+        return pixmap;
+    }
+    const QString key = QStringLiteral("breeze-ng-readable-%1-%2").arg(pixmap.cacheKey()).arg(text.rgba());
+    QPixmap cached;
+    if (QPixmapCache::find(key, &cached)) {
+        return cached;
+    }
+    QImage image = pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+    const int textLight = qGray(text.rgb());
+    const bool lightText = textLight > 150;
+    if (!lightText && textLight > 105) {
+        return pixmap; // a text of a middle tone: nothing to gain
+    }
+    const auto isGrey = [](QRgb c) {
+        return qMax(qRed(c), qMax(qGreen(c), qBlue(c))) - qMin(qRed(c), qMin(qGreen(c), qBlue(c))) < 40;
+    };
+    int solid = 0, grey = 0, far = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            if (qAlpha(line[x]) < 32) {
+                continue;
+            }
+            ++solid;
+            if (isGrey(line[x])) {
+                ++grey;
+                far += lightText ? qGray(line[x]) < 150 : qGray(line[x]) > 105;
+            }
+        }
+    }
+    QPixmap result = pixmap;
+    if (solid > 0 && grey * 3 >= solid && far * 10 >= grey * 9) {
+        for (int y = 0; y < image.height(); ++y) {
+            QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                if (qAlpha(line[x]) > 0 && isGrey(line[x])) {
+                    line[x] = qRgba(text.red(), text.green(), text.blue(), qAlpha(line[x]) * text.alpha() / 255);
+                }
+            }
+        }
+        result = QPixmap::fromImage(image);
+        result.setDevicePixelRatio(pixmap.devicePixelRatio());
+    }
+    QPixmapCache::insert(key, result);
+    return result;
+}
+
+//___________________________________________________________________________________
 bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // Breeze NG: a button that is on stands on its own fill (the accent, or a sheet of it): its text and icon need no
@@ -7658,7 +7714,12 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
             }
 
             const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
-            const QPixmap pixmap = _helper->coloredIcon(toolButtonOption->icon, toolButtonOption->palette, iconSize, dpr, iconMode, iconState);
+            QPixmap pixmap = _helper->coloredIcon(toolButtonOption->icon, toolButtonOption->palette, iconSize, dpr, iconMode, iconState);
+            // Breeze NG: an application's own icon (not one of the theme) drawn in one grey that does not follow the
+            // colours, as VLC's are, is hard to see on a button of a tone near its own: it takes the text's colour
+            if (toolButtonOption->icon.name().isEmpty()) {
+                pixmap = ngReadableIcon(pixmap, toolButtonOption->palette.color(flat ? QPalette::WindowText : QPalette::ButtonText));
+            }
             drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
         }
     }
