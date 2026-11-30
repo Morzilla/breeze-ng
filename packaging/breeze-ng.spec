@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      34ce01aac74505d15bfb9e9ab073eef40e3e018d
+%global commit      b45ea6959155e4e959164935f634195c76d50b33
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202611292150
+%global snapdate    202611301436
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -129,6 +129,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Mon Nov 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611301436gitb45ea69-1
+- A field without a frame has a field's corners; a card that holds widgets is the whole frame (KCalc)
+
 * Sun Nov 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202611292150git34ce01a-1
 - Aurora: the window's lights are drawn once and kept (faster repaints and scrolling)
 - Aurora: the location bar's path is a card like the panels; in the light look path and tool bar fields are white sheets
