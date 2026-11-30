@@ -391,8 +391,9 @@ if [ -n "$TTY" ]; then
     any_pick || { echo; echo "Nothing selected: nothing to do."; exit 0; }
     if pick effects; then
         printf '\n%sBlur + corners%s are two external projects, not part of this one: Better Blur DX (xarblu) and\n' "$B" "$R"
-        printf 'KDE Rounded Corners (matinlotfali). They are built from their own repositories and installed\n'
-        printf 'system-wide with sudo; problems with them belong to their repositories. Details: %s--licence%s\n' "$B" "$R"
+        printf 'KDE Rounded Corners (matinlotfali). They are installed system-wide with sudo: from a package where\n'
+        printf 'there is one (on Fedora their COPR repositories are enabled, on Arch the AUR is used), else built\n'
+        printf 'from their repositories. Problems with them belong to those projects. Details: %s--licence%s\n' "$B" "$R"
     fi
     if pick transcribe; then
         transcribe_notice
@@ -876,19 +877,73 @@ if want transcribe; then
     fi
 fi
 
-# ---- the two external KWin effects: built the way their own READMEs say, installed system-wide
+# ---- the two external KWin effects. From a package where there is one (it follows the updates of KWin: an effect
+# built here stops loading at the next KWin update, until it is built again), else built the way their own READMEs
+# say and installed system-wide
 effect_present() { # file name pattern of the plugin
     # (not a pipeline: find fails on the folders that do not exist, and with pipefail that read as "not installed")
     local found
     found=$(find /usr/lib /usr/lib64 /usr/local/lib /usr/local/lib64 -path '*kwin*/effects/plugins/*' -name "$1" -print -quit 2>/dev/null || true)
     [ -n "$found" ]
 }
-build_effect() { # title, repository, plugin pattern, kwinrc key, cmake options...
-    local title="$1" repo="$2" pattern="$3" key="$4" dir="$SRC/external/$(basename "$2")"
-    shift 4
-    if effect_present "$pattern"; then
-        ok "$title is already installed: left as it is"
+effect_packaged() { # file name pattern of the plugin: true when the file there belongs to a package
+    local file
+    file=$(find /usr/lib /usr/lib64 -path '*kwin*/effects/plugins/*' -name "$1" -print -quit 2>/dev/null || true)
+    [ -n "$file" ] || return 1
+    if command -v rpm >/dev/null; then rpm -qf "$file" >/dev/null 2>&1
+    elif command -v pacman >/dev/null; then pacman -Qo "$file" >/dev/null 2>&1
+    elif command -v dpkg >/dev/null; then dpkg -S "$file" >/dev/null 2>&1
+    else return 1; fi
+}
+# blur | corners: installed from a package, where one is known. Fedora: the COPR each project points to (rebuilt for
+# every KWin). Arch and its relatives: the distribution's repositories when they carry it (CachyOS has the corners),
+# else the AUR through paru or yay when one is there. Elsewhere, or when that fails: false, and it is built here
+effect_from_package() {
+    local which="$1" pkg="" copr="" helper
+    EFFECT_FROM=""
+    if command -v dnf >/dev/null; then
+        case "$which" in
+            blur) copr=infinality/kwin-effects-better-blur-dx; pkg=kwin-effects-better-blur-dx ;;
+            corners) copr=matinlotfali/KDE-Rounded-Corners; pkg=kwin-effect-roundcorners ;;
+        esac
+        [ "$SESSION" = x11 ] && pkg="$pkg-x11"
+        $SUDO dnf install -y 'dnf-command(copr)' >/dev/null 2>&1 || true
+        $SUDO dnf copr enable -y "$copr" >/dev/null 2>&1 || return 1
+        safe_pkgs dnf install "$pkg" || return 1
+        EFFECT_FROM="the package $pkg (COPR $copr)"
+        return 0
+    elif command -v pacman >/dev/null; then
+        case "$which" in
+            blur) pkg=kwin-effects-better-blur-dx ;;
+            corners) pkg=kwin-effect-rounded-corners ;;
+        esac
+        if [ "$SESSION" = x11 ]; then
+            case "$which" in blur) pkg="$pkg-x11" ;; corners) pkg="$pkg-x11-git" ;; esac
+        fi
+        # (--overwrite: a copy built by an earlier run of this installer has the same files, and they belong to nobody)
+        if pacman -Si "$pkg" >/dev/null 2>&1; then
+            $SUDO pacman -S --needed --noconfirm --overwrite '*' "$pkg" || return 1
+            EFFECT_FROM="the package $pkg"
+            return 0
+        fi
+        for helper in paru yay; do
+            command -v "$helper" >/dev/null || continue
+            "$helper" -S --needed --noconfirm --overwrite '*' "$pkg" || return 1
+            EFFECT_FROM="the AUR package $pkg (built here by $helper: after a KWin update, build it again with $helper -S $pkg)"
+            return 0
+        done
+    fi
+    return 1
+}
+build_effect() { # which (blur | corners), title, repository, plugin pattern, kwinrc key, cmake options...
+    local which="$1" title="$2" repo="$3" pattern="$4" key="$5" dir="$SRC/external/$(basename "$3")"
+    shift 5
+    if effect_packaged "$pattern"; then
+        ok "$title is installed as a package: left to the package manager"
+    elif say "$title: looking for a package"; effect_from_package "$which" && effect_present "$pattern"; then
+        ok "$title installed from $EFFECT_FROM"
     else
+        # (built again at every run: a copy built for an older KWin is still there, and does not load)
         mkdir -p "$SRC/external"
         if [ -d "$dir/.git" ]; then git -C "$dir" pull --ff-only --quiet || true; else git clone --quiet --depth 1 "$repo" "$dir" || { warn "$title: could not download $repo"; return 0; }; fi
         if ! { cmake -S "$dir" -B "$dir/build" "$@" >"$dir/build.log" 2>&1 && cmake --build "$dir/build" -j"$JOBS" >>"$dir/build.log" 2>&1; }; then
@@ -897,7 +952,8 @@ build_effect() { # title, repository, plugin pattern, kwinrc key, cmake options.
         fi
         say "$title: installing system-wide (asks for your password)"
         as_root cmake --install "$dir/build" || { warn "$title was built but not installed"; return 0; }
-        ok "$title installed from $repo"
+        ok "$title built and installed from $repo (no package for it here)"
+        EFFECTS_BUILT=1
     fi
     kwriteconfig6 --file kwinrc --group Plugins --key "${key}Enabled" true 2>/dev/null || true
 }
@@ -905,11 +961,11 @@ if want effects; then
     say "Blur and rounded corners (external projects)"
     printf '  %sBetter Blur and KDE Rounded Corners are not part of this project. Problems with them: their repositories.%s\n' "$D" "$R"
     if [ "$SESSION" = x11 ]; then
-        build_effect "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr -DBBDX_X11=ON
-        build_effect "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr -DKWIN_X11=ON
+        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr -DBBDX_X11=ON
+        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr -DKWIN_X11=ON
     else
-        build_effect "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr
-        build_effect "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr
+        build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr
+        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr
     fi
     # KWin's own blur and Better Blur do not go together: KWin's is switched off only when Better Blur is really there
     # (it was switched off always: where Better Blur did not build, nothing blurred any more, and the glass showed the
@@ -921,7 +977,7 @@ if want effects; then
         warn "Better Blur DX is not installed: KWin's own blur stays on"
     fi
     DONE+=("Effects      log out and in (or restart KWin); settings in System Settings > Window Management > Desktop Effects")
-    DONE+=("             they need rebuilding after a KWin update: run this installer again with --only effects")
+    [ -z "${EFFECTS_BUILT:-}" ] || DONE+=("             built here: after a KWin update run this installer again with --only effects")
 fi
 
 # ---- a preset for the settings of Dolphin NG (the three of its settings page; Aurora Glass starts from Glass)

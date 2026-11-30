@@ -244,9 +244,13 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/ins
 
 Both can also install the two KWin effects the screenshots rely on, [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx)
 and [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). That part is off unless you tick it:
-they are external projects, not part of this one. The installer only builds them from their own repositories, the way
-their READMEs describe, and installs them system-wide (the one step outside your home folder). For anything about
-them, refer to their repositories.
+they are external projects, not part of this one. The installer takes them from a package where there is one, so that
+they follow the updates of KWin (an effect built on your machine stops loading at the next KWin update, until it is
+built again): on Fedora the COPR repository of each project is enabled, on Arch and its relatives the distribution's
+repositories or the AUR (through `paru` or `yay`) are used. Where there is no package they are built from their own
+repositories, the way their READMEs describe, and built again each time the installer runs with that part. Either way
+they are installed system-wide (the one step outside your home folder). For anything about them, refer to their
+repositories.
 
 `python3 ~/.local/src/breeze-ng/ng/demo-controls.py` opens the small window of the first screenshot, with the common controls, to see the style at a
 glance.
