@@ -2230,7 +2230,21 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
                     _helper->renderFrame(painter, option->rect, _helper->inputBackground(option->palette),
                                          _helper->frameOutlineColor(option->palette, false, false, 1.0, AnimationNone));
                 } else {
-                    painter->fillRect(option->rect, _helper->inputBackground(option->palette));
+                    // a field without a frame (KCalc's input line): still a field, with a field's corners, and not a
+                    // square block. Not the editor of a cell in a list or a table, which fills its cell
+                    bool inCell = false;
+                    for (const QWidget *up = holder; up && !inCell && !up->isWindow(); up = up->parentWidget()) {
+                        inCell = qobject_cast<const QAbstractItemView *>(up);
+                    }
+                    if (widget && !inCell && option->rect.height() >= 16) {
+                        const qreal radius = qMin(qreal(6), option->rect.height() / 2.0);
+                        painter->setRenderHint(QPainter::Antialiasing, true);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(_helper->inputBackground(option->palette));
+                        painter->drawRoundedRect(QRectF(option->rect), radius, radius);
+                    } else {
+                        painter->fillRect(option->rect, _helper->inputBackground(option->palette));
+                    }
                 }
             }
             painter->restore();
@@ -5581,7 +5595,10 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             painter->setRenderHint(QPainter::Antialiasing, true);
             painter->setPen(Qt::NoPen);
             painter->setBrush(_helper->auroraVeilColor(palette, false));
-            painter->drawRoundedRect(QRectF(rect).adjusted(5, 5, -5, -5), 12, 12);
+            // (the air is for a list, which keeps its rows inside its frame. A plain frame that holds other widgets,
+            // as the display of KCalc, lays them out to its very edge: the card is the whole frame, or they stick out)
+            const qreal air = qobject_cast<const QAbstractScrollArea *>(widget) ? 5 : 0;
+            painter->drawRoundedRect(QRectF(rect).adjusted(air, air, -air, -air), 12, 12);
             return true;
         }
         const auto background(palette.base().color());
