@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      926700e73b6aa1334df1e2dfe02df79838592e75
+%global commit      4ff20c7b89be90104489bc2fb0fb4fe594816499
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612011721
+%global snapdate    202612011738
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011738git4ff20c7-1
+- The files keep the time of the build: Plasma no longer draws an updated style with the measures of the old one
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011721git926700e-1
 - Plasma style (Aurora): the floating panel's shadow follows its rounded corners
 
