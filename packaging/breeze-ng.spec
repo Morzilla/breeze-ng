@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      078ccd120f572cf3304e5c02121fb0af20032330
+%global commit      df18679c65577786207aabe2e444dd89b5a9c2b9
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612011947
+%global snapdate    202612011949
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011949gitdf18679-1
+- A menu joined to its button is solid, and the button has the menu's grain: one shape in every application
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011947git078ccd1-1
 - A menu joined to its button is solid: one tone with the button in every application
 
