@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      197208dbc393f06d1054067fd25d505a3d62122c
+%global commit      926700e73b6aa1334df1e2dfe02df79838592e75
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612011106
+%global snapdate    202612011721
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -129,6 +129,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011721git926700e-1
+- Plasma style (Aurora): the floating panel's shadow follows its rounded corners
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612011106git197208d-1
 - Settings: KDE Rounded Corners is said to get in the way of Breeze NG's own round corners
 - Installer: KDE Rounded Corners is no longer installed
