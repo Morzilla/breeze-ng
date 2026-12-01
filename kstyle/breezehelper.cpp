@@ -510,6 +510,20 @@ static const QPixmap &ngGrainTile(int grain)
     return tile;
 }
 
+void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
+{
+    const int grain = qBound(0, StyleConfigData::auroraGrain(), 100);
+    if (!_aurora || grain <= 0) {
+        return;
+    }
+    painter->save();
+    painter->setClipPath(shape, Qt::IntersectClip);
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver); // (over the sheet, never in its place: see renderMenuFrame)
+    const QRect rect = shape.boundingRect().toAlignedRect();
+    painter->drawTiledPixmap(rect, ngGrainTile(grain), rect.topLeft());
+    painter->restore();
+}
+
 // the helpers that asked for a picture of the lights to be made later, and are still there (see ~Helper)
 static QSet<const Helper *> s_auroraHelpers;
 
@@ -1756,6 +1770,9 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         joinedFill(painter, path, bg, painter->pen()); // the menu's see-through sheet, from nothing
     } else {
         painter->drawPath(path);
+    }
+    if (joined == QLatin1String("bottom") || joined == QLatin1String("top")) {
+        joinedGrain(painter, path); // (the menu has the grain: without it the button was a smooth patch on a grained shape)
     }
     // (not on a dark scheme: there the light edge already draws the top, and a second line under it made the top
     // edge look twice as thick as the others)

@@ -7934,15 +7934,16 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
         const qreal radius = _helper->frameRadius(PenWidth::Frame);
         QRectF shape = _helper->strokedRect(QRectF(rect));
         shape.adjust(0, 0, 0, radius + 3); // past the bottom: the painter is clipped to the title
+        QPainterPath shapePath;
+        shapePath.addRoundedRect(shape, radius, radius);
         if (_helper->joinedGlass()) {
-            QPainterPath shapePath;
-            shapePath.addRoundedRect(shape, radius, radius);
             _helper->joinedFill(painter, shapePath, sheet, QPen(edge, PenWidth::Frame));
         } else {
             painter->setBrush(sheet);
             painter->setPen(QPen(edge, PenWidth::Frame));
             painter->drawRoundedRect(shape, radius, radius);
         }
+        _helper->joinedGrain(painter, shapePath); // (the menu's grain on its title too)
     } else if (useStrongFocus && (selected || sunken)) {
         // Breeze NG: a title under the pointer gets a faint veil, as the buttons do, not a block of the accent
         const QColor color = _helper->alphaColor(_helper->ink(palette), sunken ? 0.14 : 0.08);
