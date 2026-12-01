@@ -2229,8 +2229,15 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
                 if (widget && !qobject_cast<const QLineEdit *>(widget) && option->rect.height() >= 24) {
                     // a panel that is a whole field by itself (a location bar): a field like every other one, its
                     // corners and its resting edge (Glass: the faint rim the search field beside it has)
-                    _helper->renderFrame(painter, option->rect, _helper->inputBackground(option->palette),
-                                         _helper->frameOutlineColor(option->palette, false, false, 1.0, AnimationNone));
+                    // (Aurora: by the code of every other field, its hairline, the shade inside its top edge, its
+                    // states. Drawn here it was a plain block of the field's colour beside the search field: this is
+                    // the path the location bar takes with KIO 6.32, and the one that was never the same as the search)
+                    if (_helper->isAurora()) {
+                        drawFrameLineEditPrimitive(option, painter, widget);
+                    } else {
+                        _helper->renderFrame(painter, option->rect, _helper->inputBackground(option->palette),
+                                             _helper->frameOutlineColor(option->palette, false, false, 1.0, AnimationNone));
+                    }
                 } else {
                     // a field without a frame (KCalc's input line): still a field, with a field's corners, and not a
                     // square block. Not the editor of a cell in a list or a table, which fills its cell
