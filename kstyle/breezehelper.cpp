@@ -216,8 +216,10 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     int menuOpacity = (joined && !_aurora) ? 100 : ((isGlass() && StyleConfigData::menuOpacity() >= 100) ? glassOpacity : StyleConfigData::menuOpacity());
     // (joined to its button: never thinner than 70 %. The button lies on the window's glass, the menu on the blur of
     // that window: through a thin sheet the two came out some five levels apart, at 70 % about two)
+    // (2026-12-01: 90 %. At 70 % the two were still a clear tone apart over a coloured desktop, the button lighter and
+    // tinged by the wallpaper: seen on a fresh setup, where the menus' opacity is the default. At 90 % two levels)
     if (joined) {
-        menuOpacity = qMax(menuOpacity, 70);
+        menuOpacity = qMax(menuOpacity, 90);
     }
     QColor edge = isGlass() ? alphaColor(ink(palette), 0.16) : frameOutlineColor(palette);
     if (menuOpacity < 100 && alpha) {
