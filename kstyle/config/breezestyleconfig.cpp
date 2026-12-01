@@ -88,8 +88,8 @@ const EffectInfo blurEffect{"better_blur_dx",
                             "https://github.com/xarblu/kwin-effects-better-blur-dx"};
 const EffectInfo cornersEffect{"kwin4_effect_shapecorners",
                                "KDE Rounded Corners",
-                               "Rounds the corners of every window, with a thin outline. Without it, windows have the corners of their decoration.",
-                               "Gli angoli arrotondati di tutte le finestre, con un bordo sottile. Senza, le finestre hanno gli angoli della decorazione.",
+                               "Not needed with Breeze NG, which rounds the windows itself: with this effect on, the outline of the windows breaks at the corners. Better off.",
+                               "Con Breeze NG non serve, le finestre le arrotonda già lui: con questo effetto attivo il bordo delle finestre si interrompe negli angoli. Meglio spento.",
                                "https://github.com/matinlotfali/KDE-Rounded-Corners"};
 
 bool effectInstalled(const char *id)
@@ -958,18 +958,18 @@ QWidget *StyleConfig::pageEffects()
 {
     QVBoxLayout *body = nullptr;
     QWidget *w = page(ngText("KWin effects", "Effetti di KWin"),
-                      ngText("The rounded corners of the windows and the blur behind the see-through parts are not part of Breeze NG: they come from two KWin effects "
-                             "of other projects. Here you see whether they are there and on.",
-                             "Gli angoli arrotondati delle finestre e la sfocatura dietro alle parti trasparenti non sono di Breeze NG: vengono da due effetti di KWin "
-                             "di altri progetti. Qui vedi se ci sono e se sono attivi."),
+                      ngText("The blur behind the see-through parts is not part of Breeze NG: it comes from a KWin effect of another project. Here you see whether "
+                             "it is there and on, and whether KDE Rounded Corners is: that one gets in the way of Breeze NG's own round corners.",
+                             "La sfocatura dietro alle parti trasparenti non è di Breeze NG: viene da un effetto di KWin di un altro progetto. Qui vedi se c'è e se è "
+                             "attivo, e se lo è KDE Rounded Corners: quello intralcia gli angoli arrotondati che Breeze NG fa da sé."),
                       &body);
     m_blurCard = new NgEffectCard(blurEffect, w);
     m_cornersCard = new NgEffectCard(cornersEffect, w);
     body->addWidget(m_blurCard);
     body->addWidget(m_cornersCard);
-    auto *note = new QLabel(ngText("They are external projects: the Breeze NG installer builds them from their own repositories only if you ask. For problems with them, "
+    auto *note = new QLabel(ngText("They are external projects: the Breeze NG installer installs Better Blur DX only if you ask. For problems with them, "
                                    "refer to their repositories.",
-                                   "Sono progetti esterni: l'installer di Breeze NG li compila dai loro repository solo se lo chiedi. Per problemi con loro, vale il loro "
+                                   "Sono progetti esterni: l'installer di Breeze NG installa Better Blur DX solo se lo chiedi. Per problemi con loro, vale il loro "
                                    "repository."),
                             w);
     note->setWordWrap(true);

@@ -18,7 +18,7 @@
 #   --only LIST            parts to install, comma separated: dolphin,breeze,icons,dialog,recent,fsevents,effects,transcribe
 #                          (recent = ng-recent, in your home folder; fsevents = ng-fsevents, a system service that
 #                          runs as root and is installed outside the home folder, under /usr/local and /etc: opt-in;
-#                          effects = Better Blur and KDE Rounded Corners, two third-party projects: see --licence;
+#                          effects = Better Blur DX, a third-party project: see --licence;
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default soft) and to the NeoLine icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow
@@ -84,17 +84,18 @@ NOTICES
   financial). Recording or transcribing other people may require their consent where you live. Neither
   project is written by or affiliated with the authors of this installer; there is no warranty of any kind.
 
-  EXTERNAL PROJECTS (the optional part "effects")
+  EXTERNAL PROJECT (the optional part "effects")
 
   Better Blur DX                https://github.com/xarblu/kwin-effects-better-blur-dx    GPL-3.0
                                 (the maintained continuation of Better Blur by taj-ny, which does not build on Plasma 6.8)
-  KDE Rounded Corners           https://github.com/matinlotfali/KDE-Rounded-Corners      GPL-3.0
 
-  These two KWin effects give the look of the screenshots (blur behind translucent windows, rounded window
-  corners). They are NOT part of this project and are not written or maintained by its authors: this script
-  only downloads them from their own repositories and builds them the way their READMEs describe. They are
-  KWin plugins, so unlike everything else here they are installed system-wide (under /usr, as root), they
-  must match your KWin version and they need rebuilding after a KWin update. For anything about them - a
+  This KWin effect gives the look of the screenshots (blur behind translucent windows). It is NOT part of
+  this project and is not written or maintained by its authors: this script only takes it from a package or
+  downloads it from its own repository and builds it the way its README describes. It is a KWin plugin, so
+  unlike everything else here it is installed system-wide (under /usr, as root), it must match your KWin
+  version and it needs rebuilding after a KWin update. (KDE Rounded Corners, which this installer offered
+  until 2026-12-01, is no longer installed: Breeze NG rounds the windows itself, and the two together broke
+  the windows' outline at the corners.) For anything about them - a
   build that fails, a bug, a newer Plasma - refer to their repositories, not to this one.
 
   What this script does to your system: it installs build dependencies with your package manager (that step
@@ -254,7 +255,7 @@ uninstall() {
     local manifests=() m
     for m in "$SRC"/external/*/build/install_manifest.txt; do [ -f "$m" ] && manifests+=("$m"); done
     if [ ${#manifests[@]} -gt 0 ]; then
-        warn "The KWin effects (Better Blur DX, KDE Rounded Corners) are system files and stay installed; to remove them:"
+        warn "The KWin effects built here (Better Blur DX; KDE Rounded Corners from an earlier run) are system files and stay installed; to remove them:"
         for m in "${manifests[@]}"; do printf '      sudo xargs rm -f < %s\n' "$m"; done
     fi
     printf '\n  Your settings (dolphinrc, breezengrc) are kept. Log out and in once to finish.\n'
@@ -277,12 +278,12 @@ fi
 
 # ---- the parts
 KEYS=(dolphin breeze icons dialog recent fsevents effects transcribe)
-NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "Blur + corners" "Transcription")
+NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "Blur" "Transcription")
 NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon theme: colour, white, yellow"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
        "a SYSTEM SERVICE (root, outside the home folder) that sees what changes anywhere in the home; needs Recent Files"
-       "Better Blur and KDE Rounded Corners: THIRD-PARTY projects, installed system-wide (sudo)"
+       "Better Blur DX, the blur behind the glass: a THIRD-PARTY project, installed system-wide (sudo)"
        "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download")
 PICK=(1 1 1 1 1 0 0 0) # the system service, the third-party effects and the transcription (a large download) are opt-in
 pick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && { [ "${PICK[$i]}" = 1 ]; return; }; done; return 1; }
@@ -402,10 +403,10 @@ if [ -n "$TTY" ]; then
     [ -z "$ONLY" ] && checklist
     any_pick || { echo; echo "Nothing selected: nothing to do."; exit 0; }
     if pick effects; then
-        printf '\n%sBlur + corners%s are two external projects, not part of this one: Better Blur DX (xarblu) and\n' "$B" "$R"
-        printf 'KDE Rounded Corners (matinlotfali). They are installed system-wide with sudo: from a package where\n'
-        printf 'there is one (on Fedora their COPR repositories are enabled, on Arch the AUR is used), else built\n'
-        printf 'from their repositories. Problems with them belong to those projects. Details: %s--licence%s\n' "$B" "$R"
+        printf '\n%sBlur%s is an external project, not part of this one: Better Blur DX (xarblu). It is installed\n' "$B" "$R"
+        printf 'system-wide with sudo: from a package where there is one (on Fedora its COPR repository is enabled,\n'
+        printf 'on Arch the AUR is used), else built from its repository. Problems with it belong to that project.\n'
+        printf 'Details: %s--licence%s\n' "$B" "$R"
     fi
     if pick transcribe; then
         transcribe_notice
@@ -1064,16 +1065,25 @@ build_effect() { # which (blur | corners), title, repository, plugin pattern, kw
     return 0
 }
 if want effects; then
-    say "Blur and rounded corners (external projects)"
-    printf '  %sBetter Blur and KDE Rounded Corners are not part of this project. Problems with them: their repositories.%s\n' "$D" "$R"
+    say "Blur (an external project)"
+    printf '  %sBetter Blur DX is not part of this project. Problems with it: its repository.%s\n' "$D" "$R"
     # (each on its own: one that fails does not stop the other, and only what is there is called installed)
-    BLUR_OK=0 CORNERS_OK=0 COPR_ENABLED=()
+    BLUR_OK=0 COPR_ENABLED=()
     if [ "$SESSION" = x11 ]; then
         build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr -DBBDX_X11=ON && BLUR_OK=1
-        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr -DKWIN_X11=ON && CORNERS_OK=1
     else
         build_effect blur "Better Blur DX" https://github.com/xarblu/kwin-effects-better-blur-dx 'better_blur_dx*.so' better_blur_dx -DCMAKE_INSTALL_PREFIX=/usr && BLUR_OK=1
-        build_effect corners "KDE Rounded Corners" https://github.com/matinlotfali/KDE-Rounded-Corners 'kwin4_effect_shapecorners.so' kwin4_effect_shapecorners -DCMAKE_INSTALL_PREFIX=/usr && CORNERS_OK=1
+    fi
+    # KDE Rounded Corners is no longer installed, and is switched off where it is on (this installer switched it on
+    # until 2026-12-01): Breeze NG's decoration rounds the windows and draws their outline through KWin itself, and the
+    # effect cut that outline away at the corners, also with its own outlines off and the same radius (seen on KWin
+    # 6.6.7; a tester's picture on CachyOS). The effect stays installed: who wants it back ticks it again.
+    if [ "$(kreadconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled 2>/dev/null)" = true ]; then
+        kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled false 2>/dev/null || true
+        qdbus=$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus || true)
+        [ -z "$qdbus" ] || "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+        warn "KDE Rounded Corners was on and is now switched off: with Breeze NG it broke the windows' outline at the corners (Breeze NG rounds the windows itself). It stays installed; to have it back: System Settings > Window Management > Desktop Effects"
+        DONE+=("Effects      KDE Rounded Corners switched off (it broke the windows' outline at the corners); back on: System Settings > Desktop Effects")
     fi
     # KWin's own blur and Better Blur do not go together: KWin's is switched off only when Better Blur was installed
     # or found as a package in this run (it was switched off always: where Better Blur did not build, nothing blurred
@@ -1086,8 +1096,8 @@ if want effects; then
         kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true 2>/dev/null || true
         warn "Better Blur DX is not installed: KWin's own blur stays on"
     fi
-    if [ "$BLUR_OK" = 1 ] || [ "$CORNERS_OK" = 1 ]; then
-        local_done=""; [ "$BLUR_OK" = 1 ] && local_done="Better Blur DX"; [ "$CORNERS_OK" = 1 ] && local_done="${local_done:+$local_done, }KDE Rounded Corners"
+    if [ "$BLUR_OK" = 1 ]; then
+        local_done="Better Blur DX"
         DONE+=("Effects      $local_done: log out and in (or restart KWin); settings in System Settings > Window Management > Desktop Effects")
         [ -z "${EFFECTS_BUILT:-}" ] || DONE+=("             built here: after a KWin update run this installer again with --only effects")
     fi

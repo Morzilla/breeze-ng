@@ -138,8 +138,9 @@ settings of the style, in pages:
 - **Controls and animations** – animation speed, keyboard shortcut underlines, scroll bar arrows, centred tabs, the
   glow inside the focused field or button (off: a thin outline), menus joining the button they open from.
 - **Windows** – where windows can be dragged from, the shadow of menus and tooltips, frames and tree lines.
-- **KWin effects** – whether the two external effects the screenshots rely on (Better Blur DX for the blur, KDE
-  Rounded Corners for the window corners) are installed and on, with links to them.
+- **KWin effects** – whether Better Blur DX, the external effect the screenshots rely on for the blur, is installed
+  and on; and whether KDE Rounded Corners is: that one is better off, it breaks the windows' outline at the corners
+  (Breeze NG rounds the windows itself).
 
 **Apply** saves without closing the window (System Settings' own dialog has only OK, Cancel and Defaults: Breeze NG
 adds the button). **Defaults** brings back Breeze NG's values on every page; the look you chose stays.
@@ -201,7 +202,7 @@ asked. With nothing ticked there is no going on.
 | **Dialog NG** | The Open/Save window of every KDE application ([repository](https://github.com/Morzilla/dialog-ng)); builds one KIO library | `~/.local/dialog-ng` | yes |
 | **Recent Files** | What happened to your files, and with which application, shown by Dolphin NG and Dialog NG ([repository](https://github.com/Morzilla/ng-recent)) | `~/.local/ng-recent` | yes |
 | **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
-| **Blur and corners** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx) and [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), the two KWin effects the screenshots rely on. Third-party projects | system-wide | no (recommended) |
+| **Blur** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), the KWin effect the screenshots rely on. A third-party project | system-wide | no (recommended) |
 | **Transcription** | Speech to text, offline, for Dolphin NG's "Transcribe": [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a 550 MB speech model. Third-party projects | `~/.local/src`, `~/.local/share/ng-transcribe` | no |
 
 **In real time** is the one part of ours that is not in your home folder, so the installer says what you are
@@ -242,15 +243,17 @@ is. Nothing of the distribution is overwritten, and `--uninstall` removes it all
 bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-system.sh)
 ```
 
-Both can also install the two KWin effects the screenshots rely on, [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx)
-and [KDE Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners). That part is off unless you tick it:
-they are external projects, not part of this one. The installer takes them from a package where there is one, so that
-they follow the updates of KWin (an effect built on your machine stops loading at the next KWin update, until it is
-built again): on Fedora the COPR repository of each project is enabled, on Arch and its relatives the distribution's
-repositories or the AUR (through `paru` or `yay`) are used. Where there is no package they are built from their own
-repositories, the way their READMEs describe, and built again each time the installer runs with that part. Either way
-they are installed system-wide (the one step outside your home folder). For anything about them, refer to their
-repositories.
+Both can also install [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), the KWin effect the
+screenshots rely on for the blur. That part is off unless you tick it: it is an external project, not part of this one.
+The installer takes it from a package where there is one, so that it follows the updates of KWin (an effect built on
+your machine stops loading at the next KWin update, until it is built again): on Fedora the project's COPR repository
+is enabled, on Arch and its relatives the distribution's repositories or the AUR (through `paru` or `yay`) are used.
+Where there is no package it is built from its own repository, the way its README describes, and built again each time
+the installer runs with that part. KDE Rounded Corners, which the installer offered until 2026-12-01, is no longer
+installed, and is switched off where it is on: Breeze NG rounds the windows itself, and the two together broke the
+windows' outline at the corners. Either way
+Better Blur DX is installed system-wide (the one step outside your home folder). For anything about it, refer to its
+repository.
 
 `python3 ~/.local/src/breeze-ng/ng/demo-controls.py` opens the small window of the first screenshot, with the common controls, to see the style at a
 glance.
@@ -311,8 +314,8 @@ Every file states its own in an SPDX header, and the full texts are in [`LICENSE
 | The installers ([`ng/install-gui.sh`](ng/install-gui.sh), [`install-gui.py`](ng/install-gui.py), [`install-desktop.sh`](ng/install-desktop.sh), [`install-system.sh`](ng/install-system.sh)) | MIT |
 
 The installers build other projects, each under its own licence: Dolphin NG (GPL-2.0-or-later, a fork of Dolphin),
-the NeoLine icons (MIT), Dialog NG (LGPL-2.0-or-later, a patch on KDE's KIO), and, only if you choose them, Better Blur DX and KDE
-Rounded Corners (both GPL-3.0, external projects not written or maintained here). `bash ~/.local/src/breeze-ng/ng/install-desktop.sh --licence`
+the NeoLine icons (MIT), Dialog NG (LGPL-2.0-or-later, a patch on KDE's KIO), and, only if you choose it, Better Blur DX
+(GPL-3.0, an external project not written or maintained here). `bash ~/.local/src/breeze-ng/ng/install-desktop.sh --licence`
 prints all the notices.
 
 Breeze NG, Dolphin NG and Dialog NG are not affiliated with or endorsed by KDE e.V.; "KDE", "Plasma", "Dolphin" and

@@ -91,10 +91,10 @@ TEXT = {
     "tag_optional": ("optional", "a scelta"),
     "tag_third": ("third party", "di terze parti"),
     "tag_size": ("550 MB", "550 MB"),
-    "third_effects": ("<b>Third-party projects:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a> and "
-                      "<a style=\"color:#8ab8ee\" href=\"https://github.com/matinlotfali/KDE-Rounded-Corners\">KDE Rounded Corners</a>. For problems with them, ask their authors.",
-                      "<b>Progetti di terze parti:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a> e "
-                      "<a style=\"color:#8ab8ee\" href=\"https://github.com/matinlotfali/KDE-Rounded-Corners\">KDE Rounded Corners</a>. Per problemi con loro, rivolgiti a chi li fa."),
+    "third_effects": ("<b>Third-party project:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a>. "
+                      "For problems with it, ask its authors.",
+                      "<b>Progetto di terze parti:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/xarblu/kwin-effects-better-blur-dx\">Better Blur DX</a>. "
+                      "Per problemi, rivolgiti a chi lo fa."),
     "third_transcribe": ("<b>Third-party projects:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/ggml-org/whisper.cpp\">whisper.cpp</a> and "
                          "<a style=\"color:#8ab8ee\" href=\"https://github.com/openai/whisper\">OpenAI's Whisper model</a>. For problems with them, ask their authors.",
                          "<b>Progetti di terze parti:</b> <a style=\"color:#8ab8ee\" href=\"https://github.com/ggml-org/whisper.cpp\">whisper.cpp</a> e "
@@ -105,14 +105,14 @@ TEXT = {
     "sum_pw1": ("password asked once", "password una volta"),
     "sum_pwn": ("password asked %d times", "password %d volte"),
     "step_names": (("Welcome", "What to install", "Look", "Installation"), ("Benvenuto", "Cosa installare", "Aspetto", "Installazione")),
-    "effects": ("Blur and corners", "Blur e angoli"),
-    "effects_d": ("Blur behind the windows and rounded corners", "Sfocatura dietro le finestre e angoli arrotondati"),
-    "effects_n": ("Better Blur DX and KDE Rounded Corners, for the look of the screenshots. They are external projects, not part of this one: "
-                  "they are built from their own repositories and installed system-wide (your password is asked). "
-                  "For problems with them, refer to github.com/xarblu/kwin-effects-better-blur-dx and github.com/matinlotfali/KDE-Rounded-Corners.",
-                  "Better Blur DX e KDE Rounded Corners, per l'aspetto degli screenshot. Sono progetti esterni, non fanno parte di questo: "
-                  "vengono compilati dai loro repository e installati a livello di sistema (viene chiesta la password). "
-                  "Per problemi con loro, fai riferimento a github.com/xarblu/kwin-effects-better-blur-dx e github.com/matinlotfali/KDE-Rounded-Corners."),
+    "effects": ("Blur", "Blur"),
+    "effects_d": ("Blur behind the see-through windows", "Sfocatura dietro le finestre trasparenti"),
+    "effects_n": ("Better Blur DX, for the look of the screenshots. It is an external project, not part of this one: "
+                  "it comes from a package where there is one, else it is built from its own repository, and is installed system-wide (your password is asked). "
+                  "For problems with it, refer to github.com/xarblu/kwin-effects-better-blur-dx.",
+                  "Better Blur DX, per l'aspetto degli screenshot. È un progetto esterno, non fa parte di questo: "
+                  "arriva da un pacchetto dove c'è, altrimenti viene compilato dal suo repository, ed è installato a livello di sistema (viene chiesta la password). "
+                  "Per problemi, fai riferimento a github.com/xarblu/kwin-effects-better-blur-dx."),
     "transcribe": ("Transcription", "Trascrizione"),
     "transcribe_d": ("Speech to text, offline, for Dolphin NG's \"Transcribe\"", "Dalla voce al testo, offline, per \"Trascrivi\" di Dolphin NG"),
     "transcribe_n": ("For the \"Transcribe\" action of Dolphin NG, on audio and video files. It builds whisper.cpp (MIT) and downloads "
