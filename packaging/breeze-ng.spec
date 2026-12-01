@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      4184483c6ec1c47d837ae590b952c5e1d332c4a3
+%global commit      b409963dd28bf50611b05f4524cee9f88dacfb7a
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612012330
+%global snapdate    202612012354
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612012354gitb409963-1
+- Aurora: the location bar (KIO 6.32) is drawn as a field, like the search beside it
+
 * Tue Dec 01 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612012330git4184483-1
 - Joined menus: whole edge again, darker on dark schemes; the location bar is drawn as a field like the search
 
