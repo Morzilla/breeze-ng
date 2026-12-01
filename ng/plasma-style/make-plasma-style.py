@@ -227,7 +227,9 @@ if AURORA:
     # near white, frost on a light scheme and a lighter glass on a dark one)
     # (the floor, readable by itself: Breeze NG's plugin adds to it, up to the density of the settings)
     # (rounded as the popups: seen when the panel floats; against a screen edge Plasma draws no corners)
-    redraw('translucent/widgets/panel-background', [('', R_POPUP, [(BG, 0.25), (HLT, 0.22)], (INK, 0.10)), ('mask-', R_POPUP, None, None, True)])
+    # (its shadow too, for the same corners: the default's is cut for 6 px, and round a floating panel it showed as a
+    # dark wedge on the clear corner, between the two curves)
+    redraw('translucent/widgets/panel-background', [('', R_POPUP, [(BG, 0.25), (HLT, 0.22)], (INK, 0.10)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
 
 # buttons: raised ones (normal, pressed, with hover and focus drawn over them) and flat ones (toolbutton-*)
 if AURORA:
