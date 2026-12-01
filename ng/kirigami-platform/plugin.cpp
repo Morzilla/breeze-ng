@@ -676,10 +676,12 @@ public:
         QColor edge;
         if (m_look->dark) {
             // (from the scheme's window colour, darker towards the bottom: a neutral or warm scheme keeps its tone)
-            QColor top = QGuiApplication::palette().color(QPalette::Active, QPalette::Window).darker(130);
-            QColor bottom = top.darker(600);
-            top.setAlpha(140);
-            bottom.setAlpha(107);
+            // (2026-12-01: the bottom was the top six times darker, black: under a page with a few rows, most of the
+            // card empty, it read as a black box in the popup. A shade of the window's colour all the way down)
+            QColor top = QGuiApplication::palette().color(QPalette::Active, QPalette::Window).darker(125);
+            QColor bottom = top.darker(150);
+            top.setAlpha(120);
+            bottom.setAlpha(100);
             fill.setColorAt(0.0, top);
             fill.setColorAt(1.0, bottom);
             edge = QColor(255, 255, 255, 22);
@@ -1911,11 +1913,15 @@ private:
                 // (inside the popup's edges, with room round it: reaching them, the card read as the popup cut in two
                 // under its header. The list's own padding grows with it, so that its rows stay inside the card)
                 reach = -12;
+                // (2026-12-01: 10 and 6 px left the rows two pixels outside the card's edge, 12 px in: only the rows'
+                // own margins kept them inside it, and a page whose rows have none (Power and Battery) stood against
+                // the card's edge. Now the card's inset and room inside it. Written as QML would: a plain setProperty
+                // leaves the list's own binding of its padding (the scroll bar's width) in place, which then takes it back)
                 for (const char *side : {"leftPadding", "rightPadding"}) {
-                    node->setProperty(side, node->property(side).toReal() + 10);
+                    QQmlProperty(node, QString::fromLatin1(side)).write(node->property(side).toReal() + 12 + 10);
                 }
                 for (const char *side : {"topPadding", "bottomPadding"}) {
-                    node->setProperty(side, node->property(side).toReal() + 6);
+                    QQmlProperty(node, QString::fromLatin1(side)).write(node->property(side).toReal() + 12 + 8);
                 }
             }
         }
