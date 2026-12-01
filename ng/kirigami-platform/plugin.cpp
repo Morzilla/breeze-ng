@@ -840,30 +840,37 @@ bool compactSide()
 void giveAir(QObject *owner)
 {
     owner->setProperty("_breeze_ng_air", true);
+    // (written as QML writes a property, which takes the row's own binding away: since KDE Frameworks 6.31 a row
+    // binds its insets to its padding (inset = padding - 4), so a plain setProperty of the insets was taken back as
+    // soon as the padding below changed: a selection of 22 px in a row of 36, squashed, the rows far apart)
+    auto write = [owner](const char *name, qreal value) {
+        QQmlProperty(owner, QString::fromLatin1(name)).write(value);
+    };
     const qreal inset = 8;
-    for (const char *name : {"leftInset", "rightInset"}) {
-        owner->setProperty(name, inset);
-    }
-    for (const char *name : {"topInset", "bottomInset"}) {
-        owner->setProperty(name, 1.0);
-    }
-    // (once: a row given its air again after its insets were reset may have kept its padding, which already holds
-    // the inset: the padding we set is remembered, and added to only when the row has another one now)
     for (const char *name : {"leftPadding", "rightPadding"}) {
+        // (once: a row given its air again after its insets were reset may have kept its padding, which already holds
+        // the inset: the padding we set is remembered, and added to only when the row has another one now)
         const QByteArray mark = QByteArray("_breeze_ng_padded_") + name;
         const qreal now = owner->property(name).toReal();
         if (!owner->property(mark).isValid() || owner->property(mark).toReal() != now) {
-            owner->setProperty(name, now + inset);
+            write(name, now + inset);
             owner->setProperty(mark, now + inset);
         }
     }
     if (compactSide()) {
         for (const char *name : {"topPadding", "bottomPadding"}) {
-            owner->setProperty(name, 7.0); // (rows of 32 px, as Dolphin NG's)
+            write(name, 7.0); // (rows of 32 px, as Dolphin NG's)
         }
         for (const char *name : {"icon.width", "icon.height"}) {
-            QQmlProperty(owner, QString::fromLatin1(name)).write(16);
+            write(name, 16);
         }
+    }
+    // (the insets last: whatever a binding made of them while the padding changed, they end as these)
+    for (const char *name : {"leftInset", "rightInset"}) {
+        write(name, inset);
+    }
+    for (const char *name : {"topInset", "bottomInset"}) {
+        write(name, 1.0);
     }
 }
 
@@ -884,7 +891,8 @@ void sideRowAir(QObject *owner)
         std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
             // (given again when its insets are not ours any more: a list reuses its rows as it scrolls or reloads,
             // and a reused row got its own insets back while keeping our mark: its icon stood further left)
-            if (node->inherits("QQuickItemDelegate") && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal())) {
+            if (node->inherits("QQuickItemDelegate") && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
+                                                           || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
                 node->setProperty("_breeze_ng_air", true);
                 giveAir(node);
                 node->setProperty("_breeze_ng_air_at", node->property("leftInset").toReal());
