@@ -5754,8 +5754,10 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         // without State_Enabled: it came out as a field that cannot be used, a dashed outline with no ground
         const bool locationBar = widget && widget->inherits("KUrlNavigator");
         const bool enabled((state & State_Enabled) || locationBar);
-        const bool mouseOver(enabled && (state & State_MouseOver));
-        const bool hasFocus(enabled && (state & State_HasFocus));
+        // (the path of the location bar is a row of buttons, not where one types: no glow under the pointer and no
+        // accent edge for the view that is active, which the bar reports as focus. It stays the plain slot)
+        const bool mouseOver(enabled && (state & State_MouseOver) && !locationBar);
+        const bool hasFocus(enabled && (state & State_HasFocus) && !locationBar);
 
         // focus takes precedence over mouse over
         _animations->inputWidgetEngine().updateState(widget, AnimationFocus, hasFocus);
@@ -5803,6 +5805,12 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
             // same tone as a button, did not say "type here"); one that cannot be typed into is the same slot, its
             // ground much lighter, so that its text (a font's name, a path) still reads as the content
             edge = _helper->alphaColor(_helper->ink(palette), _helper->isDark(palette) ? 0.22 : 0.12);
+            if (_helper->isAurora()) {
+                // (2026-12-02, asked for: every field as the location bar was, a plain slot of the field's colour.
+                // Dark: no hairline; light: the path's faint one. And no shade inside the top edge, below. The
+                // hairline and the shade made the search field another kind of thing beside the location bar)
+                edge = _helper->isDark(palette) ? QColor(0, 0, 0, 0) : _helper->alphaColor(_helper->ink(palette), 0.10);
+            }
             if (!enabled || readOnly) {
                 background = _helper->alphaColor(background, 0.40);
                 edge = _helper->alphaColor(edge, enabled ? 0.9 : 0.6);
@@ -5831,7 +5839,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
             return true;
         }
         _helper->renderFrame(painter, rect, background, edge);
-        if (_helper->isGlass() && enabled && !readOnly && !barField) {
+        if (_helper->isGlass() && !_helper->isAurora() && enabled && !readOnly && !barField) {
             // and a soft shade along the inside of its top edge, as a slot has: light from above
             painter->save();
             painter->setRenderHint(QPainter::Antialiasing, true);
