@@ -5773,15 +5773,14 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         // (Aurora: the path is not where one types but a row of buttons: its ground is a sheet of its own (dark: the card
         // of the panels; light: see below), not a field's; the field proper appears when the path is
         // edited)
-        const bool pathPill = locationBar && _helper->isAurora();
+        // (2026-12-01, asked for: on a dark scheme the path is a field as every other, the dark slot with its hairline
+        // and the shade inside its top edge. On the panels' card, beside the search field of the same row, it read as
+        // another kind of thing. Light schemes keep the white sheet, which the search beside it shares: see barField)
+        const bool pathPill = locationBar && _helper->isAurora() && !_helper->isDark(palette);
         if (pathPill) {
-            if (_helper->isDark(palette)) {
-                _helper->renderAuroraCard(painter, QRectF(rect), palette, _helper->frameRadius(PenWidth::Frame));
-            } else {
-                // (light: white that lets a little of the blurred glass through, lighter than a field's 97 %; the
-                // card of the panels read grey beside the white field of the search)
-                _helper->renderFrame(painter, rect, QColor(255, 255, 255, 209), _helper->alphaColor(_helper->ink(palette), 0.10));
-            }
+            // (light: white that lets a little of the blurred glass through, lighter than a field's 97 %; the
+            // card of the panels read grey beside the white field of the search)
+            _helper->renderFrame(painter, rect, QColor(255, 255, 255, 209), _helper->alphaColor(_helper->ink(palette), 0.10));
             return true;
         }
         auto background = _helper->inputBackground(palette);
