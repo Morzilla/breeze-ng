@@ -3428,6 +3428,22 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
     const auto mode = painter->compositionMode();
     _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges);
 
+    if (joinSpan.isValid() && hasAlpha && seamlessEdges == Qt::Edges()) {
+        // (2026-12-01, asked for: no edge along the side the button is on. Beside the button the menu's top edge lay
+        // on the bar the button stands in, a light line across it; the shape is the button's and the menu's sides and
+        // the menu's far end. The band of the corners on that side is laid again without the outline: the side lines
+        // begin where the corners end; under the button the code below draws what joins the two)
+        const int band = Metrics::Menu_Radius;
+        const bool top = joinSpan.y() <= 0;
+        painter->save();
+        painter->setClipRect(QRect(rect.left(), top ? rect.top() : rect.bottom() - band + 1, rect.width(), band));
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillRect(rect, Qt::transparent);
+        painter->setCompositionMode(mode);
+        _helper->renderMenuFrame(painter, rect, background, QColor(), hasAlpha, seamlessEdges);
+        painter->restore();
+    }
+
     if (joinSpan.isValid()) {
         // the button continues the panel: no outline under it, and a square corner if it sits on one
         const int radius = Metrics::Menu_Radius + 2;
