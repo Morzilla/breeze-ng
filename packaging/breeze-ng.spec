@@ -8,6 +8,10 @@
 # its plugins have names of their own (breezeng6, org.kde.breezeng...), so links to them go in Qt's plugin folder,
 # where every application and KWin find them at once, with no change to the session
 %global __brp_check_rpaths %{nil}
+# the files keep the time of the build: rpm would set them all to the day of the last changelog entry, and Plasma
+# keeps the measures of a style's drawings for as long as their file has the same time. Two builds in one day then
+# left the old measures on new drawings (a panel's shadow away from the panel) until its cache was cleared
+%global clamp_mtime_to_source_date_epoch 0
 
 Name:           breeze-ng
 Version:        6.7.5^%{snapdate}git%{shortcommit}
