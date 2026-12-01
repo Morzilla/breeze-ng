@@ -3428,22 +3428,8 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
     const auto mode = painter->compositionMode();
     _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges);
 
-    if (joinSpan.isValid() && hasAlpha && seamlessEdges == Qt::Edges()) {
-        // (2026-12-01, asked for: no edge along the side the button is on. Beside the button the menu's top edge lay
-        // on the bar the button stands in, a light line across it; the shape is the button's and the menu's sides and
-        // the menu's far end. The band of the corners on that side is laid again without the outline: the side lines
-        // begin where the corners end; under the button the code below draws what joins the two)
-        const int band = Metrics::Menu_Radius;
-        const bool top = joinSpan.y() <= 0;
-        painter->save();
-        painter->setClipRect(QRect(rect.left(), top ? rect.top() : rect.bottom() - band + 1, rect.width(), band));
-        painter->setCompositionMode(QPainter::CompositionMode_Source);
-        painter->fillRect(rect, Qt::transparent);
-        painter->setCompositionMode(mode);
-        _helper->renderMenuFrame(painter, rect, background, QColor(), hasAlpha, seamlessEdges);
-        painter->restore();
-    }
-
+    // (2026-12-01: the edge along the button's side was taken off for an evening and put back the same night, darker:
+    // see Helper::menuSheet)
     if (joinSpan.isValid()) {
         // the button continues the panel: no outline under it, and a square corner if it sits on one
         const int radius = Metrics::Menu_Radius + 2;
@@ -5735,7 +5721,10 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     }
 
     // make sure there is enough room to render frame
-    if (rect.height() < 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height()) {
+    // (Aurora: a field a little short of the full frame, as the location bar in a tool bar is, is drawn as every
+    // other field, with its hairline and the shade inside its top edge. As a plain block it was the one field of the
+    // window without them, beside the search field that has them)
+    if (rect.height() < 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height() && !(_helper->isAurora() && rect.height() >= 24)) {
         const auto background = _helper->inputBackground(palette); // Breeze NG
 
         painter->setPen(Qt::NoPen);

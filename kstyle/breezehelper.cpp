@@ -236,6 +236,11 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     } else if (isSoft()) {
         edge = alphaColor(ink(palette), 0.10);
     }
+    if (joined && isDark(palette)) {
+        // (2026-12-01, asked for: on a dark scheme the edge of a menu joined to its button, and of the button, is
+        // half as light. At 16 % of white it was a bright line where the menu's top lies on the bar)
+        edge = alphaColor(ink(palette), 0.08);
+    }
     if (outline) {
         *outline = edge;
     }
