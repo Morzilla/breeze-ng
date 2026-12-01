@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      04f7961143ec78ce108579ed2f0c5ce88ce41f39
+%global commit      cb39a2c9a72561544f74851f96c4337232dcd7f9
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612020005
+%global snapdate    202612020018
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612020018gitcb39a2c-1
+- Kirigami sidebars (Discover, System Settings): the selection fills its row, the rows stand closer
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612020005git04f7961-1
 - Aurora: every field is a plain slot, as the location bar: no hairline on dark, no shade inside the top edge
 
