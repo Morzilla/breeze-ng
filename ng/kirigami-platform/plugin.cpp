@@ -1003,7 +1003,7 @@ static void drawerExtras(QQuickItem *row, QObject *notifier)
                 QQmlProperty(row, QString::fromLatin1(name)).write(16); // (a row that takes its icon's size as a property)
             }
         }
-        if (small) {
+        if (small || row->property("icon").isValid()) {
             for (const char *name : {"topPadding", "bottomPadding"}) {
                 QQmlProperty(row, QString::fromLatin1(name)).write(7.0); // (16 px of icon: rows of 32 with 7 above and below, as a sidebar view's)
             }
