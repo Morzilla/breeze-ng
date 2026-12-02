@@ -874,6 +874,50 @@ void giveAir(QObject *owner)
     }
 }
 
+// debugging (BREEZE_NG_DEBUG_GRAB=folder): a few seconds after a window is first seen, a picture of it in that folder
+// and the geometry of every row (item delegate) in it. With QT_QPA_PLATFORM=offscreen nothing opens on a screen
+void debugGrab(QObject *owner)
+{
+    static const QString folder = qEnvironmentVariable("BREEZE_NG_DEBUG_GRAB");
+    const auto item = qobject_cast<QQuickItem *>(owner);
+    QQuickWindow *window = item ? item->window() : nullptr;
+    if (folder.isEmpty() || !window || window->property("_breeze_ng_grab").toBool()) {
+        return;
+    }
+    window->setProperty("_breeze_ng_grab", true);
+    static int count = 0;
+    const int number = ++count;
+    QPointer<QQuickWindow> guard(window);
+    QTimer::singleShot(qEnvironmentVariableIntValue("BREEZE_NG_DEBUG_GRAB_MS") > 0 ? qEnvironmentVariableIntValue("BREEZE_NG_DEBUG_GRAB_MS") : 6000, window, [guard, number] {
+        if (!guard) {
+            return;
+        }
+        const QString name = QStringLiteral("%1/%2-%3x%4.png").arg(folder).arg(number).arg(guard->width()).arg(guard->height());
+        qWarning("breeze-ng grab: %s %s side %d saved %d", guard->metaObject()->className(), qPrintable(name), int(guard->property("_breeze_ng_side").toBool()),
+                 int(guard->grabWindow().save(name)));
+        std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
+            if (node->inherits("QQuickItemDelegate") && node->isVisible() && node->width() > 0) {
+                const QQuickItem *bg = node->property("background").value<QQuickItem *>();
+                const QQuickItem *up = node->parentItem();
+                const QPointF at = node->mapToScene(QPointF(0, 0));
+                qWarning("breeze-ng row: %s \"%s\" at %.0f,%.0f w %.0f h %.0f air %d (parent %s w %.0f) insets l%.0f r%.0f t%.0f b%.0f padding l%.0f r%.0f t%.0f b%.0f bg %s x %.0f y %.0f w %.0f h %.0f",
+                         node->metaObject()->className(), qPrintable(node->property("text").toString().left(18)), at.x(), at.y(), node->width(), node->height(),
+                         int(node->property("_breeze_ng_air").toBool()), up ? up->metaObject()->className() : "-", up ? up->width() : 0.0,
+                         node->property("leftInset").toReal(), node->property("rightInset").toReal(), node->property("topInset").toReal(), node->property("bottomInset").toReal(),
+                         node->property("leftPadding").toReal(), node->property("rightPadding").toReal(), node->property("topPadding").toReal(), node->property("bottomPadding").toReal(),
+                         bg ? bg->metaObject()->className() : "-", bg ? bg->x() : 0.0, bg ? bg->y() : 0.0, bg ? bg->width() : 0.0, bg ? bg->height() : 0.0);
+            }
+            if (depth < 60) {
+                const auto children = node->childItems();
+                for (QQuickItem *child : children) {
+                    visit(child, depth + 1);
+                }
+            }
+        };
+        visit(guard->contentItem(), 0);
+    });
+}
+
 // The delegates do not ask for a theme of their own, and a list makes them as it scrolls: once a sidebar's window is
 // known, its rows are looked at after its animations, now and then
 void sideRowAir(QObject *owner)
@@ -2067,6 +2111,7 @@ private:
                     break;
                 }
             }
+            debugGrab(owner);
             sideRowAir(owner);
             // (before checkedIcon: a button that is on has its own text colour. The titles take AccentText with
             // the text's tint off too)
