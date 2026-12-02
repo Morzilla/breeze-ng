@@ -201,6 +201,9 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
         // (light schemes: frost. A tone towards the ink was a grey slab on the light glass: the sheet goes towards
         // white there, and holds more of it)
         background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : KColorUtils::mix(palette.color(QPalette::Window), QColor(255, 255, 255), 0.70);
+        // (2026-12-02, asked for: the menu's glass takes a tinge of the accent, as the lights of a window do. Without
+        // it a menu stayed the scheme's bluish grey beside windows lit in orange)
+        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), isDark(palette) ? 0.10 : 0.12);
     }
     // a menu joined to a button is opaque: only then can the button be painted in exactly its colour (Aurora: the
     // menu stays see-through and blurred, and the button is laid from nothing in the same sheet: joinedFill)
