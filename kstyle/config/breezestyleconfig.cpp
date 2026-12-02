@@ -16,6 +16,7 @@
 
 #include <QAbstractButton>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QCoreApplication>
@@ -598,6 +599,18 @@ QWidget *StyleConfig::pageLook()
             });
             row->addWidget(swatch);
         }
+        // any other colour, from the colour dialog (the ten above are only the quick ones)
+        auto *other = new QPushButton(QIcon::fromTheme(QStringLiteral("color-picker")), ngText("Other…", "Altro…"), w);
+        other->setToolTip(ngText("Choose any colour as the accent", "Scegli un colore qualsiasi come accento"));
+        connect(other, &QPushButton::clicked, this, [this] {
+            const QColor picked = QColorDialog::getColor(palette().color(QPalette::Highlight), this, ngText("Accent colour", "Colore d'accento"));
+            if (picked.isValid()) {
+                const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
+                QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), picked.name(), scheme});
+            }
+        });
+        row->addSpacing(8);
+        row->addWidget(other);
         auto *own = new QPushButton(ngText("The colour scheme's own", "Quello dello schema di colori"), w);
         connect(own, &QPushButton::clicked, this, [] {
             auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
@@ -653,6 +666,23 @@ QWidget *StyleConfig::pageLook()
             m_auroraSecondButtons.append(swatch);
             row->addWidget(swatch);
         }
+        // any other colour: the button stays down while that colour is the one in use
+        auto *otherSecond = new QPushButton(QIcon::fromTheme(QStringLiteral("color-picker")), ngText("Other…", "Altro…"), w);
+        otherSecond->setCheckable(true);
+        otherSecond->setProperty("colour", QStringLiteral("-"));
+        connect(otherSecond, &QPushButton::clicked, this, [this, pick, otherSecond] {
+            const QColor picked = QColorDialog::getColor(m_auroraSecond.isEmpty() ? palette().color(QPalette::Highlight) : QColor(m_auroraSecond), this,
+                                                         ngText("Second accent colour", "Colore d'accento secondario"));
+            if (picked.isValid()) {
+                otherSecond->setProperty("colour", picked.name());
+                pick(picked.name());
+            } else {
+                otherSecond->setChecked(otherSecond->property("colour").toString() == m_auroraSecond);
+            }
+        });
+        m_auroraSecondButtons.append(otherSecond);
+        row->addSpacing(8);
+        row->addWidget(otherSecond);
         auto *automatic = new QPushButton(ngText("Next to the accent", "Vicina all'accento"), w);
         automatic->setCheckable(true);
         automatic->setProperty("colour", QString());
@@ -1286,6 +1316,16 @@ void StyleConfig::load()
     m_accentTint->setChecked(StyleConfigData::accentTint());
     m_accentText->setCurrentIndex(qBound(0, StyleConfigData::accentText(), 3));
     m_sidebarCompact->setChecked(StyleConfigData::sidebarCompact());
+    // (a colour of one's own, not among the quick ones: the "Other…" button stands for it)
+    bool known = m_auroraSecond.isEmpty();
+    for (QAbstractButton *b : std::as_const(m_auroraSecondButtons)) {
+        known = known || (b->property("colour").toString() == m_auroraSecond && !qobject_cast<QPushButton *>(b));
+    }
+    for (QAbstractButton *b : std::as_const(m_auroraSecondButtons)) {
+        if (!known && b->property("colour").toString() == QLatin1String("-")) {
+            b->setProperty("colour", m_auroraSecond);
+        }
+    }
     for (QAbstractButton *b : std::as_const(m_auroraSecondButtons)) {
         b->setChecked(b->property("colour").toString() == m_auroraSecond);
     }
