@@ -2229,7 +2229,12 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
                 drawFrameLineEditPrimitive(option, painter, widget);
             } else if (!(holder && (holder->inherits("QAbstractSpinBox") || holder->inherits("QComboBox")))) {
                 // (inside a spin box or a combo box: theirs)
-                if (widget && !qobject_cast<const QLineEdit *>(widget) && option->rect.height() >= 24) {
+                // (Aurora: a part of a display, which is one field as a whole: see drawFramePrimitive)
+                const bool inDisplay = _helper->isAurora() && holder && !qobject_cast<const QAbstractScrollArea *>(holder)
+                    && holder->property(PropertyNames::bordersSides).isValid() && holder->window()->property("_breeze_ng_glass").toBool();
+                if (inDisplay) {
+                    // nothing: the display behind it is the field
+                } else if (widget && !qobject_cast<const QLineEdit *>(widget) && option->rect.height() >= 24) {
                     // a panel that is a whole field by itself (a location bar): a field like every other one, its
                     // corners and its resting edge (Glass: the faint rim the search field beside it has)
                     // (Aurora: by the code of every other field, its hairline, the shade inside its top edge, its
@@ -5626,8 +5631,18 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             painter->setBrush(_helper->auroraVeilColor(palette, false));
             // (the air is for a list, which keeps its rows inside its frame. A plain frame that holds other widgets,
             // as the display of KCalc, lays them out to its very edge: the card is the whole frame, or they stick out)
-            const qreal air = qobject_cast<const QAbstractScrollArea *>(widget) ? 5 : 0;
-            painter->drawRoundedRect(QRectF(rect).adjusted(air, air, -air, -air), 12, 12);
+            if (!qobject_cast<const QAbstractScrollArea *>(widget)) {
+                // (a display, as KCalc's: its status line, its input line and its result are one field, the way the
+                // application lays them out, with no margin above or below. As a card with two fields inside, the
+                // empty status line read as a wide padding above them and none below)
+                const bool dark = _helper->isDark(palette);
+                painter->setPen(dark ? QPen(Qt::NoPen) : QPen(_helper->alphaColor(_helper->ink(palette), 0.10), 1));
+                painter->setBrush(_helper->inputBackground(palette));
+                const qreal half = dark ? 0 : 0.5;
+                painter->drawRoundedRect(QRectF(rect).adjusted(half, half, -half, -half), 8, 8);
+                return true;
+            }
+            painter->drawRoundedRect(QRectF(rect).adjusted(5, 5, -5, -5), 12, 12);
             return true;
         }
         const auto background(palette.base().color());
