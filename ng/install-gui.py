@@ -750,7 +750,7 @@ class Installer(QWidget):
         room = QSize(room.width() - 20, room.height() - 60)  # (the window's frame and title bar)
         self.setMinimumSize(min(1000, room.width()), min(900, room.height()))
         self.resize(min(1040, room.width()), min(940, room.height()))
-        self.look = "soft"
+        self.look = "aurora"
         self.proc = None
         self.relogin = False
         self.queue = []
@@ -980,7 +980,7 @@ class Installer(QWidget):
         self.pick_icons("NeoLine-White")
         self.apply = Check(t("apply")); v.addWidget(self.apply)
         v.addStretch(1)
-        self.pick("soft")
+        self.pick("aurora")
         return w
 
     def page_run(self):

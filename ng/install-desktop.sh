@@ -20,7 +20,7 @@
 #                          runs as root and is installed outside the home folder, under /usr/local and /etc: opt-in;
 #                          effects = Better Blur DX, a third-party project: see --licence;
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
-#   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default soft) and to the NeoLine icons
+#   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default aurora) and to the chosen icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow,
 #                          Aurora-Filo, Aurora-Vetro, Aurora-Gemma
 #   --no-deps              do not install build dependencies (no sudo)
@@ -154,7 +154,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1 ;;
         --check-fsevents) FSE_NO=$(fsevents_cannot); [ -z "$FSE_NO" ] && exit 0; echo "$FSE_NO"; exit 1 ;;
-        --apply) APPLY=soft; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
+        --apply) APPLY=aurora; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
         --icons) ICONS="$2"; shift ;;
         --no-deps) DEPS=0 ;;
         --deps-only) DEPS_ONLY=1; YES=1 ;;
@@ -416,10 +416,10 @@ if [ -n "$TTY" ]; then
     if [ "$DEPS" = 1 ] && ! ask $'\nInstall the build dependencies now (sudo)?' y; then DEPS=0; fi
     if [ "$APPLY_SET" = 0 ] && { pick breeze || pick icons; }; then
         if ask "Switch the desktop to it when done (style, decoration, colours, icons)?" n; then
-            APPLY=soft
+            APPLY=aurora
             if pick breeze; then
-                choose "Which look of Breeze NG?" "Soft: opaque sheets told apart by tone" "Glass: translucent windows blurred by the compositor" "Aurora Glass: glass lit by the accent colour, soft lights and veils"
-                case "$CHOICE" in 2) APPLY=glass ;; 3) APPLY=aurora ;; esac
+                choose "Which look of Breeze NG?" "Aurora Glass: glass lit by the accent colour, soft lights and veils" "Soft: opaque sheets told apart by tone" "Glass: translucent windows blurred by the compositor"
+                case "$CHOICE" in 2) APPLY=soft ;; 3) APPLY=glass ;; esac
             fi
             if pick icons; then
                 choose "Which icons?" "NeoLine White: white places, file types in colour" "NeoLine: everything in the colour of its kind" "NeoLine Yellow: yellow places, file types in colour" \
