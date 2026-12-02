@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      8451f963cbdd62417a98aa7ac8bef72c23596cd0
+%global commit      973da90e8170b3bda0e8e22e8e7e16ef6a2fcef1
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021820
+%global snapdate    202612021827
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,10 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021827git973da90-1
+- Aurora: windows at 40 % and menus at 80 % by default; option: sidebars against the window's edges
+- Menus, panel and popups tinged by the accent; a new accent reaches the title bars; any colour as the accent
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021820git8451f96-1
 - Aurora: windows 25 % by default, menus, panel and popups tinged by the accent, a new accent reaches the title bars
 - Settings: any colour as the accent; installer: the Aurora icon themes
