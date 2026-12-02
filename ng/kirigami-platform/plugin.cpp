@@ -76,8 +76,8 @@ struct Look {
     QColor veil; // what lists stand on
     QColor ground; // everything else: nothing, in the window's own colour
     bool dark = true;
-    int body = 52; // settings of Breeze NG (breezengrc)
-    int panel = 7;
+    int body = 25; // settings of Breeze NG (breezengrc)
+    int panel = 4;
     bool lightGlass = false; // "Breeze NG Aurora Light"
     bool cornerLights = true; // AuroraCornerLights
     qreal lights = 1.0; // strength of the lights behind the window
@@ -388,8 +388,8 @@ Look readLook()
         return look;
     }
     const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 60), 100);
-    look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 7), 40);
+    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 25), 100);
+    look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 4), 40);
     look.lightGlass = lightGlass;
     look.lights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
     look.grain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
@@ -499,7 +499,7 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
             painter->fillRect(rect, gradient);
         };
         if (!m_look.dark) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-            painter->fillRect(rect, QColor(255, 255, 255, 120));
+            painter->fillRect(rect, QColor(255, 255, 255, qMin(120, 2 * m_look.body))); // (as the widget style: with the body's opacity)
             QColor wash = accent;
             wash.setAlphaF(qMin(1.0, 0.10 * strength));
             painter->fillRect(rect, wash);

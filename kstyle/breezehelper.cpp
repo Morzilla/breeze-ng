@@ -215,7 +215,8 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     // quarter of the difference, at 90 % still two or three levels)
     // (2026-11-25, asked for: a menu joined to its button is see-through as every other menu, at the menus' opacity;
     // the button takes the same sheet, and the small difference of tone between the two is accepted)
-    const int glassOpacity = _aurora ? (isDark(palette) ? 38 : 72) : 78;
+    // (2026-12-02: 24 and 40, were 38 and 72: in proportion with the windows, see-through at 25 % by default)
+    const int glassOpacity = _aurora ? (isDark(palette) ? 24 : 40) : 78;
     int menuOpacity = (joined && !_aurora) ? 100 : ((isGlass() && StyleConfigData::menuOpacity() >= 100) ? glassOpacity : StyleConfigData::menuOpacity());
     // (joined to its button: never thinner than 70 %. The button lies on the window's glass, the menu on the blur of
     // that window: through a thin sheet the two came out some five levels apart, at 70 % about two)
@@ -670,7 +671,10 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
     // light schemes: a wash of the accent over the whole sheet, barely there, under the lights (the sheet itself is
     // denser there too: what lies behind the window greyed it)
     if (!isDark(palette)) {
-        painter->fillRect(windowRect, QColor(255, 255, 255, 120)); // a breath of white first: light whatever is behind the glass
+        // a breath of white first: light whatever is behind the glass
+        // (2026-12-02: with the body's opacity, 120 at 60 % and above. Fixed, it made a light window nearly solid
+        // whatever the setting said: at 25 % the window was still more than half white)
+        painter->fillRect(windowRect, QColor(255, 255, 255, qMin(120, 2 * qBound(10, StyleConfigData::auroraBodyOpacity(), 100))));
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (lighter than it was: the lights in the corners carry the colour now)
         painter->fillRect(windowRect, wash);

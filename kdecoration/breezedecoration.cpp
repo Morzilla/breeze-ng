@@ -515,7 +515,7 @@ void Decoration::reconfigure()
         auto config = KSharedConfig::openConfig(QStringLiteral("breezengrc"));
         config->reparseConfiguration();
         const auto common = config->group(QStringLiteral("Common"));
-        m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 60), 100);
+        m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 25), 100);
         m_ngAuroraLights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
         m_ngAuroraGrain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
         m_ngAuroraDim = common.readEntry("AuroraDimInactive", true);
@@ -831,7 +831,7 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
         painter->fillRect(rect, gradient);
     };
     if (titleBarColor().lightnessF() >= 0.5) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-        painter->fillRect(rect, QColor(255, 255, 255, 120));
+        painter->fillRect(rect, QColor(255, 255, 255, qMin(120, 2 * m_ngAuroraBody))); // (as the widget style: with the body's opacity)
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (as the widget style)
         painter->fillRect(rect, wash);
