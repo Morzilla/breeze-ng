@@ -213,13 +213,21 @@ AURORA_POPUP_SVG = 0.80
 #   on a dark one; a field is the background colour, dense: white, or a dark slot in the glass; a selection a sheet
 #   of the accent; no rims but the keys' faint edge, no separator lines, no header and footer bands in the popups
 KEY = [(BG, 0.70), (HLT, 0.22)]
+# (2026-12-02, asked for: the glass of the panel, of the popups and of the tooltips takes a tinge of the accent, as the
+# applications' menus and the lights of a window do: a thin sheet of the highlight colour over the background's)
+TINGE = [(HL, 0.10)] if AURORA else []
+
+
+def sheet_of(opacity):
+    return [(BG, opacity)] + TINGE if TINGE else (BG, opacity)
+
 KEY_EDGE = (INK, 0.12)
 
 # popups (the panel's, the launcher) and tooltips
-redraw('dialogs/background', [('', R_POPUP, (BG, 1 if not GLASS else glass_popup), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
-redraw('translucent/dialogs/background', [('', R_POPUP, (BG, AURORA_POPUP_SVG if AURORA else glass_popup if GLASS else 0.86), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
-redraw('widgets/tooltip', [('', R_TIP, (BG, 1), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
-redraw('translucent/widgets/tooltip', [('', R_TIP, (BG, 0.72 if GLASS else 0.9), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
+redraw('dialogs/background', [('', R_POPUP, sheet_of(1 if not GLASS else glass_popup), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
+redraw('translucent/dialogs/background', [('', R_POPUP, sheet_of(AURORA_POPUP_SVG if AURORA else glass_popup if GLASS else 0.86), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
+redraw('widgets/tooltip', [('', R_TIP, sheet_of(1), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
+redraw('translucent/widgets/tooltip', [('', R_TIP, sheet_of(0.72 if GLASS else 0.9), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
 
 # the panel (Aurora): glass as the popups, the desktop showing through blurred (the default's is nearly solid)
 if AURORA:
@@ -229,7 +237,7 @@ if AURORA:
     # (rounded as the popups: seen when the panel floats; against a screen edge Plasma draws no corners)
     # (its shadow too, for the same corners: the default's is cut for 6 px, and round a floating panel it showed as a
     # dark wedge on the clear corner, between the two curves)
-    redraw('translucent/widgets/panel-background', [('', R_POPUP, [(BG, 0.25), (HLT, 0.22)], (INK, 0.10)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
+    redraw('translucent/widgets/panel-background', [('', R_POPUP, [(BG, 0.25), (HLT, 0.22)] + TINGE, (INK, 0.10)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
 
 # buttons: raised ones (normal, pressed, with hover and focus drawn over them) and flat ones (toolbutton-*)
 if AURORA:
