@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      47af402043f4639de8d18ebe4a42a88ad31cd15d
+%global commit      a1a7edb156445915060ae73921d72c0f4e9214cf
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021557
+%global snapdate    202612021634
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021634gita1a7edb-1
+- Qt Quick glass windows (Spectacle) no longer flash with a text cursor nearby
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021557git47af402-1
 - Aurora: KCalc's display is as wide as the keys under it
 
