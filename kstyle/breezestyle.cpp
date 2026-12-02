@@ -6513,6 +6513,13 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
         break;
     }
 
+    // Breeze NG: in a glass window what lies under the scroll buttons of a tab bar is the window's glass with the
+    // panels the bar stands on, not the Window colour: that was a solid dark block at the end of the tabs
+    if (widget->window() && widget->window()->property("_breeze_ng_glass").toBool()) {
+        _helper->clearUnder(painter, rect);
+        return true;
+    }
+
     // get the relevant palette
     const QWidget *parent(tabBar->parentWidget());
     if (qobject_cast<const QTabWidget *>(parent)) {
