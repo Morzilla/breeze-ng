@@ -837,7 +837,7 @@ bool compactSide()
     return on;
 }
 
-void giveAir(QObject *owner)
+void giveAir(QObject *owner, bool drawer = false)
 {
     owner->setProperty("_breeze_ng_air", true);
     // (written as QML writes a property, which takes the row's own binding away: since KDE Frameworks 6.31 a row
@@ -857,7 +857,13 @@ void giveAir(QObject *owner)
             owner->setProperty(mark, now + inset);
         }
     }
-    if (compactSide()) {
+    if (compactSide() && drawer) {
+        // (a drawer's rows: Kirigami fixes the size of their icons, 22 px, in a layout of its own that a property
+        // written from here does not reach. The same rows of 32 px, round the icons as they are)
+        for (const char *name : {"topPadding", "bottomPadding"}) {
+            write(name, 5.0);
+        }
+    } else if (compactSide()) {
         for (const char *name : {"topPadding", "bottomPadding"}) {
             write(name, 7.0); // (rows of 32 px, as Dolphin NG's)
         }
@@ -951,7 +957,7 @@ void sideRowAir(QObject *owner)
             if (node->inherits("QQuickItemDelegate") && (side || drawerRow(node)) && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
                 node->setProperty("_breeze_ng_air", true);
-                giveAir(node);
+                giveAir(node, !side);
                 node->setProperty("_breeze_ng_air_at", node->property("leftInset").toReal());
                 if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_AIR")) {
                     const QQuickItem *bg = node->property("background").value<QQuickItem *>();
