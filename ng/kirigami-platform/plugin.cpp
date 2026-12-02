@@ -1666,7 +1666,9 @@ void textShadows(QQuickWindow *window, const Look &look)
                     // a halo all round, as the text of Dolphin NG's sidebar (a blurred drop shadow there, which Qt Quick
                     // has not for text): a faint outline. (Text.Raised, one copy a pixel below, hardly showed)
                     // (faint: at 120 the outline was a rim round every letter and the text looked bold)
-                    const QColor shadow = colour.lightnessF() > 0.5 ? QColor(0, 0, 0, 60) : QColor(255, 255, 255, 55);
+                    // (2026-12-02: half of that. Beside the widgets' soft shadow, in System Settings, the outline still read
+                    // as a marked shadow round the text of the Qt Quick pages)
+                    const QColor shadow = colour.lightnessF() > 0.5 ? QColor(0, 0, 0, 32) : QColor(255, 255, 255, 26);
                     if (!ours || node->property("styleColor").value<QColor>() != shadow || node->property("style").toInt() != 1) {
                         node->setProperty("styleColor", shadow);
                         node->setProperty("style", 1); // Text.Outline
