@@ -2851,13 +2851,27 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     // from the bare glass every time: laid over what was there, the veil piled up at every repaint
                     // and the card grew lighter and lighter
                     _helper->clearUnder(&painter, child->geometry());
-                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette());
+                    // (2026-12-02, asked for: no card. Discover's sidebar, an application's own drawer, stands on
+                    // the window's glass, and is the one taken as the standard: System Settings' stood on a dark
+                    // card beside it. The bare glass is still laid here at every repaint, for the reason above)
+                    Q_UNUSED(widget)
                 }
             }
         }
 
         // Breeze NG Aurora: a Qt Quick view loads new pages as the user moves around: look again a moment after each
         // click or key (see ngGlassQuick)
+        // debugging (BREEZE_NG_DEBUG_GRABWIN=folder): a picture of each window of widgets, eight seconds after it shows
+        if (event->type() == QEvent::Show && widget->isWindow() && qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_GRABWIN") && !widget->property("_breeze_ng_grabwin").toBool()) {
+            widget->setProperty("_breeze_ng_grabwin", true);
+            QPointer<QWidget> seen(widget);
+            QTimer::singleShot(8000, widget, [seen] {
+                if (seen && seen->isVisible()) {
+                    const QString name = QStringLiteral("%1/win-%2-%3x%4.png").arg(qEnvironmentVariable("BREEZE_NG_DEBUG_GRABWIN"), QString::fromLatin1(seen->metaObject()->className())).arg(seen->width()).arg(seen->height());
+                    qWarning("breeze-ng grabwin: %s saved %d", qPrintable(name), int(seen->grab().save(name)));
+                }
+            });
+        }
         if ((event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::KeyRelease || event->type() == QEvent::Show) && _helper->isAurora()
             && widget->inherits("QQuickWidget")) {
             ngScheduleGlassQuick(event->type() == QEvent::Show);
