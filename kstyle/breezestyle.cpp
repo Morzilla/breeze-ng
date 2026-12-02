@@ -442,6 +442,17 @@ void Style::polish(QWidget *widget)
         ngAccentTitle(label, *_helper);
     }
 
+    // Breeze NG Aurora: a display (KCalc's: a frame with its lines laid out inside, see drawFramePrimitive) is as wide
+    // as the keys under it, not as the window: the field is drawn inside the margins the application gave the frame's
+    // lines, which are the keys' own, and the lines get that much more room so that their text keeps its distance
+    if (_helper->isAurora() && widget->layout() && qobject_cast<QFrame *>(widget) && !qobject_cast<QAbstractScrollArea *>(widget)
+        && widget->property(PropertyNames::bordersSides).isValid() && !widget->property("_breeze_ng_display_inset").isValid()) {
+        const QMargins m = widget->layout()->contentsMargins();
+        // (the keys' drawn edge: 2 px inside their column on the left, at its end on the right)
+        widget->setProperty("_breeze_ng_display_inset", QPoint(qMax(0, m.left() - 2), m.right()));
+        widget->layout()->setContentsMargins(m.left() + 8, m.top(), m.right() + 8, m.bottom());
+    }
+
     // register widget to animations
     _animations->registerWidget(widget);
     _windowManager->registerWidget(widget);
@@ -5639,7 +5650,8 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
                 painter->setPen(dark ? QPen(Qt::NoPen) : QPen(_helper->alphaColor(_helper->ink(palette), 0.10), 1));
                 painter->setBrush(_helper->inputBackground(palette));
                 const qreal half = dark ? 0 : 0.5;
-                painter->drawRoundedRect(QRectF(rect).adjusted(half, half, -half, -half), 8, 8);
+                const QPoint inset = widget->property("_breeze_ng_display_inset").toPoint();
+                painter->drawRoundedRect(QRectF(rect).adjusted(inset.x() + half, half, -inset.y() - half, -half), 8, 8);
                 return true;
             }
             painter->drawRoundedRect(QRectF(rect).adjusted(5, 5, -5, -5), 12, 12);
