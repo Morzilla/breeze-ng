@@ -896,6 +896,16 @@ void sideRowAir(QObject *owner)
                 node->setProperty("_breeze_ng_air", true);
                 giveAir(node);
                 node->setProperty("_breeze_ng_air_at", node->property("leftInset").toReal());
+                if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_AIR")) {
+                    const QQuickItem *bg = node->property("background").value<QQuickItem *>();
+                    const QQuickItem *up = node->parentItem();
+                    qWarning("breeze-ng air: %s \"%s\" x %.0f w %.0f h %.0f (parent %s w %.0f, its parent w %.0f) insets l%.0f r%.0f t%.0f b%.0f padding l%.0f r%.0f t%.0f b%.0f bg %s x %.0f w %.0f h %.0f",
+                             node->metaObject()->className(), qPrintable(node->property("text").toString().left(20)), node->x(), node->width(), node->height(),
+                             up ? up->metaObject()->className() : "-", up ? up->width() : 0.0, up && up->parentItem() ? up->parentItem()->width() : 0.0,
+                             node->property("leftInset").toReal(), node->property("rightInset").toReal(), node->property("topInset").toReal(), node->property("bottomInset").toReal(),
+                             node->property("leftPadding").toReal(), node->property("rightPadding").toReal(), node->property("topPadding").toReal(), node->property("bottomPadding").toReal(),
+                             bg ? bg->metaObject()->className() : "-", bg ? bg->x() : 0.0, bg ? bg->width() : 0.0, bg ? bg->height() : 0.0);
+                }
             }
             if (depth < 40) {
                 const auto children = node->childItems();
