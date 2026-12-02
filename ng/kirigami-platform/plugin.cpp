@@ -702,6 +702,41 @@ private:
     Look *m_look; // (the plugin's own: a change of the settings reaches what is already shown)
 };
 
+// The card of a sidebar under an application's own drawer (Discover's), the very one the widget style lays under a
+// sidebar of widgets and under a Qt Quick sidebar view (Helper::renderAuroraSideCard): asked of the style itself,
+// through the object it leaves on the application (Style::polish), so that the two cannot drift apart. With another
+// widget style there is no such object, and no card
+class SideCard : public QQuickPaintedItem
+{
+public:
+    SideCard(QQuickItem *under, QObject *notifier)
+        : QQuickPaintedItem(under)
+    {
+        setZ(-1);
+        setAntialiasing(true);
+        setObjectName(QStringLiteral("breeze-ng-side-card"));
+        QObject::connect(notifier, SIGNAL(changed()), this, SLOT(update()));
+        auto fit = [this, under] {
+            setPosition(QPointF(0, 0));
+            setSize(QSizeF(under->width(), under->height()));
+            update();
+        };
+        connect(under, &QQuickItem::widthChanged, this, fit);
+        connect(under, &QQuickItem::heightChanged, this, fit);
+        fit();
+    }
+
+    void paint(QPainter *painter) override
+    {
+        QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+        if (!style) {
+            return;
+        }
+        QMetaObject::invokeMethod(style, "ngPaintSideCard", Qt::DirectConnection, Q_ARG(QPainter *, painter), Q_ARG(QRectF, QRectF(0, 0, width(), height())),
+                                  Q_ARG(QPalette, QGuiApplication::palette()));
+    }
+};
+
 // debugging: BREEZE_NG_DEBUG_QUICK=1 lists the large coloured items of each window a few seconds after it opens
 // debugging (BREEZE_NG_DEBUG_QUICK=3): the tree of a Plasma popup, with the text items' level, weight and colour
 void dumpTree(QQuickItem *item, int depth)
@@ -933,7 +968,61 @@ static bool drawerRow(const QQuickItem *node)
     return name.startsWith("BaseGlobalDrawerActionItem") || name.startsWith("GlobalDrawerActionItem") || name.startsWith("ActionListItem");
 }
 
-void sideRowAir(QObject *owner)
+// A row of an application's own drawer: its icon as small as a sidebar's (16 px: Kirigami fixes it at 22 through the
+// layout's attached properties, which are written here in its place), and, once per drawer, the sidebar's card
+// under the drawer's content
+static void drawerExtras(QQuickItem *row, QObject *notifier)
+{
+    if (compactSide()) {
+        bool small = false; // (an icon was found and made small: only then the padding of a row with a small icon)
+        std::function<void(QQuickItem *, int)> icons = [&](QQuickItem *node, int depth) {
+            const QByteArray name = node->metaObject()->className();
+            if (name == "Icon" || name.startsWith("Icon_") || name.contains("KirigamiIcon") || name.contains("Primitives::Icon")) {
+                if (node->width() > 16 && node->width() <= 24) {
+                    for (QObject *child : node->children()) {
+                        if (QByteArray(child->metaObject()->className()).contains("LayoutAttached")) {
+                            for (const char *prop : {"preferredWidth", "preferredHeight", "minimumWidth", "minimumHeight", "maximumWidth", "maximumHeight"}) {
+                                QQmlProperty(child, QString::fromLatin1(prop)).write(16);
+                            }
+                            small = true;
+                        }
+                    }
+                }
+                return;
+            }
+            if (depth < 6) {
+                const auto children = node->childItems();
+                for (QQuickItem *child : children) {
+                    icons(child, depth + 1);
+                }
+            }
+        };
+        icons(row, 0);
+        if (small || row->property("icon").isValid()) {
+            for (const char *name : {"icon.width", "icon.height"}) {
+                QQmlProperty(row, QString::fromLatin1(name)).write(16); // (a row that takes its icon's size as a property)
+            }
+        }
+        if (small) {
+            for (const char *name : {"topPadding", "bottomPadding"}) {
+                QQmlProperty(row, QString::fromLatin1(name)).write(7.0); // (16 px of icon: rows of 32 with 7 above and below, as a sidebar view's)
+            }
+        }
+    }
+    // the drawer's own item: the popup item its rows are in
+    for (QQuickItem *up = row->parentItem(); up; up = up->parentItem()) {
+        const QByteArray name = up->metaObject()->className();
+        if (name.contains("PopupItem") || name.contains("DrawerItem")) {
+            if (!up->property("_breeze_ng_side_carded").toBool()) {
+                up->setProperty("_breeze_ng_side_carded", true);
+                new SideCard(up, notifier);
+            }
+            break;
+        }
+    }
+}
+
+void sideRowAir(QObject *owner, QObject *notifier)
 {
     if (!owner) {
         return;
@@ -950,7 +1039,12 @@ void sideRowAir(QObject *owner)
         return;
     }
     setHook(window, 1);
-    auto walk = [window, side] {
+    QPointer<QObject> notifierGuard(notifier);
+    auto walk = [window, side, notifierGuard] {
+        QObject *notifier = notifierGuard.data();
+        if (!notifier) {
+            return;
+        }
         std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
             // (given again when its insets are not ours any more: a list reuses its rows as it scrolls or reloads,
             // and a reused row got its own insets back while keeping our mark: its icon stood further left)
@@ -958,6 +1052,9 @@ void sideRowAir(QObject *owner)
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
                 node->setProperty("_breeze_ng_air", true);
                 giveAir(node, !side);
+                if (!side) {
+                    drawerExtras(node, notifier);
+                }
                 node->setProperty("_breeze_ng_air_at", node->property("leftInset").toReal());
                 if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_AIR")) {
                     const QQuickItem *bg = node->property("background").value<QQuickItem *>();
@@ -2132,7 +2229,7 @@ private:
                 }
             }
             debugGrab(owner);
-            sideRowAir(owner);
+            sideRowAir(owner, m_notifier);
             // (before checkedIcon: a button that is on has its own text colour. The titles take AccentText with
             // the text's tint off too)
             if (look.accentTint) {

@@ -68,6 +68,10 @@ class Style : public ParentStyleClass
     Q_CLASSINFO("X-KDE-CustomElements", "true")
 
 public:
+    /// Breeze NG: the card of a sidebar (Helper::renderAuroraSideCard), for what is not a widget: the Kirigami
+    /// plugin lays it under an application's own drawer. Called through the meta object
+    Q_INVOKABLE void ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const;
+
     //* constructor
     explicit Style();
 

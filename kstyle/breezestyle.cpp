@@ -884,6 +884,9 @@ void Style::polish(QPalette &palette)
 //______________________________________________________________
 void Style::polish(QApplication *application)
 {
+    // (Breeze NG's Kirigami plugin has no widgets library to ask for the style with: it finds it here, and calls
+    // ngPaintSideCard through the meta object)
+    application->setProperty("_breeze_ng_style", QVariant::fromValue<QObject *>(this));
     _toolsAreaManager->registerApplication(application);
     _helper->installEventFilter(application);
 }
@@ -2851,10 +2854,10 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     // from the bare glass every time: laid over what was there, the veil piled up at every repaint
                     // and the card grew lighter and lighter
                     _helper->clearUnder(&painter, child->geometry());
-                    // (2026-12-02, asked for: no card. Discover's sidebar, an application's own drawer, stands on
-                    // the window's glass, and is the one taken as the standard: System Settings' stood on a dark
-                    // card beside it. The bare glass is still laid here at every repaint, for the reason above)
-                    Q_UNUSED(widget)
+                    // (2026-12-02: taken off for half an hour, with Discover's bare sidebar as the standard, and put
+                    // back when Dolphin NG's sidebar became it: every sidebar on a card, Discover's too, which the
+                    // Kirigami plugin lays through Style::ngPaintSideCard)
+                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette());
                 }
             }
         }
@@ -11154,4 +11157,9 @@ bool Style::hasHighlightNeutral(const QObject *widget, const QStyleOption *optio
     return false;
 }
 
+}
+
+void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const
+{
+    _helper->renderAuroraSideCard(painter, rect, palette);
 }
