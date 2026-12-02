@@ -386,21 +386,17 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
 {
     // a sidebar's card, the same as every other card of the glass (group boxes): one look for all the panels, its
     // density the setting "Sidebar, cards, lists"
-    // (2026-12-02, asked for: on a dark scheme, as Dolphin NG's own sidebar, which is the standard for every sidebar:
-    // a faint veil of ink on the window's glass, no edge (DolphinDockWidget::paintEvent, ngAuroraVeil). The cards'
-    // dark sheet, near black at the bottom, made the sidebars of System Settings and Discover dark slabs beside it.
-    // Light schemes: the cards' frost, which is what Dolphin NG's sidebar has there too)
-    if (isDark(palette)) {
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(auroraVeilColor(palette, false));
-        const qreal radius = frameRadius(PenWidth::Frame);
-        painter->drawRoundedRect(rect.adjusted(6, 6, -6, -6), radius, radius);
-        painter->restore();
-        return;
-    }
-    renderAuroraCard(painter, rect.adjusted(6, 6, -6, -6), palette, frameRadius(PenWidth::Frame));
+    // (2026-12-02, asked for: as Dolphin NG's own sidebar, which is the standard for every sidebar: the veil of the
+    // glass, no edge (DolphinDockWidget::paintEvent, ngAuroraVeil): a faint veil of ink on a dark scheme, frost with a
+    // tinge of the accent on a light one. The cards' own sheet made the sidebars of System Settings and Discover dark
+    // slabs on a dark scheme and, on a light one, opaque white beside Dolphin NG's tinted glass)
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(auroraVeilColor(palette, false));
+    const qreal radius = frameRadius(PenWidth::Frame);
+    painter->drawRoundedRect(rect.adjusted(6, 6, -6, -6), radius, radius);
+    painter->restore();
 }
 
 bool Helper::auroraFullSelection() const

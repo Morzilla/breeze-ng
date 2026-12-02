@@ -341,6 +341,15 @@ void colours(Look &look)
     look.ground.setAlpha(0);
     // (light schemes: frost, white and denser, as Helper::auroraVeilColor: black ink on light glass read as grey)
     look.veil = QColor(255, 255, 255);
+    if (!dark && look.accentTint) {
+        // (frost with a tinge of the accent, 12 %, as Helper::auroraVeilColor and Dolphin NG's ngAuroraFrost: plain
+        // white, the sidebars of Discover and System Settings were white slabs beside Dolphin NG's tinted one)
+        const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+        if (highlight.hslSaturationF() >= 0.15) {
+            const qreal t = 0.12;
+            look.veil = QColor::fromRgbF(1.0 - t + t * highlight.redF(), 1.0 - t + t * highlight.greenF(), 1.0 - t + t * highlight.blueF());
+        }
+    }
     look.veil.setAlphaF(dark ? look.panel / 100.0 : qMin(look.panel / 100.0 * 0.75 * 8.8, 0.92));
     // a selected row is a light sheet of the accent: on a light scheme its text is the deep accent, not white
     look.onSelection = QColor();
