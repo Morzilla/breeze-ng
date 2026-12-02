@@ -165,6 +165,27 @@ void notifyStyleChanged()
 //* one of the two looks, as a tile with a small window drawn in it
 // The look in use: the style follows the window decoration's theme first (a global theme sets only that), then its
 // own setting; the page has to show the same one.
+// Runs the tool that applies a colour scheme or an accent, and then tells KWin. KWin rebuilds the palette it hands
+// to the window decorations only on a change notification of the colour file (KConfigWatcher): seen without one
+// after a new accent, the lights of every title bar stayed in the old hue (blue beside a window lit in orange) until
+// the next login. A key written and removed again, both with a notification, is that notice.
+static void ngApplyColours(QObject *parent, const QString &program, const QStringList &arguments)
+{
+    auto *process = new QProcess(parent);
+    QObject::connect(process, &QProcess::finished, process, [process] {
+        auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+        config->reparseConfiguration();
+        auto general = config->group(QStringLiteral("General"));
+        general.writeEntry("BreezeNGColoursApplied", true, KConfig::Notify);
+        config->sync();
+        general.deleteEntry("BreezeNGColoursApplied", KConfig::Notify);
+        config->sync();
+        process->deleteLater();
+    });
+    QObject::connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
+    process->start(program, arguments);
+}
+
 static bool ngCurrentAuroraLight()
 {
     return KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("org.kde.kdecoration2")).readEntry("theme", QString()).endsWith(QLatin1String("Aurora Light"), Qt::CaseInsensitive);
@@ -593,9 +614,9 @@ QWidget *StyleConfig::pageLook()
             swatch->setIcon(QIcon(dot));
             swatch->setIconSize(QSize(22, 22));
             const QString colour = QString::fromLatin1(hex);
-            connect(swatch, &QToolButton::clicked, this, [colour] {
+            connect(swatch, &QToolButton::clicked, this, [this, colour] {
                 const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-                QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), colour, scheme});
+                ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), colour, scheme});
             });
             row->addWidget(swatch);
         }
@@ -606,13 +627,13 @@ QWidget *StyleConfig::pageLook()
             const QColor picked = QColorDialog::getColor(palette().color(QPalette::Highlight), this, ngText("Accent colour", "Colore d'accento"));
             if (picked.isValid()) {
                 const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-                QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), picked.name(), scheme});
+                ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), picked.name(), scheme});
             }
         });
         row->addSpacing(8);
         row->addWidget(other);
         auto *own = new QPushButton(ngText("The colour scheme's own", "Quello dello schema di colori"), w);
-        connect(own, &QPushButton::clicked, this, [] {
+        connect(own, &QPushButton::clicked, this, [this] {
             auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
             auto general = config->group(QStringLiteral("General"));
             const QString scheme = general.readEntry("ColorScheme", QStringLiteral("BreezeNG"));
@@ -620,7 +641,7 @@ QWidget *StyleConfig::pageLook()
             general.deleteEntry("LastUsedCustomAccentColor");
             config->sync();
             // applying another scheme and then this one again makes Plasma rebuild the colours without the accent
-            QProcess::startDetached(QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("plasma-apply-colorscheme BreezeDark >/dev/null 2>&1; plasma-apply-colorscheme \"$0\"")
+            ngApplyColours(this, QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("plasma-apply-colorscheme BreezeDark >/dev/null 2>&1; plasma-apply-colorscheme \"$0\"")
                                                               , scheme});
         });
         row->addSpacing(8);
@@ -698,7 +719,7 @@ QWidget *StyleConfig::pageLook()
             pick(QStringLiteral("#8b9099"));
             m_auroraAccentRight->setChecked(true); // the blue on the right, the grey on the left
             const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-            QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), QStringLiteral("#0078d4"), scheme});
+            ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), QStringLiteral("#0078d4"), scheme});
         });
         row->addWidget(vscode);
         row->addStretch();
@@ -1166,7 +1187,7 @@ void StyleConfig::save()
         reloadKWin();
     }
     if (m_applyColours->isChecked() && variantChanged) {
-        QProcess::startDetached(QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("BreezeNG")});
+        ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("BreezeNG")});
     }
 
 #if HAVE_QTDBUS

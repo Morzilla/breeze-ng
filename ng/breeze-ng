@@ -26,6 +26,12 @@ reload() {
     dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 2>/dev/null || true
     # (dbus-send, not qdbus: on some distributions "qdbus" is the old Qt 4 tool and qdbus6 is missing)
     dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+    # KWin rebuilds the colours of the title bars only on a change notification of the colour file: without one a new
+    # accent left their lights in the old hue. A key written and removed again, each with a notification, is that notice
+    if command -v kwriteconfig6 >/dev/null; then
+        kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied 1 2>/dev/null || true
+        kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied --delete 2>/dev/null || true
+    fi
 }
 
 # KWin loads the decoration plugin once: a plugin installed or rebuilt after KWin started, or one KWin cannot find

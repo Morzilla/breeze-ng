@@ -26,6 +26,9 @@
 
 #include <KColorScheme>
 #include <QDBusConnection>
+#include <QCoreApplication>
+#include <QProcess>
+#include <QElapsedTimer>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
@@ -213,6 +216,13 @@ bool Decoration::init()
                  QStringLiteral("notifyChange"),
                  this,
                  SLOT(reconfigure()));
+    // breeze-ng: and, when it is the colours that changed, KWin is told (see ngColoursChanged)
+    dbus.connect(QString(),
+                 QStringLiteral("/KGlobalSettings"),
+                 QStringLiteral("org.kde.KGlobalSettings"),
+                 QStringLiteral("notifyChange"),
+                 this,
+                 SLOT(ngColoursChanged(int, int)));
 
     reconfigure();
     updateTitleBar();
@@ -468,6 +478,30 @@ bool Decoration::ngAurora() const
         return false;
     }
     return m_internalSettings && m_internalSettings->variant() == InternalSettings::Aurora;
+}
+
+// The colours changed (KGlobalSettings' notifyChange, type 0: a new scheme or a new accent, from whatever tool).
+// KWin rebuilds the palette it hands to the decorations only on a change notification of the colour file itself
+// (KConfigWatcher), and that one was seen not to come after a new accent: the lights of every title bar stayed in the
+// old hue, blue beside windows lit in orange, until the next login. A key written to kdeglobals and removed again,
+// each with a notification and from outside this process, is that notice. Once for all the windows.
+void Decoration::ngColoursChanged(int type, int)
+{
+    if (type != 0) {
+        return;
+    }
+    static QElapsedTimer last;
+    if (last.isValid() && last.elapsed() < 3000) {
+        return;
+    }
+    last.start();
+    // (a moment later: whoever changed the colours is still writing them)
+    QTimer::singleShot(800, qApp, [] {
+        QProcess::startDetached(QStringLiteral("sh"),
+                                {QStringLiteral("-c"),
+                                 QStringLiteral("kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied 1 && "
+                                                "kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied --delete")});
+    });
 }
 
 void Decoration::reconfigure()
