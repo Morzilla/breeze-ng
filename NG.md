@@ -101,6 +101,7 @@ Plasma style together. Each colour scheme has the same name as the themes that u
 
 - [Dolphin NG](https://github.com/Morzilla/dolphin-ng) – the file manager with cards and drawn rows, groups and filters one click away, quick actions and work in progress shown on the files ([KDE Store](https://store.kde.org/p/2381561/))
 - [NeoLine](https://github.com/Morzilla/neoline-icons) – the outline icon theme in the screenshots ([KDE Store](https://store.kde.org/p/2381562/))
+- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new) – three new icon themes drawn for the Aurora look (Filo, Vetro, Gemma), in the NeoLine repository; not in the packages or the installer yet
 - [Dialog NG](https://github.com/Morzilla/dialog-ng) – the Open/Save window of every KDE app in Dolphin NG's look: drawn rows, a quick preview on hover, filters with their counts, the glass sidebar
 - Breeze NG on the KDE Store: https://store.kde.org/p/2381557/
 
