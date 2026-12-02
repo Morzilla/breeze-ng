@@ -237,6 +237,7 @@ QFrame#card { background: #292c31; border: 1px solid #33373d; border-radius: 12p
 QFrame#card[selected="true"] { border: 2px solid #4f8fd0; background: #2a3340; }
 QFrame#card QLabel, QFrame#card QCheckBox { background: transparent; }
 QFrame#card QLabel#iconstrip { background: #25272b; border-radius: 9px; padding: 7px 14px; }
+QLabel#iconmore { background: #25272b; border-radius: 12px; padding: 4px 14px; }
 QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
 QScrollBar::handle:vertical { background: #3d4249; border-radius: 4px; min-height: 30px; margin: 0 2px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
@@ -749,7 +750,7 @@ class Installer(QWidget):
             room = QSize(*[int(n) for n in sys.argv[sys.argv.index("--screen") + 1].split("x")])
         room = QSize(room.width() - 20, room.height() - 60)  # (the window's frame and title bar)
         self.setMinimumSize(min(1000, room.width()), min(900, room.height()))
-        self.resize(min(1040, room.width()), min(940, room.height()))
+        self.resize(min(1040, room.width()), min(980, room.height()))
         self.look = "aurora"
         self.proc = None
         self.relogin = False
@@ -977,6 +978,9 @@ class Installer(QWidget):
                 self.iconcards[name] = card
                 r2.addWidget(card)
             v.addLayout(r2)
+        # more of the picked theme: places, file types, applications (on a dark plate in either theme, as the strips)
+        self.iconmore = QLabel(); self.iconmore.setObjectName("iconmore"); self.iconmore.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(self.iconmore)
         self.pick_icons("NeoLine-White")
         self.apply = Check(t("apply")); v.addWidget(self.apply)
         v.addStretch(1)
@@ -1013,6 +1017,11 @@ class Installer(QWidget):
         self.icons = name
         for n, card in self.iconcards.items():
             card.select(n == name)
+        if hasattr(self, "iconmore"):
+            pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s-more.png" % name))
+            self.iconmore.setVisible(not pix.isNull())
+            if not pix.isNull():
+                self.iconmore.setPixmap(pix.scaledToHeight(80, Qt.TransformationMode.SmoothTransformation))
 
     # ---- navigation
     def pick(self, key):

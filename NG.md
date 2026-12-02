@@ -218,7 +218,7 @@ watched as a whole), and where it cannot work the tile is off and says why.
 |---|
 | <img src="ng/screenshots/installer-look.png" width="420" alt="The third page: four looks (Classic, Soft, Glass, Aurora Glass) and the six icon themes"> |
 
-The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and the icons: one of the three NeoLine variants or one of the three Aurora themes (Filo, Vetro, Gemma);
+The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and the icons: one of the three NeoLine variants or one of the three Aurora themes (Filo, Vetro, Gemma), with a larger sample of the picked theme under the cards;
 every detail can be changed later from the settings. The desktop is switched to it at the end only if you tick the
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
