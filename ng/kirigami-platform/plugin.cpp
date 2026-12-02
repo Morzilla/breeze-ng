@@ -1059,6 +1059,24 @@ void sideRowAir(QObject *owner, QObject *notifier)
         std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
             // (given again when its insets are not ours any more: a list reuses its rows as it scrolls or reloads,
             // and a reused row got its own insets back while keeping our mark: its icon stood further left)
+            // A section header of a sidebar (Kirigami.ListSectionHeader: "Input & Output" in System Settings): Kirigami
+            // draws its title at 75 %, which on the frost of a light scheme came out washed: full ink there
+            if (node->inherits("QQuickItemDelegate") && QByteArray(node->metaObject()->className()).startsWith("ListSectionHeader")
+                && !node->property("_breeze_ng_header_ink").toBool() && QGuiApplication::palette().color(QPalette::Window).lightnessF() >= 0.5) {
+                node->setProperty("_breeze_ng_header_ink", true);
+                std::function<void(QQuickItem *, int)> ink = [&](QQuickItem *item, int level) {
+                    if (item->inherits("QQuickText") && item->opacity() < 1.0 && item->opacity() >= 0.7) {
+                        item->setOpacity(1.0);
+                    }
+                    if (level < 5) {
+                        const auto children = item->childItems();
+                        for (QQuickItem *child : children) {
+                            ink(child, level + 1);
+                        }
+                    }
+                };
+                ink(node, 0);
+            }
             if (node->inherits("QQuickItemDelegate") && (side || drawerRow(node)) && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
                 node->setProperty("_breeze_ng_air", true);
@@ -1654,7 +1672,10 @@ void textShadows(QQuickWindow *window, const Look &look)
                 const QColor colour = node->property("color").value<QColor>();
                 const bool ours = node->property("_breeze_ng_shadow").toBool();
                 // (a title drawn through the Aurora gradient: its halo would take the gradient too, a bold rim)
-                const bool skip = bare || node->property("_breeze_ng_title_gradient").toBool() || !node->isEnabled() || node->opacity() < 0.75 || colour.alphaF() < 0.75
+                // (2026-12-02: no halo round dark text. On a light scheme the text stands on frost and reads by itself;
+                // the outline made the Qt Quick pages' text heavier than the same text in the windows of widgets, seen
+                // on System Settings' sidebar beside Discover's)
+                const bool skip = bare || colour.lightnessF() <= 0.5 || node->property("_breeze_ng_title_gradient").toBool() || !node->isEnabled() || node->opacity() < 0.75 || colour.alphaF() < 0.75
                     || (close(colour, highlighted) && !close(colour, windowText)) || (onSelection.isValid() && close(colour, onSelection))
                     || (close(colour, disabled) && !close(colour, windowText));
                 if (skip) {
