@@ -76,8 +76,8 @@ struct Look {
     QColor veil; // what lists stand on
     QColor ground; // everything else: nothing, in the window's own colour
     bool dark = true;
-    int body = 25; // settings of Breeze NG (breezengrc)
-    int panel = 4;
+    int body = 40; // settings of Breeze NG (breezengrc)
+    int panel = 5;
     bool lightGlass = false; // "Breeze NG Aurora Light"
     bool cornerLights = true; // AuroraCornerLights
     qreal lights = 1.0; // strength of the lights behind the window
@@ -388,8 +388,8 @@ Look readLook()
         return look;
     }
     const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 25), 100);
-    look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 4), 40);
+    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
+    look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 5), 40);
     look.lightGlass = lightGlass;
     look.lights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
     look.grain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
@@ -743,8 +743,19 @@ public:
         if (!style) {
             return;
         }
-        QMetaObject::invokeMethod(style, "ngPaintSideCard", Qt::DirectConnection, Q_ARG(QPainter *, painter), Q_ARG(QRectF, QRectF(0, 0, width(), height())),
-                                  Q_ARG(QPalette, QGuiApplication::palette()));
+        // (the sides of the card that lie on the window's edges, for Breeze NG's SidebarFlush: the style decides)
+        int edges = 0;
+        if (const QQuickWindow *shown = window()) {
+            const QRectF in = mapRectToScene(QRectF(0, 0, width(), height()));
+            edges |= in.left() <= 8 ? int(Qt::LeftEdge) : 0;
+            edges |= in.right() >= shown->width() - 8 ? int(Qt::RightEdge) : 0;
+            edges |= in.bottom() >= shown->height() - 8 ? int(Qt::BottomEdge) : 0;
+        }
+        if (!QMetaObject::invokeMethod(style, "ngPaintSideCardEdges", Qt::DirectConnection, Q_ARG(QPainter *, painter), Q_ARG(QRectF, QRectF(0, 0, width(), height())),
+                                       Q_ARG(QPalette, QGuiApplication::palette()), Q_ARG(int, edges))) {
+            QMetaObject::invokeMethod(style, "ngPaintSideCard", Qt::DirectConnection, Q_ARG(QPainter *, painter), Q_ARG(QRectF, QRectF(0, 0, width(), height())),
+                                      Q_ARG(QPalette, QGuiApplication::palette()));
+        }
     }
 };
 

@@ -515,7 +515,7 @@ void Decoration::reconfigure()
         auto config = KSharedConfig::openConfig(QStringLiteral("breezengrc"));
         config->reparseConfiguration();
         const auto common = config->group(QStringLiteral("Common"));
-        m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 25), 100);
+        m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
         m_ngAuroraLights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
         m_ngAuroraGrain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
         m_ngAuroraDim = common.readEntry("AuroraDimInactive", true);

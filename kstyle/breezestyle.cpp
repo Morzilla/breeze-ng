@@ -2873,7 +2873,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     // (2026-12-02: taken off for half an hour, with Discover's bare sidebar as the standard, and put
                     // back when Dolphin NG's sidebar became it: every sidebar on a card, Discover's too, which the
                     // Kirigami plugin lays through Style::ngPaintSideCard)
-                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette());
+                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette(), _helper->sideCardEdges(widget, QRectF(child->geometry())));
                 }
             }
         }
@@ -3572,7 +3572,7 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
                     }
                 }
             }
-            _helper->renderAuroraSideCard(&painter, card, dockWidget->palette());
+            _helper->renderAuroraSideCard(&painter, card, dockWidget->palette(), _helper->sideCardEdges(dockWidget, card));
         }
         _helper->cutCorners(&painter, dockWidget); // (a window that rounds its own corners: the dock reaches into one)
         return false;
@@ -5670,7 +5670,7 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
     if (_helper->isAurora() && widget && widget->property(PropertyNames::sidePanelView).toBool() && widget->window()->property("_breeze_ng_glass").toBool()
         && !widget->inherits("KFilePlacesView")) {
         // Aurora: a side panel is a card on the glass, as the sidebar of Dolphin NG
-        _helper->renderAuroraSideCard(painter, QRectF(rect), palette);
+        _helper->renderAuroraSideCard(painter, QRectF(rect), palette, _helper->sideCardEdges(widget, QRectF(rect)));
     } else if (!StyleConfigData::sidePanelDrawFrame() && widget && widget->property(PropertyNames::sidePanelView).toBool()) {
         const auto outline(_helper->sidePanelOutlineColor(palette, hasFocus, opacity, mode));
         const bool reverseLayout(option->direction == Qt::RightToLeft);
@@ -11196,4 +11196,9 @@ bool Style::hasHighlightNeutral(const QObject *widget, const QStyleOption *optio
 void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const
 {
     _helper->renderAuroraSideCard(painter, rect, palette);
+}
+
+void Breeze::Style::ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const
+{
+    _helper->renderAuroraSideCard(painter, rect, palette, StyleConfigData::sidebarFlush() ? Qt::Edges(edges) : Qt::Edges());
 }

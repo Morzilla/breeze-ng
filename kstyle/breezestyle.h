@@ -71,6 +71,8 @@ public:
     /// Breeze NG: the card of a sidebar (Helper::renderAuroraSideCard), for what is not a widget: the Kirigami
     /// plugin lays it under an application's own drawer. Called through the meta object
     Q_INVOKABLE void ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const;
+    /** the same, with the sides of the card that lie on the window's edges (Qt::Edges; used when SidebarFlush is on) */
+    Q_INVOKABLE void ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const;
 
     //* constructor
     explicit Style();

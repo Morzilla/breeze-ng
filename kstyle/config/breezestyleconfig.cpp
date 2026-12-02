@@ -993,7 +993,10 @@ QWidget *StyleConfig::pageWindows()
     m_sidebarCompact = new QCheckBox(ngText("Compact rows in the sidebars of every application", "Righe compatte nelle barre laterali di tutte le applicazioni"), w);
     m_sidebarCompact->setToolTip(ngText("One line with a small icon, as the sidebar of Dolphin NG (which has its own): the lists of pages of settings windows, System Settings, side panels. Off: as each application has them.",
                                             "Una riga con un'icona piccola, come la barra laterale di Dolphin NG (che ha la sua): elenchi di pagine delle finestre di impostazioni, Impostazioni di sistema, pannelli laterali. Spento: come li ha ogni applicazione."));
-    for (QCheckBox *c : {m_dockFrame, m_sideFrame, m_sidebarCompact, m_branchLines, m_strongFocus, m_splitterProxy}) {
+    m_sidebarFlush = new QCheckBox(ngText("Sidebars against the window's edges", "Barre laterali attaccate ai bordi della finestra"), w);
+    m_sidebarFlush->setToolTip(ngText("Aurora: the card of a sidebar reaches the side and the foot of its window, instead of standing a little inside them. Dolphin NG has its own option for its panels.",
+                                      "Aurora: la scheda di una barra laterale arriva al lato e al fondo della finestra, invece di stare un po' all'interno. Dolphin NG ha la sua opzione per i suoi pannelli."));
+    for (QCheckBox *c : {m_dockFrame, m_sideFrame, m_sidebarCompact, m_sidebarFlush, m_branchLines, m_strongFocus, m_splitterProxy}) {
         body->addWidget(c);
         connect(c, &QCheckBox::toggled, this, &StyleConfig::updateChanged);
     }
@@ -1131,6 +1134,7 @@ void StyleConfig::save()
     StyleConfigData::setAccentTint(m_accentTint->isChecked());
     StyleConfigData::setAccentText(m_accentText->currentIndex());
     StyleConfigData::setSidebarCompact(m_sidebarCompact->isChecked());
+    StyleConfigData::setSidebarFlush(m_sidebarFlush->isChecked());
     StyleConfigData::setAuroraSecondAccent(m_auroraSecond);
     const bool blurChanged = m_blurStrength->value() != blurStrength();
     if (blurChanged) {
@@ -1290,7 +1294,7 @@ void StyleConfig::updateChanged()
         || m_auroraBody->value() != StyleConfigData::auroraBodyOpacity()
         || m_auroraSidebar->value() != (StyleConfigData::auroraSidebarOpacity() < 0 ? StyleConfigData::auroraBodyOpacity() : StyleConfigData::auroraSidebarOpacity()) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
         || m_auroraButton->value() != StyleConfigData::auroraButtonVeil() || m_auroraLights->value() != StyleConfigData::auroraLights()
-        || m_auroraGrain->value() != StyleConfigData::auroraGrain() || m_auroraPlasmaPanel->value() != StyleConfigData::auroraPlasmaPanel() || m_auroraFloatingPanel->isChecked() != StyleConfigData::auroraFloatingPanel() || m_auroraRing->currentIndex() != StyleConfigData::auroraRing() || m_auroraSecond != StyleConfigData::auroraSecondAccent() || m_auroraDim->isChecked() != StyleConfigData::auroraDimInactive() || m_auroraAccentRight->isChecked() != StyleConfigData::auroraAccentRight() || m_auroraFull->isChecked() != StyleConfigData::auroraFullSelection() || m_auroraCorners->isChecked() != StyleConfigData::auroraCornerLights() || m_accentTint->isChecked() != StyleConfigData::accentTint() || m_accentText->currentIndex() != StyleConfigData::accentText() || m_sidebarCompact->isChecked() != StyleConfigData::sidebarCompact() || (m_aurora->isChecked() && m_auroraLight->isChecked() != ngCurrentAuroraLight())
+        || m_auroraGrain->value() != StyleConfigData::auroraGrain() || m_auroraPlasmaPanel->value() != StyleConfigData::auroraPlasmaPanel() || m_auroraFloatingPanel->isChecked() != StyleConfigData::auroraFloatingPanel() || m_auroraRing->currentIndex() != StyleConfigData::auroraRing() || m_auroraSecond != StyleConfigData::auroraSecondAccent() || m_auroraDim->isChecked() != StyleConfigData::auroraDimInactive() || m_auroraAccentRight->isChecked() != StyleConfigData::auroraAccentRight() || m_auroraFull->isChecked() != StyleConfigData::auroraFullSelection() || m_auroraCorners->isChecked() != StyleConfigData::auroraCornerLights() || m_accentTint->isChecked() != StyleConfigData::accentTint() || m_accentText->currentIndex() != StyleConfigData::accentText() || m_sidebarCompact->isChecked() != StyleConfigData::sidebarCompact() || m_sidebarFlush->isChecked() != StyleConfigData::sidebarFlush() || (m_aurora->isChecked() && m_auroraLight->isChecked() != ngCurrentAuroraLight())
         || m_blurStrength->value() != blurStrength() || m_textShadow->currentIndex() != StyleConfigData::textShadow()
         || m_animations->isChecked() != StyleConfigData::animationsEnabled() || m_animationSpeed->value() != animationIndex()
         || m_transitions->isChecked() != StyleConfigData::stackedWidgetTransitionsEnabled() || m_mnemonics->currentIndex() != StyleConfigData::mnemonicsMode()
@@ -1337,6 +1341,7 @@ void StyleConfig::load()
     m_accentTint->setChecked(StyleConfigData::accentTint());
     m_accentText->setCurrentIndex(qBound(0, StyleConfigData::accentText(), 3));
     m_sidebarCompact->setChecked(StyleConfigData::sidebarCompact());
+    m_sidebarFlush->setChecked(StyleConfigData::sidebarFlush());
     // (a colour of one's own, not among the quick ones: the "Other…" button stands for it)
     bool known = m_auroraSecond.isEmpty();
     for (QAbstractButton *b : std::as_const(m_auroraSecondButtons)) {

@@ -215,8 +215,8 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     // quarter of the difference, at 90 % still two or three levels)
     // (2026-11-25, asked for: a menu joined to its button is see-through as every other menu, at the menus' opacity;
     // the button takes the same sheet, and the small difference of tone between the two is accepted)
-    // (2026-12-02: 24 and 40, were 38 and 72: in proportion with the windows, see-through at 25 % by default)
-    const int glassOpacity = _aurora ? (isDark(palette) ? 24 : 40) : 78;
+    // (2026-12-02, asked for: 80 on dark and light schemes alike, beside windows at 40 %; they were 38 and 72)
+    const int glassOpacity = _aurora ? 80 : 78;
     int menuOpacity = (joined && !_aurora) ? 100 : ((isGlass() && StyleConfigData::menuOpacity() >= 100) ? glassOpacity : StyleConfigData::menuOpacity());
     // (joined to its button: never thinner than 70 %. The button lies on the window's glass, the menu on the blur of
     // that window: through a thin sheet the two came out some five levels apart, at 70 % about two)
@@ -383,7 +383,28 @@ void Helper::renderAuroraCard(QPainter *painter, const QRectF &rect, const QPale
     painter->restore();
 }
 
-void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const
+Qt::Edges Helper::sideCardEdges(const QWidget *host, const QRectF &rect) const
+{
+    Qt::Edges edges;
+    const QWidget *window = host ? host->window() : nullptr;
+    if (!StyleConfigData::sidebarFlush() || !window) {
+        return edges;
+    }
+    // (the top is never one: a sidebar ends under a title bar or a tool bar, and keeps its rounded corners there)
+    const QRectF in(host->mapTo(window, rect.topLeft().toPoint()), rect.size());
+    if (in.left() <= 8) {
+        edges |= Qt::LeftEdge;
+    }
+    if (in.right() >= window->width() - 8) {
+        edges |= Qt::RightEdge;
+    }
+    if (in.bottom() >= window->height() - 8) {
+        edges |= Qt::BottomEdge;
+    }
+    return edges;
+}
+
+void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush) const
 {
     // a sidebar's card, the same as every other card of the glass (group boxes): one look for all the panels, its
     // density the setting "Sidebar, cards, lists"
@@ -396,7 +417,12 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
     painter->setPen(Qt::NoPen);
     painter->setBrush(auroraVeilColor(palette, false));
     const qreal radius = frameRadius(PenWidth::Frame);
-    painter->drawRoundedRect(rect.adjusted(6, 6, -6, -6), radius, radius);
+    // (SidebarFlush: on the sides that lie on the window's edges the card runs past them, its corners out of sight,
+    // as Dolphin NG's panels with PANELS_EDGE=flush)
+    painter->setClipRect(rect, Qt::IntersectClip);
+    painter->drawRoundedRect(rect.adjusted((flush & Qt::LeftEdge) ? -radius : 6, (flush & Qt::TopEdge) ? -radius : 6, (flush & Qt::RightEdge) ? radius : -6,
+                                           (flush & Qt::BottomEdge) ? radius : -6),
+                             radius, radius);
     painter->restore();
 }
 

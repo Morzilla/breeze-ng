@@ -122,6 +122,7 @@ private:
     QCheckBox *m_auroraFull = nullptr;
     QCheckBox *m_accentTint = nullptr; // Breeze NG: text and Aurora's light surfaces tinged by the accent
     QComboBox *m_accentText = nullptr; // Breeze NG: titles and labels in the accent (AccentText)
+    QCheckBox *m_sidebarFlush = nullptr; // Breeze NG Aurora: the sidebars' card against the window's edges
     QCheckBox *m_sidebarCompact = nullptr; // Breeze NG: compact rows in every application's sidebar
     QCheckBox *m_auroraCorners = nullptr; // Breeze NG Aurora: the coloured lights in the window's corners
     QCheckBox *m_auroraAccentRight = nullptr; // the accent's light on the right, the second on the left

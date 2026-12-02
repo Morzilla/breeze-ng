@@ -205,7 +205,9 @@ public:
 
     //* Breeze NG Aurora: the card of a sidebar on the glass, as the sidebar of Dolphin NG (6 px in from \a rect, round
     //* corners of 12 px, the veil, and on light schemes the bright hairline edge of frost)
-    void renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const;
+    void renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush = {}) const;
+    /** the sides of a sidebar's card that lie on its window's edges (SidebarFlush; none when the option is off) */
+    Qt::Edges sideCardEdges(const QWidget *host, const QRectF &rect) const;
 
     //* Breeze NG Aurora: a tab of a page as a segment of a segmented control (\a rect: the tab's own rectangle)
     void renderSegmentTab(QPainter *painter, const QRectF &rect, const QPalette &palette, bool selected, bool first, bool last) const;
