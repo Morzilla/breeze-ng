@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      94d84ce7d431e1a5615f5566a8c6a4a6caf50bdd
+%global commit      47af402043f4639de8d18ebe4a42a88ad31cd15d
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021520
+%global snapdate    202612021557
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021557git47af402-1
+- Aurora: KCalc's display is as wide as the keys under it
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021520git94d84ce-1
 - Aurora: a display (KCalc's) is one field, not a card with two fields
 
