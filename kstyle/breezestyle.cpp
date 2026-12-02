@@ -6574,7 +6574,21 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     auto rect(option->rect);
 
     if (!qobject_cast<const QTableView *>(actualWidget)) {
-        rect = rect.marginsRemoved(_helper->itemViewItemMargins(viewItemOption));
+        QMargins margins = _helper->itemViewItemMargins(viewItemOption);
+        // A row of a Qt Quick list (qqc2-desktop-style's DefaultListItemBackground, KDE Frameworks 6.31 and later): the
+        // row has its own insets, and hands a rectangle that is its background's, wider on each side by the padding
+        // that is not inset. The selection is that background, exactly: taking the widgets' margins off it again made
+        // a pill of 22 px in a background of 30 (Discover's sidebar), and one that ran past the sidebar's edge
+        // wherever a row's padding and insets were not four pixels apart (System Settings' sidebar, which Breeze NG's
+        // Kirigami plugin gives its own air).
+        if (!widget && option->styleObject) {
+            const QObject *row = option->styleObject->property("control").value<QObject *>();
+            if (row && (row->property("leftInset").toReal() > 0 || row->property("rightInset").toReal() > 0)) {
+                margins = QMargins(qMax(0, qRound(row->property("leftPadding").toReal() - row->property("leftInset").toReal())), 0,
+                                   qMax(0, qRound(row->property("rightPadding").toReal() - row->property("rightInset").toReal())), 0);
+            }
+        }
+        rect = rect.marginsRemoved(margins);
     }
 
     const auto treeItemView = qobject_cast<const QTreeView *>(actualWidget);
