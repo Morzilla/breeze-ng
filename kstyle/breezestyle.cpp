@@ -6581,6 +6581,13 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         // a pill of 22 px in a background of 30 (Discover's sidebar), and one that ran past the sidebar's edge
         // wherever a row's padding and insets were not four pixels apart (System Settings' sidebar, which Breeze NG's
         // Kirigami plugin gives its own air).
+        static const bool debugRows = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_ROWS");
+        if (debugRows) {
+            const QObject *row = option->styleObject ? option->styleObject->property("control").value<QObject *>() : nullptr;
+            qWarning("breeze-ng row panel: widget %s styleObject %s control %s rect %d,%d %dx%d", widget ? widget->metaObject()->className() : "-",
+                     option->styleObject ? option->styleObject->metaObject()->className() : "-", row ? row->metaObject()->className() : "-",
+                     option->rect.x(), option->rect.y(), option->rect.width(), option->rect.height());
+        }
         if (!widget && option->styleObject) {
             const QObject *row = option->styleObject->property("control").value<QObject *>();
             if (row && (row->property("leftInset").toReal() > 0 || row->property("rightInset").toReal() > 0)) {
