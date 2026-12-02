@@ -920,9 +920,16 @@ void debugGrab(QObject *owner)
 
 // The delegates do not ask for a theme of their own, and a list makes them as it scrolls: once a sidebar's window is
 // known, its rows are looked at after its animations, now and then
+// A row of a Kirigami application's own sidebar (its global drawer: Discover's): the same rows as a sidebar view's
+static bool drawerRow(const QQuickItem *node)
+{
+    const QByteArray name = node->metaObject()->className();
+    return name.startsWith("BaseGlobalDrawerActionItem") || name.startsWith("GlobalDrawerActionItem") || name.startsWith("ActionListItem");
+}
+
 void sideRowAir(QObject *owner)
 {
-    if (!owner || !sideView(owner)) {
+    if (!owner) {
         return;
     }
     const auto item = qobject_cast<QQuickItem *>(owner);
@@ -930,12 +937,18 @@ void sideRowAir(QObject *owner)
     if (!window || hasHook(window, 1)) {
         return;
     }
+    // (a sidebar view inside a window of widgets, all of its rows; in a window of an application's own, only the rows
+    // of its drawer: Discover's stood 36 px apart beside System Settings' 32)
+    const bool side = sideView(owner);
+    if (!side && !(window->inherits("QQuickApplicationWindow") && !window->inherits("PlasmaQuick::PlasmaWindow"))) {
+        return;
+    }
     setHook(window, 1);
-    auto walk = [window] {
+    auto walk = [window, side] {
         std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
             // (given again when its insets are not ours any more: a list reuses its rows as it scrolls or reloads,
             // and a reused row got its own insets back while keeping our mark: its icon stood further left)
-            if (node->inherits("QQuickItemDelegate") && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
+            if (node->inherits("QQuickItemDelegate") && (side || drawerRow(node)) && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
                 node->setProperty("_breeze_ng_air", true);
                 giveAir(node);
@@ -963,8 +976,9 @@ void sideRowAir(QObject *owner)
     auto last = std::make_shared<QElapsedTimer>();
     auto pending = std::make_shared<bool>(false);
     QPointer<QQuickWindow> guard(window);
-    QObject::connect(window, &QQuickWindow::afterAnimating, window, [walk, last, pending, guard] {
-        if (!last->isValid() || last->elapsed() > 250) {
+    const int pause = side ? 250 : 1000; // (a whole application's window is a larger tree than a sidebar's: looked at less often)
+    QObject::connect(window, &QQuickWindow::afterAnimating, window, [walk, last, pending, guard, pause] {
+        if (!last->isValid() || last->elapsed() > pause) {
             last->start();
             walk();
         } else if (!*pending && guard) {
