@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      894174ef90efa5e7edd8746840f908c68d95129a
+%global commit      94d84ce7d431e1a5615f5566a8c6a4a6caf50bdd
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021228
+%global snapdate    202612021520
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021520git94d84ce-1
+- Aurora: a display (KCalc's) is one field, not a card with two fields
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021228git894174e-1
 - Aurora, dark: every sidebar's card is the faint veil of Dolphin NG's sidebar
 
