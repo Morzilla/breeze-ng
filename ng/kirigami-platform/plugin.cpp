@@ -49,6 +49,8 @@
 #include <functional>
 #include <memory>
 #include <QElapsedTimer>
+#include <QRegion>
+#include <QSurfaceFormat>
 #include <QWindow>
 #include <QImage>
 #include <QPainter>
@@ -1766,6 +1768,27 @@ int oursAbove(const QObject *owner)
 }
 
 // asks the compositor for the blur behind a Qt Quick window, each time it gets a native window
+// A window that was given its native surface before it became glass told the compositor that all of it is opaque
+// (Qt does that for a format without alpha), and Qt never takes that back: once the format has alpha it only stops
+// repeating it. KWin then does not repaint what lies behind the window, and the blur under it shows stale content,
+// which comes and goes with every small repaint near it (seen on Spectacle: its body went dark and back at each blink
+// of a text cursor in another window). Qt Wayland sets the opaque region from the window's mask while the format has
+// no alpha: so the mask is one pixel for a moment, which leaves an opaque region of one pixel, and then is dropped.
+void dropOpaqueRegion(QWindow *window)
+{
+    if (!window || !window->handle() || !QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        return;
+    }
+    QSurfaceFormat format = window->requestedFormat();
+    format.setAlphaBufferSize(-1);
+    window->setFormat(format);
+    window->setMask(QRegion(0, 0, 1, 1));
+    format.setAlphaBufferSize(8);
+    window->setFormat(format);
+    window->setMask(QRegion());
+    window->requestUpdate();
+}
+
 class BlurBehind : public QObject
 {
 public:
@@ -2329,10 +2352,12 @@ private:
                     auto clear = [quickWindow] {
                         if (quickWindow->color().alpha() == 0 && quickWindow->color() != QColor(Qt::transparent)) {
                             quickWindow->setColor(Qt::transparent);
+                            dropOpaqueRegion(quickWindow);
                         }
                     };
                     QObject::connect(quickWindow, &QQuickWindow::colorChanged, quickWindow, clear, Qt::QueuedConnection);
                     quickWindow->setColor(Qt::transparent);
+                    dropOpaqueRegion(quickWindow);
                     new AuroraBackdrop(quickWindow, &m_look, m_notifier);
                     topLine(quickWindow);
                     ringCharts(quickWindow, &m_look, m_notifier);
