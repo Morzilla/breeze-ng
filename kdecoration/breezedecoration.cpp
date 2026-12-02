@@ -527,8 +527,11 @@ void Decoration::reconfigure()
         if (blurMode != m_ngBlurMode) {
             m_ngBlurMode = blurMode;
             ngApplyBlurRegion();
-            update();
         }
+        // (always: the opacity, the lights, the grain or the second colour may be new, and nothing else of what follows
+        // repaints a title bar whose borders and shadow stay the same. A new opacity of the windows showed in their
+        // bodies at once and in their title bars only when something else made them repaint)
+        update();
     }
     setOpaque(isMaximized() && !m_ngGlass); // (the look may have changed: Glass is never opaque)
 
