@@ -21,7 +21,8 @@
 #                          effects = Better Blur DX, a third-party project: see --licence;
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default soft) and to the NeoLine icons
-#   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow
+#   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow,
+#                          Aurora-Filo, Aurora-Vetro, Aurora-Gemma
 #   --no-deps              do not install build dependencies (no sudo)
 #   --update-system        with --yes (no questions): if the build dependencies need newer packages of the system,
 #                          update the whole system first. Without it nothing of the system is upgraded unasked.
@@ -205,7 +206,7 @@ uninstall() {
             kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$([ "$base" = org.kde.breeze.desktop ] && echo BreezeLight || echo BreezeDark)"
         fi
     fi
-    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == NeoLine* ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
+    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == @(NeoLine*|Aurora-Filo|Aurora-Vetro|Aurora-Gemma) ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
     [[ "$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)" == breeze-ng* ]] && kwriteconfig6 --file plasmarc --group Theme --key name --delete
     dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
     dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 2>/dev/null || true
@@ -221,8 +222,8 @@ uninstall() {
     rm -rf "$HOME/.local/breeze-ng" "$HOME/.config/plasma-workspace/env/breeze-ng.sh" "$share/kstyle/themes/breezeng.themerc" \
         "$share"/color-schemes/BreezeNG*.colors "$share"/plasma/look-and-feel/org.morzilla.breezeng.* "$share"/plasma/desktoptheme/breeze-ng-*
     ok "Breeze NG removed"
-    rm -rf "$share"/icons/NeoLine*
-    ok "NeoLine icons removed"
+    rm -rf "$share"/icons/NeoLine* "$share/icons/Aurora-Filo" "$share/icons/Aurora-Vetro" "$share/icons/Aurora-Gemma"
+    ok "NeoLine and Aurora icons removed"
     rm -rf "$HOME/.local/dialog-ng" "$HOME/.config/plasma-workspace/env/dialog-ng.sh"
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
     if [ -d "$HOME/.local/ng-recent" ]; then
@@ -279,7 +280,7 @@ fi
 # ---- the parts
 KEYS=(dolphin breeze icons dialog recent fsevents effects transcribe)
 NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "Blur" "Transcription")
-NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon theme: colour, white, yellow"
+NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon themes: NeoLine (colour, white, yellow) and Aurora (Filo, Vetro, Gemma)"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
        "a SYSTEM SERVICE (root, outside the home folder) that sees what changes anywhere in the home; needs Recent Files"
@@ -421,8 +422,9 @@ if [ -n "$TTY" ]; then
                 case "$CHOICE" in 2) APPLY=glass ;; 3) APPLY=aurora ;; esac
             fi
             if pick icons; then
-                choose "Which icons?" "NeoLine White: white places, file types in colour" "NeoLine: everything in the colour of its kind" "NeoLine Yellow: yellow places, file types in colour"
-                case "$CHOICE" in 2) ICONS=NeoLine ;; 3) ICONS=NeoLine-Yellow ;; *) ICONS=NeoLine-White ;; esac
+                choose "Which icons?" "NeoLine White: white places, file types in colour" "NeoLine: everything in the colour of its kind" "NeoLine Yellow: yellow places, file types in colour" \
+                    "Aurora Filo: one hairline, one detail in Aurora's colours" "Aurora Vetro: outlines with a veil of Aurora's colours" "Aurora Gemma: bodies filled in the colour of their kind"
+                case "$CHOICE" in 2) ICONS=NeoLine ;; 3) ICONS=NeoLine-Yellow ;; 4) ICONS=Aurora-Filo ;; 5) ICONS=Aurora-Vetro ;; 6) ICONS=Aurora-Gemma ;; *) ICONS=NeoLine-White ;; esac
             fi
         fi
     fi
@@ -867,9 +869,9 @@ if want breeze; then
 fi
 if want icons; then
     say "NeoLine icons"
-    if part "NeoLine icons" neoline env SRC="$SRC" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch neoline-icons master && python3 "$SRC/neoline-icons/make-icons.py"'; then
-        ok "NeoLine installed"
-        DONE+=("NeoLine      System Settings > Icons > NeoLine, NeoLine White or NeoLine Yellow")
+    if part "NeoLine icons" neoline env SRC="$SRC" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch neoline-icons master && python3 "$SRC/neoline-icons/make-icons.py" && python3 "$SRC/neoline-icons/make-aurora.py"'; then
+        ok "NeoLine and the Aurora icons installed"
+        DONE+=("Icons        System Settings > Icons > NeoLine, NeoLine White, NeoLine Yellow, Aurora Filo, Aurora Vetro or Aurora Gemma")
     fi
 fi
 

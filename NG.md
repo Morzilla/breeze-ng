@@ -101,7 +101,7 @@ Plasma style together. Each colour scheme has the same name as the themes that u
 
 - [Dolphin NG](https://github.com/Morzilla/dolphin-ng) – the file manager with cards and drawn rows, groups and filters one click away, quick actions and work in progress shown on the files ([KDE Store](https://store.kde.org/p/2381561/))
 - [NeoLine](https://github.com/Morzilla/neoline-icons) – the outline icon theme in the screenshots ([KDE Store](https://store.kde.org/p/2381562/))
-- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new) – three new icon themes drawn for the Aurora look (Filo, Vetro, Gemma), in the NeoLine repository; not in the packages or the installer yet
+- [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new) – three new icon themes drawn for the Aurora look (Filo, Vetro, Gemma), in the NeoLine repository and in the installer; not in the packages yet
 - [Dialog NG](https://github.com/Morzilla/dialog-ng) – the Open/Save window of every KDE app in Dolphin NG's look: drawn rows, a quick preview on hover, filters with their counts, the glass sidebar
 - Breeze NG on the KDE Store: https://store.kde.org/p/2381557/
 
@@ -199,7 +199,7 @@ asked. With nothing ticked there is no going on.
 |---|---|---|---|
 | **Dolphin NG** | The file manager: cards, quick actions, previews ([repository](https://github.com/Morzilla/dolphin-ng)) | `~/.local/dolphin-ng`, beside the distribution's Dolphin | yes |
 | **Breeze NG** | The style of the controls and of the windows: Soft, Glass, Aurora Glass | `~/.local/breeze-ng` | yes (recommended) |
-| **NeoLine icons** | Outline icons, in three variants ([repository](https://github.com/Morzilla/neoline-icons)) | `~/.local/share/icons` | yes |
+| **NeoLine icons** | Outline icons: NeoLine in three variants, and the three Aurora themes (Filo, Vetro, Gemma) ([repository](https://github.com/Morzilla/neoline-icons)) | `~/.local/share/icons` | yes |
 | **Dialog NG** | The Open/Save window of every KDE application ([repository](https://github.com/Morzilla/dialog-ng)); builds one KIO library | `~/.local/dialog-ng` | yes |
 | **Recent Files** | What happened to your files, and with which application, shown by Dolphin NG and Dialog NG ([repository](https://github.com/Morzilla/ng-recent)) | `~/.local/ng-recent` | yes |
 | **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
@@ -216,9 +216,9 @@ watched as a whole), and where it cannot work the tile is off and says why.
 
 | Choose a look |
 |---|
-| <img src="ng/screenshots/installer-look.png" width="420" alt="The third page: four looks (Classic, Soft, Glass, Aurora Glass) and the three icon variants"> |
+| <img src="ng/screenshots/installer-look.png" width="420" alt="The third page: four looks (Classic, Soft, Glass, Aurora Glass) and the six icon themes"> |
 
-The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and one of the three NeoLine variants;
+The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and the icons: one of the three NeoLine variants or one of the three Aurora themes (Filo, Vetro, Gemma);
 every detail can be changed later from the settings. The desktop is switched to it at the end only if you tick the
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.

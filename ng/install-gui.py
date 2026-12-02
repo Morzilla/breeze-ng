@@ -60,7 +60,7 @@ TEXT = {
     "breeze": ("Breeze NG", "Breeze NG"),
     "breeze_d": ("The style of the controls and of the windows", "Lo stile dei controlli e delle finestre"),
     "icons": ("NeoLine icons", "Icone NeoLine"),
-    "icons_d": ("Outline icons, in three variants", "Icone a contorno, in tre varianti"),
+    "icons_d": ("Outline icons: NeoLine in three variants, and the three Aurora themes", "Icone a contorno: NeoLine in tre varianti e i tre temi Aurora"),
     "dialog": ("Dialog NG", "Dialog NG"),
     "dialog_d": ("The Open/Save window of every application", "La finestra Apri/Salva di ogni applicazione"),
     "recent": ("Recent Files", "File Recenti"),
@@ -142,6 +142,9 @@ TEXT = {
     "ic_white": ("White places, file types in colour", "Luoghi bianchi, tipi di file a colori"),
     "ic_colour": ("Everything in the colour of its kind", "Tutto nel colore della sua categoria"),
     "ic_yellow": ("Yellow places, file types in colour", "Luoghi gialli, tipi di file a colori"),
+    "ic_filo": ("One hairline, one detail in Aurora's colours", "Un tratto sottile, un dettaglio nei colori di Aurora"),
+    "ic_vetro": ("Outlines with a veil of Aurora's colours", "Contorni con un velo dei colori di Aurora"),
+    "ic_gemma": ("Bodies filled in the colour of their kind", "Corpi pieni nel colore della loro categoria"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
     "deps": ("Install the build dependencies", "Installa le dipendenze di compilazione"),
     "update_system": ("If they need newer packages of the system, update the whole system first",
@@ -956,21 +959,24 @@ class Installer(QWidget):
             row.addWidget(card)
         v.addLayout(row)
         v.addWidget(label(t("iconset"), "h2", False))
-        r2 = QHBoxLayout(); r2.setSpacing(12)
         self.iconcards = {}
-        for name, title, key in (("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")):
-            card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
-            strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
-            pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
-            if not pix.isNull():
-                strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
-                c.addWidget(strip, 0, Qt.AlignmentFlag.AlignHCenter)
-            tl = label(title, None, False); f = tl.font(); f.setBold(True); tl.setFont(f); c.addWidget(tl)
-            c.addWidget(label(t(key), "dim"))
-            card.clicked.connect(lambda n=name: self.pick_icons(n))
-            self.iconcards[name] = card
-            r2.addWidget(card)
-        v.addLayout(r2)
+        # (two rows of three: NeoLine's variants, then the themes drawn for Aurora)
+        for row_of in ((("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")),
+                       (("Aurora-Filo", "Aurora Filo", "ic_filo"), ("Aurora-Vetro", "Aurora Vetro", "ic_vetro"), ("Aurora-Gemma", "Aurora Gemma", "ic_gemma"))):
+            r2 = QHBoxLayout(); r2.setSpacing(12)
+            for name, title, key in row_of:
+                card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
+                strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
+                pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
+                if not pix.isNull():
+                    strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
+                    c.addWidget(strip, 0, Qt.AlignmentFlag.AlignHCenter)
+                tl = label(title, None, False); f = tl.font(); f.setBold(True); tl.setFont(f); c.addWidget(tl)
+                c.addWidget(label(t(key), "dim"))
+                card.clicked.connect(lambda n=name: self.pick_icons(n))
+                self.iconcards[name] = card
+                r2.addWidget(card)
+            v.addLayout(r2)
         self.pick_icons("NeoLine-White")
         self.apply = Check(t("apply")); v.addWidget(self.apply)
         v.addStretch(1)
