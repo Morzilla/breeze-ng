@@ -6573,6 +6573,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const auto &palette(option->palette);
     auto rect(option->rect);
 
+    bool quickRow = false; // a row of a Qt Quick list that has insets of its own: see below
     if (!qobject_cast<const QTableView *>(actualWidget)) {
         QMargins margins = _helper->itemViewItemMargins(viewItemOption);
         // A row of a Qt Quick list (qqc2-desktop-style's DefaultListItemBackground, KDE Frameworks 6.31 and later): the
@@ -6593,6 +6594,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
             if (row && (row->property("leftInset").toReal() > 0 || row->property("rightInset").toReal() > 0)) {
                 margins = QMargins(qMax(0, qRound(row->property("leftPadding").toReal() - row->property("leftInset").toReal())), 0,
                                    qMax(0, qRound(row->property("rightPadding").toReal() - row->property("rightInset").toReal())), 0);
+                quickRow = true;
             }
         }
         rect = rect.marginsRemoved(margins);
@@ -6817,6 +6819,20 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         painter->setClipRect(option->rect, Qt::IntersectClip);
         painter->setBrush(slideColor);
         _helper->renderViewItemPosition(painter, QStyleOptionViewItem::OnlyOne, viewItemOption->direction, slide->current(), slideColor, QColor(0, 0, 0, 0));
+        painter->restore();
+        return true;
+    }
+
+    if (quickRow && !hasCustomBackground) {
+        // (the row's background, whole: a pill as the rows of Dolphin NG's sidebar. The chip below, made for the
+        // folders of a location bar, took four pixels off its height again and all of the handed rectangle's width:
+        // 22 px in a row of 36, and past the sidebar's edge)
+        const QRectF pill(rect);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(color);
+        painter->drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
         painter->restore();
         return true;
     }
