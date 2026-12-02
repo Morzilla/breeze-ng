@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      7edb488eb1cb6d6615f3f629c2e08dd69dfbb8e6
+%global commit      2bb7c4c6709636b1633bd5dbd06c2737ec9f6745
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612021127
+%global snapdate    202612021136
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,9 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021136git2bb7c4c-1
+- Sidebars as Dolphin NG's: the selection a pill over the whole row, a card under Discover's drawer too, small icons, rows of 32 px
+
 * Wed Dec 02 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612021127git7edb488-1
 - Qt Quick sidebars (Discover, System Settings): the selection is a pill over the whole row, inside the sidebar; Discover's rows 32 px as the others
 
