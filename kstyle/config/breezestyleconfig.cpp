@@ -345,9 +345,12 @@ static void ngApplyColours(QObject *parent, const QString &program, const QStrin
         };
         palette();
         QTimer::singleShot(600, qApp, palette);
-        // the icons tinged by the accent are written again with the new one
-        if (ngIconsTinged()) {
-            QPointer<QWidget> window(qobject_cast<QWidget *>(process->parent()));
+        // the icons tinged by the accent are written again with the new one. (Not when the tick has just been taken
+        // off and not applied yet: the icons were tinged again under a tick that said no. What the tick asks for
+        // happens at Apply, in save())
+        QPointer<QWidget> window(qobject_cast<QWidget *>(process->parent()));
+        const auto *tick = window ? window->findChild<QCheckBox *>(QStringLiteral("ngIconAccent")) : nullptr;
+        if (ngIconsTinged() && (!tick || tick->isChecked())) {
             QTimer::singleShot(200, qApp, [window] {
                 ngTingeIcons(window, true);
             });
@@ -833,6 +836,7 @@ QWidget *StyleConfig::pageLook()
     m_iconAccent = new QCheckBox(ngText("A tinge of the accent on the one-colour icons (Aurora Pieno, Aurora Velo)", "Una punta dell'accento sulle icone a un colore (Aurora Pieno, Aurora Velo)"), w);
     m_iconAccent->setToolTip(ngText("The icons of the two themes are written again when you apply, and when you pick another accent here, which takes a moment.",
                                     "Le icone dei due temi vengono riscritte quando applichi, e quando scegli un altro accento qui: ci vuole un momento."));
+    m_iconAccent->setObjectName(QStringLiteral("ngIconAccent")); // (ngApplyColours looks it up)
     connect(m_iconAccent, &QCheckBox::toggled, this, &StyleConfig::updateChanged);
     body->addWidget(m_iconAccent);
     // the second light: the accent lights the top left and the bottom right corner, a second colour the top right
