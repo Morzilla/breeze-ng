@@ -5,6 +5,7 @@
  */
 
 #include "breezehelper.h"
+#include "../ng/auroralights.h"
 #include <QTimer>
 #include <QSet>
 #include "breezestyleconfigdata.h"
@@ -577,7 +578,7 @@ void Helper::auroraHelperGone(const Helper *helper)
     s_auroraHelpers.remove(helper);
 }
 
-void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const
+void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under) const
 {
     // The lights are three radial gradients, a wash and a grain over the whole window: computed pixel by pixel, the
     // slowest thing the raster engine does, and asked for at every repaint of anything that lets the window show
@@ -596,7 +597,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
     // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
     // or darker than its title bar, which draws its lights anew every time)
-    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14")
+    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14 %15")
                             .arg(pixels.width())
                             .arg(pixels.height())
                             .arg(dpr)
@@ -610,7 +611,8 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
                             .arg(StyleConfigData::auroraGrain())
                             .arg(StyleConfigData::auroraBodyOpacity())
                             .arg(StyleConfigData::auroraAccentStrength())
-                            .arg(StyleConfigData::auroraSecondStrength());
+                            .arg(StyleConfigData::auroraSecondStrength())
+                            .arg(under.isValid() ? under.rgba() : 0u, 0, 16); // (the picture is made for the sheet it is laid on)
     // (a few windows' worth: the cost is in KiB, 96 MiB at most; a window being resized fills it with sizes that are
     // dropped again, the oldest first)
     static QCache<QString, QPixmap> cache(96 * 1024);
@@ -639,6 +641,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         QPalette palette;
         bool active = false;
         int cost = 0;
+        QColor under;
     };
     static Wanted wanted;
     static QTimer *settle = nullptr;
@@ -655,17 +658,18 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
             picture->fill(Qt::transparent);
             {
                 QPainter own(picture);
-                wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active);
+                // (the kept picture is the fine one, computed pixel by pixel and dithered: see ng/auroralights.h)
+                wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active, wanted.under, true);
             }
             cache.insert(wanted.key, picture, wanted.cost);
         });
     }
     s_auroraHelpers.insert(this);
-    wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost};
+    wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under};
     settle->start();
 }
 
-void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const
+void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under, bool fine) const
 {
     // three soft lights: the accent from the top left corner, a neighbouring hue from the top right, the accent again
     // from the bottom right. The window decoration draws the same two top ones in the title bar, from the same
@@ -690,6 +694,29 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         return;
     }
     const qreal radius = qBound(260.0, windowRect.width() * 0.55, 620.0);
+    if (fine) {
+        // The picture that is kept: every pixel computed and dithered over the sheet it will lie on. Filled as
+        // gradients, as below, the lights show rings of different hues (see ng/auroralights.h); that way stays for
+        // the paints that cannot wait, a window being resized, until the picture is there a moment later.
+        QList<QColor> washes;
+        if (!isDark(palette)) {
+            washes.append(QColor(255, 255, 255, qMin(120, 2 * qBound(10, StyleConfigData::auroraBodyOpacity(), 100))));
+            QColor wash = accent;
+            wash.setAlphaF(qMin(1.0, 0.10 * strength));
+            washes.append(wash);
+        }
+        QList<BreezeNg::AuroraLight> lights;
+        if (StyleConfigData::auroraCornerLights()) {
+            const bool right = StyleConfigData::auroraAccentRight();
+            const qreal ofAccent = strength * qBound(0, StyleConfigData::auroraAccentStrength(), 200) / 100.0, ofSecond = strength * qBound(0, StyleConfigData::auroraSecondStrength(), 200) / 100.0;
+            lights.append({right ? windowRect.topRight() : windowRect.topLeft(), radius, accent, 0.52 * ofAccent});
+            lights.append({right ? windowRect.topLeft() : windowRect.topRight(), radius * 0.8, second, 0.36 * ofSecond});
+            lights.append({right ? windowRect.bottomLeft() : windowRect.bottomRight(), radius * 0.9, accent, 0.32 * ofAccent});
+        }
+        // (the sheet under it as the painter holds it: when the picture is laid over anything else, an invalid colour)
+        BreezeNg::paintAuroraLights(painter, windowRect, under, washes, lights, qBound(0, StyleConfigData::auroraGrain(), 100));
+        return;
+    }
     auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
         QRadialGradient gradient(centre, r);
         colour.setAlphaF(qMin(1.0, alpha * strength));
@@ -882,7 +909,7 @@ void Helper::clearUnder(QPainter *painter, const QRectF &rect) const
         painter->setCompositionMode(QPainter::CompositionMode_Source);
         painter->fillRect(rect, base);
         painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-        renderAuroraLights(painter, QRectF(widget->mapFrom(window, QPoint(0, 0)), window->size()), window->palette(), windowActive(window));
+        renderAuroraLights(painter, QRectF(widget->mapFrom(window, QPoint(0, 0)), window->size()), window->palette(), windowActive(window), base);
         for (const QColor &panel : std::as_const(panels)) {
             painter->fillRect(rect, panel);
         }

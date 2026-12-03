@@ -8,6 +8,7 @@
  */
 
 #include "breezedecoration.h"
+#include "../ng/auroralights.h"
 
 #include "breezesettingsprovider.h"
 
@@ -785,6 +786,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
 {
     // TODO: optimize based on repaintRegion
     auto s = settings();
+    QColor ngFrameSheet;
     // paint background
     if (!window()->isShaded()) {
         painter->fillRect(rect(), Qt::transparent);
@@ -795,6 +797,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
         if (m_ngGlass) {
             frameColor.setAlphaF(ngSheetAlpha(frameColor)); // Breeze NG
             painter->setCompositionMode(QPainter::CompositionMode_Source);
+            ngFrameSheet = frameColor; // (what the lights of the borders are laid on)
         }
         painter->setBrush(frameColor);
 
@@ -828,7 +831,15 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
             if (!hideTitleBar()) {
                 painter->setClipRect(QRectF(0, borderTop(), size().width(), size().height() - borderTop()), Qt::IntersectClip);
             }
-            ngPaintAuroraLights(painter, rect(), contents, true);
+            // (strip by strip: the lights are computed pixel by pixel, and the borders are a sliver of the window)
+            const QRectF whole = rect();
+            for (const QRectF &strip : {QRectF(whole.left(), whole.top(), contents.left() - whole.left(), whole.height()),
+                                        QRectF(contents.right(), whole.top(), whole.right() - contents.right(), whole.height()),
+                                        QRectF(contents.left(), contents.bottom(), contents.width(), whole.bottom() - contents.bottom())}) {
+                if (!strip.isEmpty()) {
+                    ngPaintAuroraLights(painter, strip, contents, true, ngFrameSheet);
+                }
+            }
             painter->restore();
         }
     }
@@ -851,7 +862,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
 }
 
 //________________________________________________________________
-void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, const QRectF &body, bool bottom) const
+void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, const QRectF &body, bool bottom, const QColor &under) const
 {
     // the accent from the window's palette, which KWin updates when the scheme or the accent changes (KWin's own
     // application palette kept the accent of when it started: the title bar stayed in the old hue)
@@ -867,33 +878,25 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
     }
     const qreal strength = (titleBarColor().lightnessF() < 0.5 ? 1.0 : 0.95) * ((window()->isActive() || ngSteady()) ? 1.0 : 0.6) * m_ngAuroraLights;
     const qreal radius = qBound(260.0, body.width() * 0.55, 620.0);
-    auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
-        QRadialGradient gradient(centre, r);
-        colour.setAlphaF(qMin(1.0, alpha * strength));
-        gradient.setColorAt(0.0, colour);
-        colour.setAlphaF(qMin(1.0, alpha * strength * 0.46));
-        gradient.setColorAt(0.45, colour);
-        colour.setAlphaF(0.0);
-        gradient.setColorAt(1.0, colour);
-        painter->fillRect(rect, gradient);
-    };
+    // (computed pixel by pixel and dithered over the sheet that is under, as the widget style's: filled as gradients
+    // the lights showed rings of different hues. See ng/auroralights.h)
+    QList<QColor> washes;
     if (titleBarColor().lightnessF() >= 0.5) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-        painter->fillRect(rect, QColor(255, 255, 255, qMin(120, 2 * m_ngAuroraBody))); // (as the widget style: with the body's opacity)
+        washes.append(QColor(255, 255, 255, qMin(120, 2 * m_ngAuroraBody))); // (as the widget style: with the body's opacity)
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (as the widget style)
-        painter->fillRect(rect, wash);
+        washes.append(wash);
     }
+    QList<BreezeNg::AuroraLight> lights;
     const QPointF leftCentre(body.left(), body.top()), rightCentre(body.right(), body.top());
-    if (m_ngAuroraCornerLights) { // (off in Breeze NG's settings: no lights in the window either)
-        light(m_ngAuroraAccentRight ? rightCentre : leftCentre, radius, accent, 0.52 * m_ngAccentStrength); // (the corners the widget style uses)
-        light(m_ngAuroraAccentRight ? leftCentre : rightCentre, radius * 0.8, second, 0.36 * m_ngSecondStrength);
+    if (m_ngAuroraCornerLights && strength > 0.0) { // (off in Breeze NG's settings: no lights in the window either)
+        lights.append({m_ngAuroraAccentRight ? rightCentre : leftCentre, radius, accent, 0.52 * m_ngAccentStrength * strength}); // (the corners the widget style uses)
+        lights.append({m_ngAuroraAccentRight ? leftCentre : rightCentre, radius * 0.8, second, 0.36 * m_ngSecondStrength * strength});
         if (bottom) { // (the bloom at the bottom, as the widget style: only the side and bottom borders reach it)
-            light(m_ngAuroraAccentRight ? body.bottomLeft() : body.bottomRight(), radius * 0.9, accent, 0.32 * m_ngAccentStrength);
+            lights.append({m_ngAuroraAccentRight ? body.bottomLeft() : body.bottomRight(), radius * 0.9, accent, 0.32 * m_ngAccentStrength * strength});
         }
     }
-    if (m_ngAuroraGrain > 0) {
-        painter->drawTiledPixmap(rect, ngGrainTile(m_ngAuroraGrain), rect.topLeft());
-    }
+    BreezeNg::paintAuroraLights(painter, rect, under, washes, lights, m_ngAuroraGrain);
 }
 
 //________________________________________________________________
@@ -967,7 +970,7 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
         }
         painter->setClipPath(clip.simplified());
         // the window's contents start at the bottom of the title bar
-        ngPaintAuroraLights(painter, rect, QRectF(borderLeft(), rect.bottom() + 1, size().width() - borderLeft() - borderRight(), size().height() - rect.bottom() - 1 - borderBottom()), true);
+        ngPaintAuroraLights(painter, rect, QRectF(borderLeft(), rect.bottom() + 1, size().width() - borderLeft() - borderRight(), size().height() - rect.bottom() - 1 - borderBottom()), true, glass ? sheet : QColor());
         painter->restore();
     }
 

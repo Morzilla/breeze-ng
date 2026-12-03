@@ -64,6 +64,7 @@
 
 #include <dlfcn.h>
 
+#include "../auroralights.h"
 #include "../auroraring.h"
 
 using namespace Kirigami::Platform;
@@ -478,6 +479,10 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
     if (sheet) {
         painter->fillRect(rect, m_look.sheet); // the window's glass
     }
+    // (computed pixel by pixel and dithered over the sheet, as the widget style's: filled as gradients the lights
+    // showed rings of different hues. See ng/auroralights.h)
+    QList<QColor> washes;
+    QList<BreezeNg::AuroraLight> lights;
     const qreal strength = (m_look.dark ? 1.0 : 0.95) * ((active || !m_look.dim) ? 1.0 : 0.6) * m_look.lights;
     if (strength > 0.0) {
         const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
@@ -491,31 +496,20 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
             second = QColor::fromHslF(m_look.second.hslHueF() < 0 ? hue : m_look.second.hslHueF(), (m_look.second.hslSaturationF() < 0.15 ? m_look.second.hslSaturationF() : qBound(0.60, m_look.second.hslSaturationF() * 1.4, 0.95)), (m_look.dark) ? 0.64 : 0.78);
         }
         const qreal radius = qBound(260.0, rect.width() * 0.55, 620.0);
-        auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
-            QRadialGradient gradient(centre, r);
-            colour.setAlphaF(qMin(1.0, alpha * strength));
-            gradient.setColorAt(0.0, colour);
-            colour.setAlphaF(qMin(1.0, alpha * strength * 0.46));
-            gradient.setColorAt(0.45, colour);
-            colour.setAlphaF(0.0);
-            gradient.setColorAt(1.0, colour);
-            painter->fillRect(rect, gradient);
-        };
         if (!m_look.dark) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-            painter->fillRect(rect, QColor(255, 255, 255, qMin(120, 2 * m_look.body))); // (as the widget style: with the body's opacity)
+            washes.append(QColor(255, 255, 255, qMin(120, 2 * m_look.body))); // (as the widget style: with the body's opacity)
             QColor wash = accent;
             wash.setAlphaF(qMin(1.0, 0.10 * strength));
-            painter->fillRect(rect, wash);
+            washes.append(wash);
         }
         if (m_look.cornerLights) { // (the corners' lights off: the sheet, the wash and the grain only)
-            light(m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52 * m_look.accentStrength); // (as the widget style)
-            light(m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36 * m_look.secondStrength);
-            light(m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength);
+            lights.append({m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52 * m_look.accentStrength * strength}); // (as the widget style)
+            lights.append({m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36 * m_look.secondStrength * strength});
+            lights.append({m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength * strength});
         }
     }
-    if (m_look.grain > 0) {
-        painter->drawTiledPixmap(rect, auroraGrainTile(m_look.grain));
-    }
+    // (over the sheet just painted when there is one; over a Plasma popup's own background, which is not ours to know)
+    BreezeNg::paintAuroraLights(painter, rect, sheet ? m_look.sheet : QColor(), washes, lights, m_look.grain);
 }
 
 // The lights and the grain of Aurora behind the content of a Qt Quick window, as the widget style paints them in its

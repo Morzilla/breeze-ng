@@ -2301,7 +2301,7 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
         painter->fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         if (_helper->isAurora()) {
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderAuroraLights(painter, widget->rect(), widget->palette(), _helper->windowActive(widget));
+            _helper->renderAuroraLights(painter, widget->rect(), widget->palette(), _helper->windowActive(widget), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         }
         painter->restore();
         _helper->cutCorners(painter, widget);
@@ -2920,7 +2920,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 painter.setCompositionMode(QPainter::CompositionMode_Source);
                 painter.fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
                 painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                _helper->renderAuroraLights(&painter, widget->rect(), widget->palette(), _helper->windowActive(widget));
+                _helper->renderAuroraLights(&painter, widget->rect(), widget->palette(), _helper->windowActive(widget), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
                 _helper->cutCorners(&painter, widget);
                 return false;
             }
@@ -3557,7 +3557,7 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
         painter.fillRect(dockWidget->rect(), _helper->alphaColor(dockWidget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         if (_helper->isAurora()) {
             painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderAuroraLights(&painter, QRectF(dockWidget->mapFrom(dockWidget->window(), QPoint(0, 0)), dockWidget->window()->size()), dockWidget->palette(), _helper->windowActive(dockWidget));
+            _helper->renderAuroraLights(&painter, QRectF(dockWidget->mapFrom(dockWidget->window(), QPoint(0, 0)), dockWidget->window()->size()), dockWidget->palette(), _helper->windowActive(dockWidget), _helper->alphaColor(dockWidget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         }
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         // Aurora, the controls of 2026-11-24: the content of a docked panel (Places, a sidebar) stands on a card, a

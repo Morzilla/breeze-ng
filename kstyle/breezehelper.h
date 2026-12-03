@@ -145,9 +145,10 @@ public:
     //* Aurora: the lights behind a window. windowRect is the whole window in the painter's coordinates, so that
     //* every widget that lays its own piece of sheet continues the same lights.
     //* (`active`: the window has the focus; a window in the background dims its lights, as its title bar does)
-    void renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active = true) const;
+    // (under: the flat colour just painted there, the window's sheet, when there is one: the lights are computed for it)
+    void renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active = true, const QColor &under = QColor()) const;
     /** the lights themselves, computed (renderAuroraLights keeps the result as a picture) */
-    void renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const;
+    void renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under = QColor(), bool fine = false) const;
     //* Breeze NG: white on a dark palette, black on a light one, for translucent sheets and edges
     static QColor ink(const QPalette &palette);
     static bool isDark(const QPalette &palette);
