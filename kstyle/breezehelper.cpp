@@ -1846,7 +1846,9 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         if (dark) {
             // (variant B of the 2026-11-24 dark contrast mockup: a clearly lighter key on the dark glass)
             // (scaled by the buttons' veil setting: 0.22 at its default of 7 %)
-            const qreal rest = 0.22 * qBound(0, StyleConfigData::auroraButtonVeil(), 40) / 7.0;
+            // (2026-12-03, the pills: 0.13, a veil a little denser than a field's 0.09, and no edge; it was a key at
+            // 0.22 with a bright edge, a light along its top and a shadow under it)
+            const qreal rest = 0.13 * qBound(0, StyleConfigData::auroraButtonVeil(), 40) / 7.0;
             bg = QColor::fromRgbF(1, 1, 1, qMin(0.9, rest + 0.05 * lift + 0.08 * press));
         } else {
             // (light scheme, variant A of 2026-11-24: nearly white with 4 % of the accent)
@@ -1871,7 +1873,7 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         edge = alphaColor(inkColor, checked ? 0.26 : (hovered ? 0.22 : 0.14));
     }
     if (key && !defaultButton) {
-        edge = dark ? QColor::fromRgbF(1, 1, 1, 0.32) : alphaColor(inkColor, 0.10); // (dark: a well defined light edge, variant B)
+        edge = dark ? QColor(0, 0, 0, 0) : alphaColor(inkColor, 0.12); // (dark: none, the veil is the pill; light: a hairline round the frost)
     }
     if (key && !enabled) {
         // a key that cannot be pressed: faded as a whole, as in the mockup (only its label was)
@@ -1889,14 +1891,17 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     }
     if (bg.alpha() == 0 && edge.alpha() == 0) {
         if (visualFocus) {
-            renderNgGlow(painter, rect, focusColor(palette), 1.0, roundButton ? std::max(rect.width(), rect.height()) / 2 : frameRadius(PenWidth::Frame));
+            renderNgGlow(painter, rect, focusColor(palette), 1.0, roundButton ? std::max(rect.width(), rect.height()) / 2 : _aurora ? qMin(rect.height() / 2.0, 17.0) : frameRadius(PenWidth::Frame));
         }
         return;
     }
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    const qreal radius = roundButton ? std::max(rect.width(), rect.height()) / 2 : frameRadius(PenWidth::Frame);
+    // Aurora, the buttons of 2026-12-03 (asked for after a mock-up, "A: pills"): the fields' own shape and material, see
+    // renderAuroraPillField. A pill up to the height of an ordinary button; a taller one (an icon over its label, a
+    // large tile) keeps that radius and does not turn into an oval
+    const qreal radius = roundButton ? std::max(rect.width(), rect.height()) / 2 : _aurora ? qMin(rect.height() / 2.0, 17.0) : frameRadius(PenWidth::Frame);
     QRectF frameRect = strokedRect(rect);
     QPainterPath path;
     // joined to an open menu (see Style::eventFilterNgMenu): one shape with it
@@ -1974,7 +1979,10 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     } else {
         path.addRoundedRect(frameRect, radius, radius);
     }
-    if ((key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled) {
+    // (2026-12-03: a pill is flat, a veil on the glass: the shadow under the key and the light along its top are gone
+    // with the key. Kept behind this switch, should the raised look come back as an option)
+    const bool raised = false;
+    if (raised && (key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled) {
         // the soft shadow under a key: its own shape a pixel lower, faint, under the fill
         painter->save();
         painter->setPen(Qt::NoPen);
@@ -2016,7 +2024,7 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     }
     // (not on a dark scheme: there the light edge already draws the top, and a second line under it made the top
     // edge look twice as thick as the others)
-    if ((key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled && !dark) {
+    if (raised && (key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled && !dark) {
         // the light along the top of a key, inside its edge
         painter->save();
         painter->setClipPath(path);
