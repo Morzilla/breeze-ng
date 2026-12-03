@@ -203,11 +203,14 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
         // frame colour at 78 % was a dark block on the glass)
         // (light schemes: frost. A tone towards the ink was a grey slab on the light glass: the sheet goes towards
         // white there, and holds more of it)
-        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : KColorUtils::mix(palette.color(QPalette::Window), QColor(255, 255, 255), 0.70);
-        // (2026-12-02, asked for: the menu's glass takes a tinge of the accent, as the lights of a window do. Without
-        // it a menu stayed the scheme's bluish grey beside windows lit in orange)
-        // (2026-12-03: as much as the settings say, AuroraMenuAccent. At 10 % on a dark scheme it was hardly seen)
-        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), qBound(0, StyleConfigData::auroraMenuAccent(), 60) / 100.0);
+        // (2026-12-03, asked for in so many words: grey and the accent on a dark scheme, white and the accent on a
+        // light one. Dark: the window's colour a tenth towards white, a neutral grey a step above the window. Light:
+        // white itself; it was the window's colour most of the way to white, which kept a cast of the scheme's own)
+        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : QColor(255, 255, 255);
+        // (the tinge of the accent, as the lights of a window have it: as much as the settings say, AuroraMenuAccent.
+        // On white half of that: the same share of a colour shows twice as much on white as on a dark grey)
+        const qreal accentShare = qBound(0, StyleConfigData::auroraMenuAccent(), 60) / 100.0;
+        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), isDark(palette) ? accentShare : accentShare / 2);
     }
     // a menu joined to a button is opaque: only then can the button be painted in exactly its colour (Aurora: the
     // menu stays see-through and blurred, and the button is laid from nothing in the same sheet: joinedFill)
