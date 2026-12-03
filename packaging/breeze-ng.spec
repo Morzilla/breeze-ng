@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      a4a4f7261c7669aedde137966e1391fb343bab0b
+%global commit      2f644e6a8118108d9766640d7ff5f1d1c5371897
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612031234
+%global snapdate    202612032043
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,13 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612032043git2f644e6-1
+- Aurora: corner lights without rings of hue, computed pixel by pixel and dithered
+- Menus: grey or white with a share of the accent (a setting), a grain, the edge of a joined menu over its sheet; a button keeps its menu's sheet while the menu is open
+- Default opacities by scheme: window 60, sidebar 50 dark; 40 and 40 light; menus 75
+- Settings: the accent is a trial until Apply; a tinge of the accent on the one-colour icon themes
+- Kirigami plugin: Qt Quick pages follow a change of scheme while open; lighter text in views inside windows of widgets
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612031234gita4a4f72-1
 - A new accent reaches applications and title bars at the first click
 - Settings: a strength for each of the two lights; the second colour applies at the click
