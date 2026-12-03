@@ -872,6 +872,10 @@ QWidget *StyleConfig::pageAurora()
         m_auroraPanel = slider(0, 25, m_auroraGroup);
         m_auroraButton = slider(0, 25, m_auroraGroup);
         m_auroraLights = slider(0, 160, m_auroraGroup);
+        m_auroraAccentStrength = slider(0, 200, m_auroraGroup);
+        m_auroraSecondStrength = slider(0, 200, m_auroraGroup);
+        m_auroraAccentStrengthValue = new QLabel(m_auroraGroup);
+        m_auroraSecondStrengthValue = new QLabel(m_auroraGroup);
         m_auroraGrain = slider(0, 100, m_auroraGroup);
         m_auroraGrainValue = new QLabel(m_auroraGroup);
         m_auroraPanelValue = new QLabel(m_auroraGroup);
@@ -880,6 +884,8 @@ QWidget *StyleConfig::pageAurora()
         aurora->addRow(ngText("Sidebar, cards, lists", "Barra laterale, schede, liste"), sliderRow(m_auroraPanel, m_auroraPanelValue, m_auroraGroup));
         aurora->addRow(ngText("Buttons and fields", "Pulsanti e campi"), sliderRow(m_auroraButton, m_auroraButtonValue, m_auroraGroup));
         aurora->addRow(ngText("Lights", "Luci"), sliderRow(m_auroraLights, m_auroraLightsValue, m_auroraGroup));
+        aurora->addRow(ngText("Accent colour's light", "Luce del colore d'accento"), sliderRow(m_auroraAccentStrength, m_auroraAccentStrengthValue, m_auroraGroup));
+        aurora->addRow(ngText("Second colour's light", "Luce del colore secondario"), sliderRow(m_auroraSecondStrength, m_auroraSecondStrengthValue, m_auroraGroup));
         aurora->addRow(ngText("Grain", "Grana"), sliderRow(m_auroraGrain, m_auroraGrainValue, m_auroraGroup));
         m_auroraRing = new QComboBox(m_auroraGroup);
         m_auroraRing->addItem(ngText("Plain", "Tinta unita"));
@@ -915,6 +921,8 @@ QWidget *StyleConfig::pageAurora()
         m_auroraPanel->setValue(7);
         m_auroraButton->setValue(7);
         m_auroraLights->setValue(100);
+        m_auroraAccentStrength->setValue(100);
+        m_auroraSecondStrength->setValue(100);
         m_auroraGrain->setValue(30);
         m_auroraPlasmaPanel->setValue(45);
         m_auroraFloatingPanel->setChecked(true);
@@ -926,7 +934,7 @@ QWidget *StyleConfig::pageAurora()
     row->addStretch();
     body->addLayout(row);
     body->addStretch();
-    for (QSlider *s : {m_auroraPanel, m_auroraButton, m_auroraLights, m_auroraGrain, m_auroraPlasmaPanel}) {
+    for (QSlider *s : {m_auroraPanel, m_auroraButton, m_auroraLights, m_auroraAccentStrength, m_auroraSecondStrength, m_auroraGrain, m_auroraPlasmaPanel}) {
         connect(s, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
     }
     return w;
@@ -1137,6 +1145,8 @@ void StyleConfig::save()
     StyleConfigData::setAuroraPanelVeil(m_auroraPanel->value());
     StyleConfigData::setAuroraButtonVeil(m_auroraButton->value());
     StyleConfigData::setAuroraLights(m_auroraLights->value());
+    StyleConfigData::setAuroraAccentStrength(m_auroraAccentStrength->value());
+    StyleConfigData::setAuroraSecondStrength(m_auroraSecondStrength->value());
     StyleConfigData::setAuroraGrain(m_auroraGrain->value());
     StyleConfigData::setAuroraPlasmaPanel(m_auroraPlasmaPanel->value());
     StyleConfigData::setAuroraFloatingPanel(m_auroraFloatingPanel->isChecked());
@@ -1157,10 +1167,13 @@ void StyleConfig::save()
         setBlurStrength(m_blurStrength->value());
     }
     // the window decoration draws the title bar with the same glass and lights
-    const bool decorationChanged = blurChanged || secondChanged || m_auroraBody->value() != m_savedAuroraBody || m_auroraLights->value() != m_savedAuroraLights || m_auroraGrain->value() != m_savedAuroraGrain;
+    const bool decorationChanged = blurChanged || secondChanged || m_auroraBody->value() != m_savedAuroraBody || m_auroraLights->value() != m_savedAuroraLights || m_auroraAccentStrength->value() != m_savedAccentStrength
+        || m_auroraSecondStrength->value() != m_savedSecondStrength || m_auroraGrain->value() != m_savedAuroraGrain;
     m_savedAuroraGrain = m_auroraGrain->value();
     m_savedAuroraBody = m_auroraBody->value();
     m_savedAuroraLights = m_auroraLights->value();
+    m_savedAccentStrength = m_auroraAccentStrength->value();
+    m_savedSecondStrength = m_auroraSecondStrength->value();
     StyleConfigData::setAnimationsEnabled(m_animations->isChecked());
     StyleConfigData::setAnimationsDuration(animationDurations[qBound(0, m_animationSpeed->value(), 4)]);
     StyleConfigData::setStackedWidgetTransitionsEnabled(m_transitions->isChecked());
@@ -1228,12 +1241,15 @@ void StyleConfig::defaults()
     // the page shows the defaults, while the settings in memory go back to what is saved: compared with the defaults
     // themselves, the page matched them, said "nothing changed", and OK saved nothing (the old settings came back)
     const int savedGrain = m_savedAuroraGrain, savedBody = m_savedAuroraBody, savedLights = m_savedAuroraLights;
+    const int savedAccent = m_savedAccentStrength, savedSecond = m_savedSecondStrength;
     StyleConfigData::self()->setDefaults();
     load();
     StyleConfigData::self()->load();
     m_savedAuroraGrain = savedGrain;
     m_savedAuroraBody = savedBody;
     m_savedAuroraLights = savedLights;
+    m_savedAccentStrength = savedAccent;
+    m_savedSecondStrength = savedSecond;
     // the look stays the one chosen (a global theme sets it); everything about it goes back to its defaults
     m_blurStrength->setValue(15); // KWin's own default
     m_applyDecoration->setChecked(true);
@@ -1281,6 +1297,8 @@ void StyleConfig::updateChanged()
     m_auroraPanelValue->setText(QStringLiteral("%1 %").arg(m_auroraPanel->value()));
     m_auroraButtonValue->setText(QStringLiteral("%1 %").arg(m_auroraButton->value()));
     m_auroraLightsValue->setText(QStringLiteral("%1 %").arg(m_auroraLights->value()));
+    m_auroraAccentStrengthValue->setText(QStringLiteral("%1 %").arg(m_auroraAccentStrength->value()));
+    m_auroraSecondStrengthValue->setText(QStringLiteral("%1 %").arg(m_auroraSecondStrength->value()));
     m_auroraGrainValue->setText(QStringLiteral("%1 %").arg(m_auroraGrain->value()));
     m_auroraPlasmaPanelValue->setText(QStringLiteral("%1 %").arg(m_auroraPlasmaPanel->value()));
     m_blurStrengthValue->setText(QString::number(m_blurStrength->value()));
@@ -1310,6 +1328,7 @@ void StyleConfig::updateChanged()
         || m_auroraBody->value() != StyleConfigData::auroraBodyOpacity()
         || m_auroraSidebar->value() != (StyleConfigData::auroraSidebarOpacity() < 0 ? StyleConfigData::auroraBodyOpacity() : StyleConfigData::auroraSidebarOpacity()) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
         || m_auroraButton->value() != StyleConfigData::auroraButtonVeil() || m_auroraLights->value() != StyleConfigData::auroraLights()
+        || m_auroraAccentStrength->value() != StyleConfigData::auroraAccentStrength() || m_auroraSecondStrength->value() != StyleConfigData::auroraSecondStrength()
         || m_auroraGrain->value() != StyleConfigData::auroraGrain() || m_auroraPlasmaPanel->value() != StyleConfigData::auroraPlasmaPanel() || m_auroraFloatingPanel->isChecked() != StyleConfigData::auroraFloatingPanel() || m_auroraRing->currentIndex() != StyleConfigData::auroraRing() || m_auroraSecond != StyleConfigData::auroraSecondAccent() || m_auroraDim->isChecked() != StyleConfigData::auroraDimInactive() || m_auroraAccentRight->isChecked() != StyleConfigData::auroraAccentRight() || m_auroraFull->isChecked() != StyleConfigData::auroraFullSelection() || m_auroraCorners->isChecked() != StyleConfigData::auroraCornerLights() || m_accentTint->isChecked() != StyleConfigData::accentTint() || m_accentText->currentIndex() != StyleConfigData::accentText() || m_sidebarCompact->isChecked() != StyleConfigData::sidebarCompact() || m_sidebarFlush->isChecked() != StyleConfigData::sidebarFlush() || (m_aurora->isChecked() && m_auroraLight->isChecked() != ngCurrentAuroraLight())
         || m_blurStrength->value() != blurStrength() || m_textShadow->currentIndex() != StyleConfigData::textShadow()
         || m_animations->isChecked() != StyleConfigData::animationsEnabled() || m_animationSpeed->value() != animationIndex()
@@ -1345,6 +1364,8 @@ void StyleConfig::load()
     m_auroraPanel->setValue(StyleConfigData::auroraPanelVeil());
     m_auroraButton->setValue(StyleConfigData::auroraButtonVeil());
     m_auroraLights->setValue(StyleConfigData::auroraLights());
+    m_auroraAccentStrength->setValue(StyleConfigData::auroraAccentStrength());
+    m_auroraSecondStrength->setValue(StyleConfigData::auroraSecondStrength());
     m_auroraGrain->setValue(StyleConfigData::auroraGrain());
     m_auroraPlasmaPanel->setValue(StyleConfigData::auroraPlasmaPanel());
     m_auroraFloatingPanel->setChecked(StyleConfigData::auroraFloatingPanel());
@@ -1375,6 +1396,8 @@ void StyleConfig::load()
     m_blurStrength->setValue(blurStrength());
     m_savedAuroraBody = m_auroraBody->value();
     m_savedAuroraLights = m_auroraLights->value();
+    m_savedAccentStrength = m_auroraAccentStrength->value();
+    m_savedSecondStrength = m_auroraSecondStrength->value();
     m_animations->setChecked(StyleConfigData::animationsEnabled());
     m_animationSpeed->setValue(animationIndex());
     m_transitions->setChecked(StyleConfigData::stackedWidgetTransitionsEnabled());

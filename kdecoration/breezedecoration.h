@@ -89,6 +89,7 @@ public Q_SLOTS:
 
 private Q_SLOTS:
     void ngColoursChanged(int type, int arg);
+    void ngReadHighlight();
     void reconfigure();
     void recalculateBorders();
     void updateButtonsGeometry();
@@ -102,6 +103,9 @@ private:
     bool m_ngGlass = false;
     bool m_ngAurora = false; // Aurora is Glass pushed further: m_ngGlass is true as well
     int m_ngAuroraBody = 52;
+    qreal m_ngAccentStrength = 1.0, m_ngSecondStrength = 1.0; // AuroraAccentStrength, AuroraSecondStrength
+    QColor m_ngHighlight; // the accent as kdeglobals has it now (see ngReadHighlight); invalid: the window's palette
+    QColor ngHighlight() const;
     bool m_ngAuroraLight = false;
     qreal m_ngAuroraLights = 1.0;
     int m_ngAuroraGrain = 30;

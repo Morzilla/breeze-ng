@@ -596,7 +596,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
     // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
     // or darker than its title bar, which draws its lights anew every time)
-    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12")
+    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14")
                             .arg(pixels.width())
                             .arg(pixels.height())
                             .arg(dpr)
@@ -608,7 +608,9 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
                             .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
                             .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
                             .arg(StyleConfigData::auroraGrain())
-                            .arg(StyleConfigData::auroraBodyOpacity());
+                            .arg(StyleConfigData::auroraBodyOpacity())
+                            .arg(StyleConfigData::auroraAccentStrength())
+                            .arg(StyleConfigData::auroraSecondStrength());
     // (a few windows' worth: the cost is in KiB, 96 MiB at most; a window being resized fills it with sizes that are
     // dropped again, the oldest first)
     static QCache<QString, QPixmap> cache(96 * 1024);
@@ -718,9 +720,12 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         }
         return;
     }
-    light(accentRight ? windowRect.topRight() : windowRect.topLeft(), radius, accent, 0.52);
-    light(accentRight ? windowRect.topLeft() : windowRect.topRight(), radius * 0.8, second, 0.36);
-    light(accentRight ? windowRect.bottomLeft() : windowRect.bottomRight(), radius * 0.9, accent, 0.32);
+    // (each colour's own strength, AuroraAccentStrength and AuroraSecondStrength, over the strength of all the lights)
+    const qreal ofAccent = qBound(0, StyleConfigData::auroraAccentStrength(), 200) / 100.0;
+    const qreal ofSecond = qBound(0, StyleConfigData::auroraSecondStrength(), 200) / 100.0;
+    light(accentRight ? windowRect.topRight() : windowRect.topLeft(), radius, accent, 0.52 * ofAccent);
+    light(accentRight ? windowRect.topLeft() : windowRect.topRight(), radius * 0.8, second, 0.36 * ofSecond);
+    light(accentRight ? windowRect.bottomLeft() : windowRect.bottomRight(), radius * 0.9, accent, 0.32 * ofAccent);
     if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0) {
         painter->drawTiledPixmap(windowRect, ngGrainTile(grain), windowRect.topLeft());
     } // (the same grain at the same place at every repaint)

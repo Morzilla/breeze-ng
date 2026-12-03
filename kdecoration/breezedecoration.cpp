@@ -20,6 +20,7 @@
 #include <KDecoration3/ScaleHelpers>
 
 #include <KColorUtils>
+#include <KConfig>
 #include <KConfigGroup>
 #include <KPluginFactory>
 #include <KSharedConfig>
@@ -272,6 +273,7 @@ bool Decoration::init()
     connect(window(), &KDecoration3::DecoratedWindow::nextScaleChanged, this, &Decoration::updateScale);
     // breeze-ng: a new accent or scheme repaints the lights of the title bar
     connect(window(), &KDecoration3::DecoratedWindow::paletteChanged, this, [this] {
+        ngReadHighlight();
         update();
         updateShadow(); // (the shadow takes the accent)
     });
@@ -485,11 +487,35 @@ bool Decoration::ngAurora() const
 // (KConfigWatcher), and that one was seen not to come after a new accent: the lights of every title bar stayed in the
 // old hue, blue beside windows lit in orange, until the next login. A key written to kdeglobals and removed again,
 // each with a notification and from outside this process, is that notice. Once for all the windows.
+// The accent, read from the colour file itself. KWin hands the decorations a palette it rebuilds when that file
+// changes, and that palette was seen one change behind: after blue, green and then violet, the title bars were lit
+// in green, whatever notice KWin was sent. The file is parsed anew here every time (a plain KConfig of its own: no
+// shared copy, none of KConfig's kept global files), on every change of colours and of settings.
+void Decoration::ngReadHighlight()
+{
+    const KConfig globals(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+    const QColor now = globals.group(QStringLiteral("Colors:Selection")).readEntry("BackgroundNormal", QColor());
+    if (now != m_ngHighlight) {
+        m_ngHighlight = now;
+        update();
+        updateShadow();
+    }
+}
+
+QColor Decoration::ngHighlight() const
+{
+    // (no colours in the user's file: a scheme never applied with an accent. The palette then)
+    return m_ngHighlight.isValid() ? m_ngHighlight : window()->palette().color(QPalette::Active, QPalette::Highlight);
+}
+
 void Decoration::ngColoursChanged(int type, int)
 {
     if (type != 0) {
         return;
     }
+    // (each title bar: a moment after the notice, and once more when whoever changes the colours has surely done)
+    QTimer::singleShot(300, this, &Decoration::ngReadHighlight);
+    QTimer::singleShot(1500, this, &Decoration::ngReadHighlight);
     static QElapsedTimer last;
     if (last.isValid() && last.elapsed() < 3000) {
         return;
@@ -511,6 +537,8 @@ void Decoration::ngColoursChanged(int type, int)
 
 void Decoration::reconfigure()
 {
+    // (the accent as the colour file has it now; what follows repaints)
+    m_ngHighlight = KConfig(QStringLiteral("kdeglobals"), KConfig::SimpleConfig).group(QStringLiteral("Colors:Selection")).readEntry("BackgroundNormal", QColor());
     m_internalSettings = SettingsProvider::self()->internalSettings(this);
     m_ngGlass = ngGlass();
     m_ngAurora = ngAurora();
@@ -522,6 +550,8 @@ void Decoration::reconfigure()
         const auto common = config->group(QStringLiteral("Common"));
         m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
         m_ngAuroraLights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
+        m_ngAccentStrength = qBound(0, common.readEntry("AuroraAccentStrength", 100), 200) / 100.0;
+        m_ngSecondStrength = qBound(0, common.readEntry("AuroraSecondStrength", 100), 200) / 100.0;
         m_ngAuroraGrain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
         m_ngAuroraDim = common.readEntry("AuroraDimInactive", true);
         const QString secondAccent = common.readEntry("AuroraSecondAccent", QString());
@@ -816,7 +846,7 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
 {
     // the accent from the window's palette, which KWin updates when the scheme or the accent changes (KWin's own
     // application palette kept the accent of when it started: the title bar stayed in the old hue)
-    const QColor highlight = window()->palette().color(QPalette::Active, QPalette::Highlight);
+    const QColor highlight = ngHighlight();
     const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
     const qreal saturation = (highlight.hslSaturationF() < 0.15 ? highlight.hslSaturationF() : qBound(0.60, highlight.hslSaturationF() * 1.4, 0.95));
     const QColor accent = QColor::fromHslF(hue, saturation, (titleBarColor().lightnessF() < 0.5) ? 0.62 : 0.76); // luminous, as in the widget style
@@ -846,10 +876,10 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
     }
     const QPointF leftCentre(body.left(), body.top()), rightCentre(body.right(), body.top());
     if (m_ngAuroraCornerLights) { // (off in Breeze NG's settings: no lights in the window either)
-        light(m_ngAuroraAccentRight ? rightCentre : leftCentre, radius, accent, 0.52); // (the corners the widget style uses)
-        light(m_ngAuroraAccentRight ? leftCentre : rightCentre, radius * 0.8, second, 0.36);
+        light(m_ngAuroraAccentRight ? rightCentre : leftCentre, radius, accent, 0.52 * m_ngAccentStrength); // (the corners the widget style uses)
+        light(m_ngAuroraAccentRight ? leftCentre : rightCentre, radius * 0.8, second, 0.36 * m_ngSecondStrength);
         if (bottom) { // (the bloom at the bottom, as the widget style: only the side and bottom borders reach it)
-            light(m_ngAuroraAccentRight ? body.bottomLeft() : body.bottomRight(), radius * 0.9, accent, 0.32);
+            light(m_ngAuroraAccentRight ? body.bottomLeft() : body.bottomRight(), radius * 0.9, accent, 0.32 * m_ngAccentStrength);
         }
     }
     if (m_ngAuroraGrain > 0) {
@@ -1080,7 +1110,7 @@ QColor Decoration::ngShadowColor() const
     if (chosen != QColor(Qt::black)) {
         return chosen;
     }
-    const QColor highlight = window()->palette().color(QPalette::Active, QPalette::Highlight);
+    const QColor highlight = ngHighlight();
     if (highlight.hslSaturationF() < 0.15) {
         return chosen;
     }

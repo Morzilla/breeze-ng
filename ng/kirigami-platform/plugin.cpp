@@ -81,6 +81,7 @@ struct Look {
     bool lightGlass = false; // "Breeze NG Aurora Light"
     bool cornerLights = true; // AuroraCornerLights
     qreal lights = 1.0; // strength of the lights behind the window
+    qreal accentStrength = 1.0, secondStrength = 1.0; // each colour's own (AuroraAccentStrength, AuroraSecondStrength)
     int grain = 30; // the grain over them
     bool dim = true; // windows in the background dim their lights
     QColor second; // the second light, if the user chose its colour
@@ -392,6 +393,8 @@ Look readLook()
     look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 5), 40);
     look.lightGlass = lightGlass;
     look.lights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
+    look.accentStrength = qBound(0, common.readEntry("AuroraAccentStrength", 100), 200) / 100.0;
+    look.secondStrength = qBound(0, common.readEntry("AuroraSecondStrength", 100), 200) / 100.0;
     look.grain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
     look.dim = common.readEntry("AuroraDimInactive", true);
     look.fullSelection = common.readEntry("AuroraFullSelection", false);
@@ -505,9 +508,9 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
             painter->fillRect(rect, wash);
         }
         if (m_look.cornerLights) { // (the corners' lights off: the sheet, the wash and the grain only)
-            light(m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52); // (as the widget style)
-            light(m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36);
-            light(m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32);
+            light(m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52 * m_look.accentStrength); // (as the widget style)
+            light(m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36 * m_look.secondStrength);
+            light(m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength);
         }
     }
     if (m_look.grain > 0) {

@@ -81,6 +81,14 @@
     <entry name="AuroraLights" type="Int">
       <default>100</default>
     </entry>
+    <!-- Breeze NG Aurora: the strength (0-200 %) of the accent's lights and of the second colour's light, each on its
+         own; AuroraLights above is the strength of them all -->
+    <entry name="AuroraAccentStrength" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="AuroraSecondStrength" type="Int">
+      <default>100</default>
+    </entry>
     <!-- Breeze NG Aurora: the grain over the lights (0-100), against the bands of faint gradients on 6 bit panels -->
     <!-- Breeze NG Aurora: the colour of the second light (the top right corner), as #rrggbb; empty: a hue next to
          the accent's -->

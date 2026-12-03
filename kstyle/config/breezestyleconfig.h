@@ -102,6 +102,8 @@ private:
     QSlider *m_auroraPanel = nullptr;
     QSlider *m_auroraButton = nullptr;
     QSlider *m_auroraLights = nullptr;
+    QSlider *m_auroraAccentStrength = nullptr; // the accent's lights and the second light, each on its own
+    QSlider *m_auroraSecondStrength = nullptr;
     QSlider *m_blurStrength = nullptr;
     QSlider *m_auroraGrain = nullptr;
     QLabel *m_auroraGrainValue = nullptr;
@@ -114,6 +116,8 @@ private:
     QLabel *m_auroraPanelValue = nullptr;
     QLabel *m_auroraButtonValue = nullptr;
     QLabel *m_auroraLightsValue = nullptr;
+    QLabel *m_auroraAccentStrengthValue = nullptr;
+    QLabel *m_auroraSecondStrengthValue = nullptr;
     QLabel *m_blurStrengthValue = nullptr;
     QWidget *m_auroraGroup = nullptr;
     int m_savedAuroraBody = 52;
@@ -129,6 +133,7 @@ private:
     QString m_auroraSecond; // the second light's colour (#rrggbb), empty: next to the accent
     QList<QAbstractButton *> m_auroraSecondButtons;
     int m_savedAuroraLights = 100;
+    int m_savedAccentStrength = 100, m_savedSecondStrength = 100;
 
     // controls and animations
     QCheckBox *m_animations = nullptr;
