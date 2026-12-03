@@ -2389,6 +2389,32 @@ private:
                     return;
                 }
             }
+            if (!window && floats(owner) && look.aurora) {
+                // A menu of Qt Quick (the list of a select in System Settings, an application's own menus) was the
+                // scheme's solid view colour, nearly black on a dark scheme, with corners of 5: nothing like the menus
+                // of the widgets beside it (2026-12-03). It takes the sheet the widget style gives its menus, asked of
+                // the style so that there is one reckoning of it, and their corners.
+                QObject *menu = nullptr;
+                for (QObject *up = owner; up && !menu; up = up->parent()) {
+                    if (up->inherits("QQuickMenu")) {
+                        menu = up;
+                    }
+                }
+                QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+                QColor sheet;
+                if (menu && style && QMetaObject::invokeMethod(style, "ngMenuSheetColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, sheet)) && sheet.isValid()) {
+                    if (guard->backgroundColor() != sheet) {
+                        guard->setCustomBackgroundColor(sheet);
+                    }
+                    guard->setProperty("_breeze_ng_glass", 0);
+                    if (owner == menu) {
+                        if (auto *background = menu->property("background").value<QQuickItem *>(); background && background->property("radius").isValid()) {
+                            background->setProperty("radius", 12.0);
+                        }
+                    }
+                    return;
+                }
+            }
             if (!window && floats(owner)) {
                 if (guard->property("_breeze_ng_glass").toInt() != 0) {
                     guard->setCustomBackgroundColor();

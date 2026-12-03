@@ -11291,6 +11291,13 @@ void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const
     _helper->renderAuroraSideCard(painter, rect, palette);
 }
 
+QColor Breeze::Style::ngMenuSheetColour() const
+{
+    QColor sheet = _helper->menuSheet(QApplication::palette(), true, nullptr, true);
+    sheet.setAlpha(255); // (a menu of Qt Quick is an item of its window, with no blur of its own behind it)
+    return sheet;
+}
+
 void Breeze::Style::ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const
 {
     // the colour the button was told when its menu opened (see eventFilterNgMenu); before that, or for a button

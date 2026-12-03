@@ -78,6 +78,8 @@ public:
      * menu: a copy of them kept in the application went its own way at every change here. Over rect, inside the
      * painter's clip (the caller clips to the button's shape). */
     Q_INVOKABLE void ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const;
+    /** the colour of a menu's sheet, solid, for what draws its own menus (the Kirigami plugin, for Qt Quick's) */
+    Q_INVOKABLE QColor ngMenuSheetColour() const;
 
     //* constructor
     explicit Style();
