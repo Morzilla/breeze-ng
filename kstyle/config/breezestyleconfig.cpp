@@ -337,7 +337,7 @@ void notifyStyleChanged()
 // to the window decorations only on a change notification of the colour file (KConfigWatcher): seen without one
 // after a new accent, the lights of every title bar stayed in the old hue (blue beside a window lit in orange) until
 // the next login. A key written and removed again, both with a notification, is that notice.
-static void ngApplyColours(QObject *parent, const QString &program, const QStringList &arguments)
+static QProcess *ngApplyColours(QObject *parent, const QString &program, const QStringList &arguments)
 {
     auto *process = new QProcess(parent);
     QObject::connect(process, &QProcess::finished, process, [process] {
@@ -374,6 +374,7 @@ static void ngApplyColours(QObject *parent, const QString &program, const QStrin
     });
     QObject::connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
     process->start(program, arguments);
+    return process;
 }
 
 static bool ngCurrentAuroraLight()
@@ -813,10 +814,7 @@ QWidget *StyleConfig::pageLook()
             swatch->setIconSize(QSize(22, 22));
             const QString colour = QString::fromLatin1(hex);
             connect(swatch, &QToolButton::clicked, this, [this, colour] {
-                const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-                ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), colour, scheme});
-                m_accentTried = true; // (shown at once, kept at Apply: see ngPutAccentBack)
-                updateChanged();
+                tryAccent(colour); // (shown at once, kept at Apply)
             });
             row->addWidget(swatch);
         }
@@ -826,27 +824,14 @@ QWidget *StyleConfig::pageLook()
         connect(other, &QPushButton::clicked, this, [this] {
             const QColor picked = QColorDialog::getColor(palette().color(QPalette::Highlight), this, ngText("Accent colour", "Colore d'accento"));
             if (picked.isValid()) {
-                const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-                ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), picked.name(), scheme});
-                m_accentTried = true;
-                updateChanged();
+                tryAccent(picked.name());
             }
         });
         row->addSpacing(8);
         row->addWidget(other);
         auto *own = new QPushButton(ngText("The colour scheme's own", "Quello dello schema di colori"), w);
         connect(own, &QPushButton::clicked, this, [this] {
-            auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
-            auto general = config->group(QStringLiteral("General"));
-            const QString scheme = general.readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-            general.deleteEntry("AccentColor");
-            general.deleteEntry("LastUsedCustomAccentColor");
-            config->sync();
-            // applying another scheme and then this one again makes Plasma rebuild the colours without the accent
-            ngApplyColours(this, QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("plasma-apply-colorscheme BreezeDark >/dev/null 2>&1; plasma-apply-colorscheme \"$0\"")
-                                                              , scheme});
-            m_accentTried = true;
-            updateChanged();
+            tryAccent(QString()); // (the scheme's own colours)
         });
         row->addSpacing(8);
         row->addWidget(own);
@@ -936,10 +921,7 @@ QWidget *StyleConfig::pageLook()
         connect(vscode, &QPushButton::clicked, this, [this, pick] {
             pick(QStringLiteral("#8b9099"));
             m_auroraAccentRight->setChecked(true); // the blue on the right, the grey on the left
-            const QString scheme = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("General")).readEntry("ColorScheme", QStringLiteral("BreezeNG"));
-            ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), QStringLiteral("#0078d4"), scheme});
-            m_accentTried = true;
-            updateChanged();
+            tryAccent(QStringLiteral("#0078d4"));
         });
         row->addWidget(vscode);
         row->addStretch();
@@ -1442,14 +1424,20 @@ void StyleConfig::save()
         notifyStyleChanged();
     }
     // the accent and the second colour tried in the page are kept from here on
-    const bool newAccent = m_accentTried && ngSetAccent() != m_savedAccent;
+    // (what was tried, not what the colours' file says at this moment: the tool that writes it may still be at work.
+    // It is waited for, since the icons read the accent from that file)
+    settleAccent();
+    const bool newAccent = m_accentTried && m_triedAccent != m_savedAccent;
+    if (m_accentTried) {
+        m_savedAccent = m_triedAccent;
+    }
     m_accentTried = false;
-    m_savedAccent = ngSetAccent();
     m_savedSecond = m_auroraSecond;
-    // (the icons: when the tick changed, and when it stays on under a new accent)
-    if (m_iconAccent->isEnabled() && (m_iconAccent->isChecked() != m_savedIconAccent || (newAccent && m_savedIconAccent))) {
-        if (!ngTingeIcons(this, m_iconAccent->isChecked())) {
-            QMessageBox::warning(this, ngText("Icons", "Icone"), ngText("Some icons could not be written.", "Alcune icone non si sono potute scrivere."));
+    // (the icons: when the tick changed, when it stays on under a new accent, and when the last writing failed)
+    if (m_iconAccent->isEnabled() && (m_iconAccent->isChecked() != m_savedIconAccent || ((newAccent || m_iconsStale) && m_savedIconAccent))) {
+        m_iconsStale = !ngTingeIcons(this, m_iconAccent->isChecked());
+        if (m_iconsStale) {
+            QMessageBox::warning(this, ngText("Icons", "Icone"), ngText("Some icons could not be written. Apply again to retry.", "Alcune icone non si sono potute scrivere. Applica di nuovo per riprovare."));
         }
         m_savedIconAccent = ngIconsTinged();
         m_iconAccent->setChecked(m_savedIconAccent);
@@ -1506,11 +1494,53 @@ void StyleConfig::showEvent(QShowEvent *event)
 }
 
 //__________________________________________________________________
-// An accent or a second colour tried and not applied: back to the ones of before (Reset, Cancel, the page left)
-void StyleConfig::dropTrial()
+// The tool that writes an accent, at work or done: the next step waits for it, so that two of them never write the
+// colours in the wrong order (a restoration overtaken by the trial it undoes, a trial by a restoration)
+void StyleConfig::settleAccent()
 {
-    if (m_accentTried && ngSetAccent() != m_savedAccent) {
-        ngPutAccentBack(m_savedAccent);
+    if (m_accentProcess && m_accentProcess->state() != QProcess::NotRunning) {
+        m_accentProcess->waitForFinished(5000);
+    }
+}
+
+// accent: #rrggbb, or empty for the colour scheme's own colours
+QProcess *StyleConfig::applyAccent(const QString &accent)
+{
+    settleAccent();
+    auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    config->reparseConfiguration();
+    auto general = config->group(QStringLiteral("General"));
+    const QString scheme = general.readEntry("ColorScheme", QStringLiteral("BreezeNG"));
+    if (accent.isEmpty()) {
+        general.deleteEntry("AccentColor");
+        general.deleteEntry("LastUsedCustomAccentColor");
+        config->sync();
+        // applying another scheme and then this one again makes Plasma rebuild the colours without the accent
+        return ngApplyColours(this, QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("plasma-apply-colorscheme BreezeDark >/dev/null 2>&1; plasma-apply-colorscheme \"$0\""), scheme});
+    }
+    return ngApplyColours(this, QStringLiteral("plasma-apply-colorscheme"), {QStringLiteral("--accent-color"), accent, scheme});
+}
+
+// An accent picked in the page: shown at once on the whole desktop (there is no other way to show it), kept at Apply
+void StyleConfig::tryAccent(const QString &accent)
+{
+    m_accentProcess = applyAccent(accent);
+    m_triedAccent = accent;
+    m_accentTried = true;
+    updateChanged();
+}
+
+// An accent or a second colour tried and not applied: back to the ones of before (Reset, Cancel, the page left).
+// leaving: the page is going, and the tool is started on its own (it would die with the page).
+void StyleConfig::dropTrial(bool leaving)
+{
+    if (m_accentTried && m_triedAccent != m_savedAccent) {
+        if (leaving) {
+            settleAccent();
+            ngPutAccentBack(m_savedAccent);
+        } else {
+            m_accentProcess = applyAccent(m_savedAccent);
+        }
     }
     m_accentTried = false;
     if (StyleConfigData::auroraSecondAccent() != m_savedSecond) {
@@ -1526,16 +1556,20 @@ void StyleConfig::dropTrial()
 
 StyleConfig::~StyleConfig()
 {
-    dropTrial();
+    dropTrial(true);
 }
 
 void StyleConfig::reset()
 {
-    dropTrial();
+    // (the accent last applied stays the one to go back to: load() would take the colours' file as it is now, which
+    // may still hold the accent that was on trial, the tool that puts the old one back being at work)
+    const QString applied = m_savedAccent;
+    dropTrial(false);
     // reparse configuration
     StyleConfigData::self()->load();
 
     load();
+    m_savedAccent = applied;
 }
 
 //__________________________________________________________________
@@ -1594,7 +1628,7 @@ void StyleConfig::updateChanged()
         || m_shadowStrength->value() != StyleConfigData::shadowStrength() || m_dockFrame->isChecked() != StyleConfigData::dockWidgetDrawFrame()
         || m_sideFrame->isChecked() != StyleConfigData::sidePanelDrawFrame() || m_branchLines->isChecked() != StyleConfigData::viewDrawTreeBranchLines()
         || m_strongFocus->isChecked() != StyleConfigData::menuItemDrawStrongFocus() || m_splitterProxy->isChecked() != StyleConfigData::splitterProxyEnabled()
-        || (m_iconAccent->isEnabled() && m_iconAccent->isChecked() != m_savedIconAccent) || m_accentTried || m_auroraSecond != m_savedSecond;
+        || (m_iconAccent->isEnabled() && m_iconAccent->isChecked() != m_savedIconAccent) || m_accentTried || m_iconsStale || m_auroraSecond != m_savedSecond;
     Q_EMIT changed(modified);
 }
 

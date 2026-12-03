@@ -592,6 +592,31 @@ void Helper::auroraHelperGone(const Helper *helper)
     s_auroraHelpers.remove(helper);
 }
 
+// What a kept picture of the lights depends on: its size, the colours and every setting that renderAuroraLightsNow reads
+static QString ngLightsKey(const QSize &pixels, qreal dpr, const QPalette &palette, bool dark, bool active, const QColor &under)
+{
+    const bool dimmed = !active && StyleConfigData::auroraDimInactive();
+    // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
+    // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
+    // or darker than its title bar, which draws its lights anew every time)
+    return QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14 %15")
+        .arg(pixels.width())
+        .arg(pixels.height())
+        .arg(dpr)
+        .arg(palette.color(QPalette::Active, QPalette::Highlight).rgba(), 0, 16)
+        .arg(dark ? 1 : 0)
+        .arg(dimmed ? 1 : 0)
+        .arg(StyleConfigData::auroraLights())
+        .arg(StyleConfigData::auroraSecondAccent())
+        .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
+        .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
+        .arg(StyleConfigData::auroraGrain())
+        .arg(StyleConfigData::auroraBodyOpacity())
+        .arg(StyleConfigData::auroraAccentStrength())
+        .arg(StyleConfigData::auroraSecondStrength())
+        .arg(under.isValid() ? under.rgba() : 0u, 0, 16); // (the picture is made for the sheet it is laid on)
+}
+
 void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under) const
 {
     // The lights are three radial gradients, a wash and a grain over the whole window: computed pixel by pixel, the
@@ -607,26 +632,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         }
         return;
     }
-    const bool dimmed = !active && StyleConfigData::auroraDimInactive();
-    // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
-    // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
-    // or darker than its title bar, which draws its lights anew every time)
-    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14 %15")
-                            .arg(pixels.width())
-                            .arg(pixels.height())
-                            .arg(dpr)
-                            .arg(palette.color(QPalette::Active, QPalette::Highlight).rgba(), 0, 16)
-                            .arg(isDark(palette) ? 1 : 0)
-                            .arg(dimmed ? 1 : 0)
-                            .arg(StyleConfigData::auroraLights())
-                            .arg(StyleConfigData::auroraSecondAccent())
-                            .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
-                            .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
-                            .arg(StyleConfigData::auroraGrain())
-                            .arg(StyleConfigData::auroraBodyOpacity())
-                            .arg(StyleConfigData::auroraAccentStrength())
-                            .arg(StyleConfigData::auroraSecondStrength())
-                            .arg(under.isValid() ? under.rgba() : 0u, 0, 16); // (the picture is made for the sheet it is laid on)
+    const QString key = ngLightsKey(pixels, dpr, palette, isDark(palette), active, under);
     // (a few windows' worth: the cost is in KiB, 96 MiB at most; a window being resized fills it with sizes that are
     // dropped again, the oldest first)
     static QCache<QString, QPixmap> cache(96 * 1024);
@@ -667,6 +673,12 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
             if (!wanted.helper || !s_auroraHelpers.contains(wanted.helper) || cache.contains(wanted.key)) {
                 return; // (the style was replaced meanwhile, or the picture is there)
             }
+            // (the settings may have changed while this waited: the picture would be made with the new ones and kept
+            // under the key of the old, and come back, wrong, when they are set again. The next paint asks anew)
+            if (ngLightsKey(wanted.pixels, wanted.dpr, wanted.palette, wanted.helper->isDark(wanted.palette), wanted.active, wanted.under) != wanted.key
+                || StyleConfigData::auroraLights() <= 0) {
+                return;
+            }
             auto *picture = new QPixmap(wanted.pixels);
             picture->setDevicePixelRatio(wanted.dpr);
             picture->fill(Qt::transparent);
@@ -681,7 +693,10 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
             // it, a second or two later)
             const auto windows = QApplication::topLevelWidgets();
             for (QWidget *window : windows) {
-                if (window->isVisible() && window->property("_breeze_ng_glass").toBool()) {
+                // (only the windows this picture is for, by their size: a repaint of every glass window made one
+                // whose picture had just been dropped from the cache ask for it again, whose arrival dropped this
+                // one: two windows too large for the cache together would have gone on repainting each other)
+                if (window->isVisible() && window->property("_breeze_ng_glass").toBool() && (QSizeF(window->size()) * wanted.dpr).toSize() == wanted.pixels) {
                     window->update();
                 }
             }

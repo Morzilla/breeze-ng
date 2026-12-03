@@ -20,6 +20,7 @@
 #include <QPaintDevice>
 #include <QPainter>
 #include <QRgba64>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -102,7 +103,7 @@ inline void paintAuroraLights(QPainter *painter, const QRectF &rect, const QColo
     for (const AuroraLight &light : lights) {
         if (light.radius > 0 && light.alpha > 0) {
             spots.push_back({float(light.centre.x() - rect.left()), float(light.centre.y() - rect.top()), float(light.radius * light.radius), float(1.0 / light.radius),
-                             float(qMin(1.0, light.alpha)), float(light.colour.redF()), float(light.colour.greenF()), float(light.colour.blueF())});
+                             float(light.alpha), float(light.colour.redF()), float(light.colour.greenF()), float(light.colour.blueF())});
         }
     }
     const qint8 *specks = grain > 0 ? auroraGrainValues(grain) : nullptr;
@@ -123,7 +124,9 @@ inline void paintAuroraLights(QPainter *painter, const QRectF &rect, const QColo
                     continue;
                 }
                 const float t = std::sqrt(d2) * spot.perRadius;
-                const float a = t < 0.45f ? spot.alpha * (1.0f - 1.2f * t) : spot.alpha * 0.46f * (1.0f - t) / 0.55f, k = 1.0f - a;
+                // (capped after the falloff, as the stops of the gradient this replaces were: a light stronger than
+                // full at its centre stays full further out, it is not the same light scaled down)
+                const float a = std::min(1.0f, t < 0.45f ? spot.alpha * (1.0f - 1.2f * t) : spot.alpha * 0.46f * (1.0f - t) / 0.55f), k = 1.0f - a;
                 red = spot.red * a + k * red;
                 green = spot.green * a + k * green;
                 blue = spot.blue * a + k * blue;
