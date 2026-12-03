@@ -10319,6 +10319,14 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 // stood one pixel out on both sides)
                 const QRectF r = QRectF(option->rect).adjusted(1, 0, -1, 0);
                 const qreal radius = qMin(r.height() / 2.0, 17.0);
+                // (which side the list is on: "bottom", the list under the select; "top", turned upwards above it)
+                QString side = option->styleObject->property("_breeze_ng_joined").toString();
+                if (side.isEmpty() && quickControl) {
+                    side = quickControl->property("_breeze_ng_joined").toString();
+                }
+                if (side.isEmpty() && option->styleObject->parent()) {
+                    side = option->styleObject->parent()->property("_breeze_ng_joined").toString();
+                }
                 QPainterPath shape;
                 shape.moveTo(r.left(), r.bottom() + 1);
                 shape.lineTo(r.left(), r.top() + radius);
@@ -10329,6 +10337,12 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 shape.arcTo(QRectF(r.right() - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
                 shape.lineTo(r.right(), r.bottom() + 1);
                 shape.closeSubpath();
+                if (side == QLatin1String("top")) { // (the same shape upside down: a square top on the list, a round foot)
+                    QTransform flip;
+                    flip.translate(0, r.top() + r.bottom());
+                    flip.scale(1, -1);
+                    shape = flip.map(shape);
+                }
                 painter->fillPath(shape, ngMenuSheetColour());
                 painter->restore();
             } else

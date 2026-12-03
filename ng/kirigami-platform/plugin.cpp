@@ -2431,10 +2431,15 @@ private:
                                 auto *face = box->property("background").value<QQuickItem *>();
                                 const bool open = list->property("visible").toBool();
                                 const bool under = open && qAbs(list->property("x").toReal()) < 1.0 && qAbs(list->property("y").toReal() - box->property("height").toReal()) < 1.5;
+                                // (or right above it: a select near the bottom of its window, as the microphone's in
+                                // System Settings' Sound page, has its list turned upwards; 2026-12-03)
+                                const bool above = open && !under && qAbs(list->property("x").toReal()) < 1.0
+                                    && qAbs(list->property("y").toReal() + list->property("height").toReal()) < 1.5;
+                                const bool joined = under || above;
                                 if (background) {
                                     // (a list narrower than its select is made as wide: its foot hung out over the list)
                                     const qreal boxWidth = box->property("width").toReal();
-                                    if (under && list->property("width").toReal() < boxWidth) {
+                                    if (joined && list->property("width").toReal() < boxWidth) {
                                         list->setProperty("width", boxWidth);
                                     }
                                     const qreal past = list->property("width").toReal() - boxWidth; // how far the list runs past the select
@@ -2443,12 +2448,14 @@ private:
                                     // through their own objects, a dotted name was not written)
                                     if (QObject *corners = background->property("corners").value<QObject *>()) {
                                         corners->setProperty("topLeftRadius", under ? 0.0 : -1.0);
+                                        corners->setProperty("bottomLeftRadius", above ? 0.0 : -1.0);
+                                        corners->setProperty("bottomRightRadius", above ? qBound(0.0, past, 12.0) : -1.0);
                                         // (a few pixels past the select: a corner as round as the step is wide; a whole
                                         // corner of 12 on a step of 4 stood up as a small ear, 2026-12-03)
                                         corners->setProperty("topRightRadius", under ? qBound(0.0, past, 12.0) : -1.0);
                                     }
                                     if (QObject *border = background->property("border").value<QObject *>()) {
-                                        border->setProperty("width", under ? 0.0 : 1.0);
+                                        border->setProperty("width", joined ? 0.0 : 1.0);
                                     }
                                     // (its shadow kept off the select: pushed down by its own size, it no longer rises above
                                     // the list's top, where it lay over the foot of the select as a dark line)
@@ -2456,22 +2463,23 @@ private:
                                     // it as a broken lower edge, with a dark notch where a control of the next row was;
                                     // and above its top it lay over the select's foot as a dark line)
                                     if (QObject *shadow = background->property("shadow").value<QObject *>()) {
-                                        shadow->setProperty("size", under ? 0.0 : 8.0);
+                                        shadow->setProperty("size", joined ? 0.0 : 8.0);
                                         shadow->setProperty("yOffset", 2.0);
                                     }
                                     // (the list's sheet is drawn with soft edges, half a pixel outside its rectangle, and
                                     // stood a pixel out beyond the select's sides on both ends, measured: a pixel in from
                                     // each side, the two sides meet; the select's are softened to match, see the style)
-                                    list->setProperty("leftInset", under ? 1.0 : 0.0);
-                                    list->setProperty("rightInset", under ? 1.0 : 0.0);
+                                    list->setProperty("leftInset", joined ? 1.0 : 0.0);
+                                    list->setProperty("rightInset", joined ? 1.0 : 0.0);
                                     if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_JOIN")) {
                                         qWarning("NGJOIN under %d open %d list x %.1f y %.1f w %.1f past %.1f | box h %.1f", int(under), int(open), list->property("x").toReal(), list->property("y").toReal(),
                                                  list->property("width").toReal(), past, box->property("height").toReal());
                                     }
                                 }
-                                box->setProperty("_breeze_ng_joined", under ? QVariant(QStringLiteral("bottom")) : QVariant());
+                                const QVariant mark = under ? QVariant(QStringLiteral("bottom")) : above ? QVariant(QStringLiteral("top")) : QVariant();
+                                box->setProperty("_breeze_ng_joined", mark);
                                 if (face) {
-                                    face->setProperty("_breeze_ng_joined", under ? QVariant(QStringLiteral("bottom")) : QVariant());
+                                    face->setProperty("_breeze_ng_joined", mark);
                                     QMetaObject::invokeMethod(face, "updateItem");
                                     face->update();
                                 }
