@@ -11214,6 +11214,20 @@ void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const
     _helper->renderAuroraSideCard(painter, rect, palette);
 }
 
+void Breeze::Style::ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const
+{
+    // the colour the button was told when its menu opened (see eventFilterNgMenu); before that, or for a button
+    // nobody told, the one a joined menu would have now
+    QColor sheet = button ? button->property("_breeze_ng_joined_bg").value<QColor>() : QColor();
+    if (!sheet.isValid()) {
+        sheet = _helper->menuSheet(button ? button->palette() : QApplication::palette(), true, nullptr, true);
+    }
+    painter->fillRect(rect, sheet);
+    QPainterPath shape;
+    shape.addRect(rect);
+    _helper->joinedGrain(painter, shape);
+}
+
 void Breeze::Style::ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const
 {
     _helper->renderAuroraSideCard(painter, rect, palette, StyleConfigData::sidebarFlush() ? Qt::Edges(edges) : Qt::Edges());
