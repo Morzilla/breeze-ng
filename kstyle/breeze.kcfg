@@ -89,9 +89,10 @@
     <entry name="AuroraSecondStrength" type="Int">
       <default>100</default>
     </entry>
-    <!-- Breeze NG Aurora: how much of the accent is in the menus' sheet (0-60 %) -->
+    <!-- Breeze NG Aurora: how much of the accent is in the menus' sheet (0-60 %). 30 since the evening of 2026-12-03:
+         at 12 a menu still read as grey -->
     <entry name="AuroraMenuAccent" type="Int">
-      <default>12</default>
+      <default>30</default>
     </entry>
     <!-- Breeze NG Aurora: the grain over the lights (0-100), against the bands of faint gradients on 6 bit panels -->
     <!-- Breeze NG Aurora: the colour of the second light (the top right corner), as #rrggbb; empty: a hue next to
