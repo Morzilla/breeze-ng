@@ -2321,6 +2321,25 @@ private:
                     if (itemWindow) {
                         textShadows(itemWindow, look);
                     }
+                    // A text field is a pill since 2026-12-03 (the widget style draws it, Helper::renderAuroraPillField). The
+                    // style gives a field of widgets room for its round ends; Qt Quick's TextField has its own padding,
+                    // 6 px, and its text stood on the curve. Twice that, where the field still has the plain padding
+                    // (a search field with an icon inside sets its own, and keeps it)
+                    if (look.aurora && item->inherits("QQuickTextField") && !item->property("_breeze_ng_pill").toBool()) {
+                        item->setProperty("_breeze_ng_pill", true);
+                        QPointer<QQuickItem> field(item);
+                        QTimer::singleShot(0, item, [field] {
+                            if (!field) {
+                                return;
+                            }
+                            for (const char *name : {"leftPadding", "rightPadding"}) {
+                                QQmlProperty padding(field, QString::fromLatin1(name));
+                                if (qFuzzyCompare(padding.read().toReal(), 6.0)) {
+                                    padding.write(12.0);
+                                }
+                            }
+                        });
+                    }
                     // (debugging: the coloured items of a view inside a window of widgets too, once per view)
                     if (itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow") && qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_QUICK")) {
                         static QSet<const QObject *> dumped;

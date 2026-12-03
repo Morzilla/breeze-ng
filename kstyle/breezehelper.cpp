@@ -1404,6 +1404,51 @@ void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
+// Breeze NG Aurora, the fields of 2026-12-03 (asked for after a mock-up, "B: pills"). A text field was a dark slot, a
+// select a grey slab, a number a slot with two small arrows one over the other: three kinds of thing in one form, none
+// of them like the pills of the bars. Now one material for the three: a pill of veil (dark: a breath of white; light:
+// frost with a hairline), a ring of the accent when it has the focus.
+void Helper::renderAuroraPillField(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool hovered, bool focus, const QColor &ring) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const bool dark = isDark(palette);
+    const qreal radius = rect.height() / 2.0;
+    QColor ground = dark ? alphaColor(ink(palette), hovered ? 0.14 : 0.09) : QColor(255, 255, 255, hovered ? 224 : 178);
+    if (!enabled) {
+        ground.setAlphaF(ground.alphaF() * 0.45);
+    }
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(ground);
+    painter->drawRoundedRect(rect, radius, radius);
+    painter->setBrush(Qt::NoBrush);
+    if (!dark) { // (frost on a light glass has no edge of its own: a hairline says where the field ends)
+        painter->setPen(QPen(alphaColor(ink(palette), enabled ? 0.10 : 0.06), 1.0));
+        painter->drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
+    }
+    if (enabled && (focus || ring.isValid())) {
+        painter->setPen(QPen(ring.isValid() ? ring : auroraAccent(palette, 1.0), 2.0));
+        painter->drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), radius - 1.0, radius - 1.0);
+    }
+    painter->restore();
+}
+
+QColor Helper::renderAuroraPillButton(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool filled) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const bool dark = isDark(palette);
+    QColor ground = filled && enabled ? auroraAccent(palette, 1.0) : alphaColor(ink(palette), enabled ? 0.10 : 0.05);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(ground);
+    painter->drawEllipse(rect);
+    painter->restore();
+    if (filled && enabled) { // (the accent is a light colour on a dark scheme, a deep one on a light scheme)
+        return dark ? QColor(16, 20, 28) : QColor(255, 255, 255);
+    }
+    return alphaColor(ink(palette), enabled ? 0.85 : 0.35);
+}
+
 void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline) const
 {
     painter->setRenderHint(QPainter::Antialiasing);

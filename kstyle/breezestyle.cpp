@@ -3949,7 +3949,8 @@ QRect Style::lineEditContentsRect(const QStyleOption *option, const QWidget *wid
     // take out margins if there is enough room
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
     if (rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-        return insideMargin(rect, frameWidth);
+        // (Aurora: the field is a pill, its text keeps clear of the round ends)
+        return _helper->isAurora() ? insideMargin(rect, frameWidth).adjusted(Metrics::NgPillInset, 0, -Metrics::NgPillInset, 0) : insideMargin(rect, frameWidth);
     } else {
         return rect;
     }
@@ -4715,6 +4716,11 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         if (!flat && rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
             labelRect.adjust(frameWidth, frameWidth, 0, -frameWidth);
         }
+        // (Aurora: the select is a pill, its text keeps clear of the round end as a text field's does. Not when it
+        // can be typed into: the field inside it brings its own distance)
+        if (_helper->isAurora() && !flat && !editable) {
+            labelRect.adjust(Metrics::NgPillInset, 0, 0, 0);
+        }
 
         return visualRect(option, labelRect);
     }
@@ -4745,6 +4751,12 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 
     case SC_SpinBoxUp:
     case SC_SpinBoxDown: {
+        // (Aurora: the field is a pill with two round buttons, less at its left end and more at its right one)
+        if (_helper->isAurora() && !flat && rect.height() >= 26) {
+            const int side = qMin(26, rect.height() - 8);
+            const int y = rect.top() + (rect.height() - side) / 2;
+            return visualRect(option, subControl == SC_SpinBoxDown ? QRect(rect.left() + 4, y, side, side) : QRect(rect.right() - 3 - side, y, side, side));
+        }
         // take out frame width
         if (!flat && rect.height() >= 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth) {
             rect = insideMargin(rect, Metrics::Frame_FrameWidth);
@@ -4765,6 +4777,13 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 
     case SC_SpinBoxEditField: {
         const bool showButtons = spinBoxOption->buttonSymbols != QAbstractSpinBox::NoButtons;
+        if (_helper->isAurora() && !flat && rect.height() >= 26) {
+            // (between the two buttons; without them, clear of the round ends)
+            const int side = showButtons ? qMin(26, rect.height() - 8) + 8 : int(Metrics::NgPillInset) + 6;
+            const int frame(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
+            const int v = rect.height() >= option->fontMetrics.height() + 2 * frame ? frame : 0;
+            return visualRect(option, rect.adjusted(side, v, -side, -v));
+        }
 
         QRect labelRect = rect;
         if (showButtons) {
@@ -5051,7 +5070,8 @@ QSize Style::lineEditSizeFromContents(const QStyleOption *option, const QSize &c
 
     const bool flat(frameOption->lineWidth == 0);
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    return flat ? contentsSize : expandSize(contentsSize, frameWidth);
+    // (Aurora: room for the text's distance from the pill's round ends, see lineEditContentsRect)
+    return flat ? contentsSize : expandSize(contentsSize, frameWidth) + QSize(_helper->isAurora() ? 2 * Metrics::NgPillInset : 0, 0);
 }
 
 //______________________________________________________________
@@ -5107,6 +5127,10 @@ QSize Style::spinBoxSizeFromContents(const QStyleOption *option, const QSize &co
     const bool showButtons = spinBoxOption->buttonSymbols != QAbstractSpinBox::NoButtons;
     if (showButtons) {
         size.rwidth() += Metrics::SpinBox_ArrowButtonWidth;
+    }
+    if (_helper->isAurora() && !flat) {
+        // (two round buttons, one at each end, in place of the one column of arrows; or the pill's round ends)
+        size.rwidth() += showButtons ? 2 * 34 - Metrics::SpinBox_ArrowButtonWidth - 2 * frameWidth : 2 * Metrics::NgPillInset;
     }
 
     return size;
@@ -5848,6 +5872,13 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         // (2026-12-01, asked for: on a dark scheme the path is a field as every other, the dark slot with its hairline
         // and the shade inside its top edge. On the panels' card, beside the search field of the same row, it read as
         // another kind of thing. Light schemes keep the white sheet, which the search beside it shares: see barField)
+        if (_helper->isAurora()) {
+            // (2026-12-03: every field of Aurora is a pill, see Helper::renderAuroraPillField. The location bar's path
+            // too, which was already one on light schemes)
+            const bool wrong = hasHighlightNeutral(widget, option, mouseOver, hasFocus);
+            _helper->renderAuroraPillField(painter, rect, palette, enabled, mouseOver, hasFocus, wrong ? _helper->neutralText(palette) : QColor());
+            return true;
+        }
         const bool pathPill = locationBar && _helper->isAurora() && !_helper->isDark(palette);
         if (pathPill) {
             // (light: white that lets a little of the blurred glass through, lighter than a field's 97 %; the
@@ -10272,7 +10303,13 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
             stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
-            _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+            // (Aurora: a pill, as every field. With its list open and joined to it, the shape that goes on into the list)
+            if (_helper->isAurora() && !flat && !(widget && widget->property("_breeze_ng_joined").isValid())) {
+                _helper->renderAuroraPillField(painter, option->rect, option->palette, enabled, hovered || down || checked, visualFocus,
+                                               hasNeutralHighlight ? _helper->neutralText(option->palette) : QColor());
+            } else {
+                _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+            }
         }
     }
 
@@ -10281,9 +10318,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
         // detect empty comboboxes, different procedure between QWidgets and QQuickItems
         bool empty = true;
         if (isQtQuickControl(option, widget)) {
-            bool ok;
-            const int count = option->styleObject->property("count").toInt(&ok);
-            empty = !ok || count <= 0;
+            // (a select that does not say how many entries it has is not an empty one: the style item of Qt Quick's
+            // ComboBox has no such property, and every select of System Settings had the dimmed arrow of an empty list)
+            const QVariant count = option->styleObject->property("count");
+            empty = count.isValid() && count.toInt() <= 0;
         } else {
             const auto comboBox = qobject_cast<const QComboBox *>(widget);
             empty = comboBox && !comboBox->count();
@@ -10332,6 +10370,14 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
         // arrow rect
         auto arrowRect(subControlRect(CC_ComboBox, option, SC_ComboBoxArrow, widget));
+
+        // (Aurora: the arrow in a disc of the accent, the select's own mark among the pills)
+        if (_helper->isAurora() && !flat && option->rect.height() >= 26) {
+            const qreal side = qMin<qreal>(24.0, option->rect.height() - 8.0);
+            QRectF disc(0, 0, side, side);
+            disc.moveCenter(QRectF(arrowRect).center());
+            arrowColor = _helper->renderAuroraPillButton(painter, disc, option->palette, enabled && !empty, true);
+        }
 
         // render
         _helper->renderArrow(painter, arrowRect, arrowColor, ArrowDown);
@@ -10857,6 +10903,23 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
 
     // arrow rect
     const auto arrowRect(subControlRect(CC_SpinBox, option, subControl, widget));
+
+    if (_helper->isAurora() && option->frame && option->rect.height() >= 26) {
+        // (Aurora: a round button with a minus or a plus; under the pointer it fills with the accent)
+        const QColor glyph = _helper->renderAuroraPillButton(painter, QRectF(arrowRect), palette, enabled, subControlHover);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        QPen pen(glyph, 1.7);
+        pen.setCapStyle(Qt::RoundCap);
+        painter->setPen(pen);
+        const QPointF c = QRectF(arrowRect).center();
+        painter->drawLine(c + QPointF(-4.0, 0), c + QPointF(4.0, 0));
+        if (subControl == SC_SpinBoxUp) {
+            painter->drawLine(c + QPointF(0, -4.0), c + QPointF(0, 4.0));
+        }
+        painter->restore();
+        return;
+    }
 
     // render
     _helper->renderArrow(painter, arrowRect, color, orientation);

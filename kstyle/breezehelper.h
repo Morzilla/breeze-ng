@@ -440,6 +440,11 @@ public:
 
     //* generic arrow
     void renderArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
+    /** Breeze NG Aurora: the ground of a field (text, select, number): a pill. ring: another colour for the focus ring
+     * (a field marked as wrong), invalid for the accent */
+    void renderAuroraPillField(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool hovered, bool focus, const QColor &ring = QColor()) const;
+    /** the round button inside such a pill (a select's arrow, a number's minus and plus); filled: in the accent. Returns the colour for its glyph */
+    QColor renderAuroraPillButton(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool filled) const;
 
     //* generic button (for mdi decorations, tabs and dock widgets)
     void renderDecorationButton(QPainter *, const QRectF &, const QColor &, ButtonType, bool inverted) const;

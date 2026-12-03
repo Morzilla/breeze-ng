@@ -48,6 +48,8 @@ struct Metrics {
 
     // line editors
     static constexpr int LineEdit_FrameWidth = 7; // Breeze NG
+    // Breeze NG Aurora: how far the text of a pill-shaped field stays from its round ends, beyond the frame
+    static constexpr int NgPillInset = 6;
 
     // menu items
     static constexpr int Menu_FrameWidth = 6; // Breeze NG: room around the items
