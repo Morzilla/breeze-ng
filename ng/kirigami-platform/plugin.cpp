@@ -2452,13 +2452,18 @@ private:
                                     }
                                     // (its shadow kept off the select: pushed down by its own size, it no longer rises above
                                     // the list's top, where it lay over the foot of the select as a dark line)
-                                    // (pushed by 8, a band of 8 under the list read as a second shape behind it: a
-                                    // shorter, fainter shadow, still never above the list's top)
+                                    // (no shadow on a list joined to its select: what lies under the list showed through
+                                    // it as a broken lower edge, with a dark notch where a control of the next row was;
+                                    // and above its top it lay over the select's foot as a dark line)
                                     if (QObject *shadow = background->property("shadow").value<QObject *>()) {
-                                        shadow->setProperty("yOffset", under ? 5.0 : 2.0);
-                                        shadow->setProperty("size", under ? 5.0 : 8.0);
-                                        shadow->setProperty("color", under ? QColor(0, 0, 0, 56) : QColor(0, 0, 0, 77));
+                                        shadow->setProperty("size", under ? 0.0 : 8.0);
+                                        shadow->setProperty("yOffset", 2.0);
                                     }
+                                    // (the list's sheet is drawn with soft edges, half a pixel outside its rectangle, and
+                                    // stood a pixel out beyond the select's sides on both ends, measured: a pixel in from
+                                    // each side, the two sides meet; the select's are softened to match, see the style)
+                                    list->setProperty("leftInset", under ? 1.0 : 0.0);
+                                    list->setProperty("rightInset", under ? 1.0 : 0.0);
                                     if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_JOIN")) {
                                         qWarning("NGJOIN under %d open %d list x %.1f y %.1f w %.1f past %.1f | box h %.1f", int(under), int(open), list->property("x").toReal(), list->property("y").toReal(),
                                                  list->property("width").toReal(), past, box->property("height").toReal());
