@@ -495,13 +495,18 @@ void Decoration::ngColoursChanged(int type, int)
         return;
     }
     last.start();
-    // (a moment later: whoever changed the colours is still writing them)
-    QTimer::singleShot(800, qApp, [] {
+    // (a moment later: whoever changed the colours is still writing them. KWin's own configuration, which holds the
+    // colours it builds the palette from, is read again first: with the notice alone the palette came from what had
+    // been read before, one colour behind)
+    auto notice = [] {
+        KSharedConfig::openConfig()->reparseConfiguration();
         QProcess::startDetached(QStringLiteral("sh"),
                                 {QStringLiteral("-c"),
                                  QStringLiteral("kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied 1 && "
                                                 "kwriteconfig6 --notify --file kdeglobals --group General --key BreezeNGColoursApplied --delete")});
-    });
+    };
+    QTimer::singleShot(800, qApp, notice);
+    QTimer::singleShot(2500, qApp, notice);
 }
 
 void Decoration::reconfigure()

@@ -173,13 +173,21 @@ static void ngApplyColours(QObject *parent, const QString &program, const QStrin
 {
     auto *process = new QProcess(parent);
     QObject::connect(process, &QProcess::finished, process, [process] {
-        auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
-        config->reparseConfiguration();
-        auto general = config->group(QStringLiteral("General"));
-        general.writeEntry("BreezeNGColoursApplied", true, KConfig::Notify);
-        config->sync();
-        general.deleteEntry("BreezeNGColoursApplied", KConfig::Notify);
-        config->sync();
+        auto notice = [] {
+            auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+            config->reparseConfiguration();
+            auto general = config->group(QStringLiteral("General"));
+            general.writeEntry("BreezeNGColoursApplied", true, KConfig::Notify);
+            config->sync();
+            general.deleteEntry("BreezeNGColoursApplied", KConfig::Notify);
+            config->sync();
+        };
+        // (KWin first reads its configuration again, then gets the notice, and once more a little later: with the
+        // notice alone it rebuilt the palette from what it had read before, one colour behind, and a colour had to be
+        // clicked twice to show in the title bars)
+        reloadKWin();
+        QTimer::singleShot(500, qApp, notice);
+        QTimer::singleShot(2000, qApp, notice);
         process->deleteLater();
     });
     QObject::connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
@@ -659,6 +667,14 @@ QWidget *StyleConfig::pageLook()
             for (QAbstractButton *b : std::as_const(m_auroraSecondButtons)) {
                 b->setChecked(b->property("colour").toString() == colour);
             }
+            // applied at once, as the accent colour above it (it showed only after Apply, the accent at the click)
+            StyleConfigData::setAuroraSecondAccent(m_auroraSecond);
+            StyleConfigData::self()->save();
+#if HAVE_QTDBUS
+            QDBusConnection::sessionBus().send(
+                QDBusMessage::createSignal(QStringLiteral("/BreezeStyle"), QStringLiteral("org.kde.Breeze.Style"), QStringLiteral("reparseConfiguration")));
+#endif
+            reloadKWin();
             updateChanged();
         };
         static const char *const colours[] = {"#6a9bcc", "#0078d4", "#3eb4a0", "#62b86a", "#9676e0", "#e06ca0", "#e8843c", "#e2b93b", "#d9534f", "#8b9099"}; // (#0078d4: VS Code's blue; the last: a neutral grey)
