@@ -154,11 +154,11 @@ T.ComboBox {
     popup: Menu {
         id: list
         property bool ngUp: false
+        property bool ngRight: false // a list wider than its select, with no room at its right: it runs past the select's left side
         readonly property real ngPast: Math.max(0, width - controlRoot.width) // how far the list runs past the select
 
-        x: 0
+        x: ngRight ? controlRoot.width - width : 0
         y: ngUp ? -height : controlRoot.height
-        width: Math.max(implicitWidth, controlRoot.width)
         implicitWidth: {
             let max = 0;
             for (let i = 0; i < count; i++) {
@@ -172,12 +172,23 @@ T.ComboBox {
         function ngPlace() {
             const overlay = controlRoot.T.Overlay.overlay;
             const wanted = implicitHeight;
+            // (as wide as its entries, never narrower than the select; past the select's right side when there is room
+            // there, past its left side when there is not, never wider than the window: placed here, the list never
+            // leaves it, and the popup's own placement, which pushed it a little to the left with nothing else changed,
+            // has nothing left to correct: the port's list in System Settings' Sound page, 2026-12-04)
+            let w = Math.max(implicitWidth, controlRoot.width);
             if (!overlay) {
                 ngUp = false;
+                ngRight = false;
+                width = w;
                 height = wanted;
                 return;
             }
-            const top = controlRoot.mapToItem(overlay, 0, 0).y;
+            const at = controlRoot.mapToItem(overlay, 0, 0);
+            w = Math.min(w, overlay.width);
+            ngRight = at.x + w > overlay.width && at.x + controlRoot.width - w >= 0;
+            width = w;
+            const top = at.y;
             const below = overlay.height - top - controlRoot.height;
             ngUp = wanted > below && top > below;
             height = Math.max(0, Math.min(wanted, ngUp ? top : below));
@@ -188,10 +199,13 @@ T.ComboBox {
             implicitWidth: Kirigami.Units.gridUnit * 8
             color: Kirigami.Theme.backgroundColor
             radius: 12
-            corners.topLeftRadius: list.ngUp ? -1 : 0
-            corners.topRightRadius: list.ngUp ? -1 : Math.min(12, list.ngPast)
-            corners.bottomLeftRadius: list.ngUp ? 0 : -1
-            corners.bottomRightRadius: list.ngUp ? Math.min(12, list.ngPast) : -1
+            // (square where the list meets the select; on the side where it runs past the select, as round as the step)
+            readonly property real ngNear: 0
+            readonly property real ngFar: Math.min(12, list.ngPast)
+            corners.topLeftRadius: list.ngUp ? -1 : (list.ngRight ? ngFar : ngNear)
+            corners.topRightRadius: list.ngUp ? -1 : (list.ngRight ? ngNear : ngFar)
+            corners.bottomLeftRadius: list.ngUp ? (list.ngRight ? ngFar : ngNear) : -1
+            corners.bottomRightRadius: list.ngUp ? (list.ngRight ? ngNear : ngFar) : -1
             border.width: 0
             shadow.size: 0
         }
