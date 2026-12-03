@@ -15,6 +15,7 @@ import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
 import org.kde.desktop as Desktop // (its Label and CheckIndicator: this module has none of its own)
 import org.kde.desktop.private as Private
+import org.kde.qqc2desktopstyle.private as StylePrivate
 
 // Breeze NG Aurora: qqc2-desktop-style's MenuItem with the current item drawn as the widgets' menus draw it.
 T.MenuItem {
@@ -123,14 +124,20 @@ T.MenuItem {
         control: controlRoot
     }
 
-    background: Rectangle {
+    // Breeze NG: the current item drawn by the widget style itself, as in the widgets' menus (Style::drawMenuItemControl,
+    // Dolphin NG's menus): the block of the selection, from the accent, rounded as a frame, no edge. (A block of
+    // Kirigami's highlight colour came out the scheme's plain selection colour, another tone from Dolphin NG's, and an
+    // outlined box of the focus colour before that, 2026-12-03.) The text stays this item's own: the style item has none
+    background: StylePrivate.StyleItem {
         implicitWidth: Kirigami.Units.gridUnit * 8
-        opacity: (controlRoot.highlighted || controlRoot.down) ? 1 : 0
-        // Breeze NG: the current item as in the widgets' menus (Style::drawMenuItemControl): a block of the selection's
-        // colour, rounded as a frame, no edge. The colour is the widget style's, set by the Kirigami plugin as the
-        // highlight of what lies in a menu (2026-12-03: an outlined box of the focus colour stood apart from the menus
-        // of Dolphin NG)
-        color: Kirigami.Theme.highlightColor
-        radius: 8
+        elementType: "menuitem"
+        control: controlRoot
+        text: ""
+        // (the style item's kind of menu entry, as Qt Quick Controls 1 numbered them: 0 a separator, 1 an item)
+        properties: { "type": 1 }
+        selected: controlRoot.highlighted || controlRoot.down
+        sunken: controlRoot.down
+        enabled: controlRoot.enabled
+        visible: controlRoot.highlighted || controlRoot.down
     }
 }

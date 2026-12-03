@@ -2406,12 +2406,9 @@ private:
                     if (guard->backgroundColor() != sheet) {
                         guard->setCustomBackgroundColor(sheet);
                     }
-                    // the current item and its text as the widgets' menus have them (MenuItem.qml of org.kde.breezeng)
-                    QColor selection, onSelection;
-                    if (QMetaObject::invokeMethod(style, "ngMenuSelectionColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, selection)) && selection.isValid()
-                        && guard->highlightColor() != selection) {
-                        guard->setCustomHighlightColor(selection);
-                    }
+                    // the text on the current item as the widgets' menus have it (MenuItem.qml of org.kde.breezeng, whose
+                    // block the widget style draws itself)
+                    QColor onSelection;
                     if (QMetaObject::invokeMethod(style, "ngMenuSelectionTextColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, onSelection)) && onSelection.isValid()
                         && guard->highlightedTextColor() != onSelection) {
                         guard->setCustomHighlightedTextColor(onSelection);
