@@ -60,7 +60,7 @@ TEXT = {
     "breeze": ("Breeze NG", "Breeze NG"),
     "breeze_d": ("The style of the controls and of the windows", "Lo stile dei controlli e delle finestre"),
     "icons": ("NeoLine icons", "Icone NeoLine"),
-    "icons_d": ("Outline icons: NeoLine in three variants, and the three Aurora themes", "Icone a contorno: NeoLine in tre varianti e i tre temi Aurora"),
+    "icons_d": ("Icon themes: NeoLine in three variants, and the five Aurora themes", "Temi di icone: NeoLine in tre varianti e i cinque temi Aurora"),
     "dialog": ("Dialog NG", "Dialog NG"),
     "dialog_d": ("The Open/Save window of every application", "La finestra Apri/Salva di ogni applicazione"),
     "recent": ("Recent Files", "File Recenti"),
@@ -145,6 +145,12 @@ TEXT = {
     "ic_filo": ("One hairline, one detail in Aurora's colours", "Un tratto sottile, un dettaglio nei colori di Aurora"),
     "ic_vetro": ("Outlines with a veil of Aurora's colours", "Contorni con un velo dei colori di Aurora"),
     "ic_gemma": ("Bodies filled in the colour of their kind", "Corpi pieni nel colore della loro categoria"),
+    "ic_pieno": ("One colour, filled: details cut out", "Un colore, forme piene con i dettagli scavati"),
+    "ic_velo": ("One colour, filled: details as a veil", "Un colore, forme piene con i dettagli velati"),
+    "icons_hint": ("Click the themes to install, one or more. The sample shows the last one you clicked.",
+                   "Clicca i temi da installare, uno o più. L'anteprima mostra l'ultimo che hai cliccato."),
+    "icons_default": ("Icon theme to use:", "Tema di icone da usare:"),
+    "icons_accent": ("A tinge of the accent colour on the one-colour icons (Pieno, Velo)", "Una tinta del colore d'accento sulle icone a un colore (Pieno, Velo)"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
     "deps": ("Install the build dependencies", "Installa le dipendenze di compilazione"),
     "update_system": ("If they need newer packages of the system, update the whole system first",
@@ -960,28 +966,50 @@ class Installer(QWidget):
             row.addWidget(card)
         v.addLayout(row)
         v.addWidget(label(t("iconset"), "h2", False))
+        v.addWidget(label(t("icons_hint"), "dim"))
         self.iconcards = {}
-        # (two rows of three: NeoLine's variants, then the themes drawn for Aurora)
-        for row_of in ((("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow")),
-                       (("Aurora-Filo", "Aurora Filo", "ic_filo"), ("Aurora-Vetro", "Aurora Vetro", "ic_vetro"), ("Aurora-Gemma", "Aurora Gemma", "ic_gemma"))):
-            r2 = QHBoxLayout(); r2.setSpacing(12)
-            for name, title, key in row_of:
-                card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
-                strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
-                pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
-                if not pix.isNull():
-                    strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
-                    c.addWidget(strip, 0, Qt.AlignmentFlag.AlignHCenter)
-                tl = label(title, None, False); f = tl.font(); f.setBold(True); tl.setFont(f); c.addWidget(tl)
-                c.addWidget(label(t(key), "dim"))
-                card.clicked.connect(lambda n=name: self.pick_icons(n))
-                self.iconcards[name] = card
-                r2.addWidget(card)
-            v.addLayout(r2)
-        # more of the picked theme: places, file types, applications (on a dark plate in either theme, as the strips)
+        self.icon_sel = ["NeoLine-White"]  # the themes to install, in the order they were picked
+        self.icon_titles = {}
+        # one row that scrolls sideways (there are eight themes, and more may come): a card for each, clicked on and off
+        rail = QWidget(); r2 = QHBoxLayout(rail); r2.setSpacing(12); r2.setContentsMargins(0, 0, 0, 6)
+        for name, title, key in (("NeoLine-White", "NeoLine White", "ic_white"), ("NeoLine", "NeoLine", "ic_colour"), ("NeoLine-Yellow", "NeoLine Yellow", "ic_yellow"),
+                                 ("Aurora-Filo", "Aurora Filo", "ic_filo"), ("Aurora-Vetro", "Aurora Vetro", "ic_vetro"), ("Aurora-Gemma", "Aurora Gemma", "ic_gemma"),
+                                 ("Aurora-Pieno", "Aurora Pieno", "ic_pieno"), ("Aurora-Velo", "Aurora Velo", "ic_velo")):
+            card = Card(); c = QVBoxLayout(card); c.setContentsMargins(14, 12, 14, 12); c.setSpacing(6)
+            card.setFixedWidth(272)
+            strip = QLabel(); strip.setObjectName("iconstrip")  # (on a dark plate in either theme: one variant is white)
+            pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s.png" % name))
+            if not pix.isNull():
+                strip.setPixmap(pix.scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
+                c.addWidget(strip, 0, Qt.AlignmentFlag.AlignHCenter)
+            tl = label(title, None, False); f = tl.font(); f.setBold(True); tl.setFont(f); c.addWidget(tl)
+            c.addWidget(label(t(key), "dim"))
+            c.addStretch(1)
+            card.clicked.connect(lambda n=name: self.pick_icons(n))
+            self.iconcards[name] = card
+            self.icon_titles[name] = title
+            r2.addWidget(card)
+        r2.addStretch(1)
+        self.iconrail = QScrollArea(); self.iconrail.setWidgetResizable(True); self.iconrail.setFrameShape(QFrame.Shape.NoFrame)
+        self.iconrail.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.iconrail.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self.iconrail.setWidget(rail)
+        self.iconrail.setFixedHeight(rail.sizeHint().height() + 16)
+        v.addWidget(self.iconrail)
+        # more of the theme clicked last: places, file types, applications (on a dark plate in either theme, as the strips)
         self.iconmore = QLabel(); self.iconmore.setObjectName("iconmore"); self.iconmore.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(self.iconmore)
-        self.pick_icons("NeoLine-White")
+        # which of the picked themes the desktop is switched to
+        drow = QHBoxLayout(); drow.setSpacing(10)
+        drow.addWidget(label(t("icons_default"), None, False))
+        self.icon_default = Combo()
+        self.icon_default.currentIndexChanged.connect(lambda i: setattr(self, "icons", self.icon_default.itemData(i) or self.icons))
+        drow.addWidget(self.icon_default)
+        self.icon_accent = Check(t("icons_accent"))
+        drow.addSpacing(14); drow.addWidget(self.icon_accent); drow.addStretch(1)
+        v.addLayout(drow)
+        self.icons = "NeoLine-White"
+        self.show_icons("NeoLine-White")
         self.apply = Check(t("apply")); v.addWidget(self.apply)
         v.addStretch(1)
         self.pick("aurora")
@@ -1014,9 +1042,29 @@ class Installer(QWidget):
         return w
 
     def pick_icons(self, name):
-        self.icons = name
+        # a click takes the theme in or out of what is installed (one stays); the sample shows the one clicked
+        if name in self.icon_sel:
+            if len(self.icon_sel) > 1:
+                self.icon_sel.remove(name)
+        else:
+            self.icon_sel.append(name)
+        self.show_icons(name)
+
+    def show_icons(self, name):
         for n, card in self.iconcards.items():
-            card.select(n == name)
+            card.select(n in self.icon_sel)
+        # the choice of the theme to use: the picked ones; the one chosen before stays if it is still there
+        if hasattr(self, "icon_default"):
+            keep = self.icons if self.icons in self.icon_sel else self.icon_sel[0]
+            self.icon_default.blockSignals(True)
+            self.icon_default.clear()
+            for n in self.icon_sel:
+                self.icon_default.addItem(self.icon_titles[n], n)
+            self.icon_default.setCurrentIndex(self.icon_sel.index(keep))
+            self.icon_default.blockSignals(False)
+            self.icons = keep
+            # (the tinge only means something with one of the one-colour themes)
+            self.icon_accent.setEnabled(any(n in self.icon_sel for n in ("Aurora-Pieno", "Aurora-Velo")))
         if hasattr(self, "iconmore"):
             pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s-more.png" % name))
             self.iconmore.setVisible(not pix.isNull())
@@ -1094,7 +1142,10 @@ class Installer(QWidget):
             self.finish(False, str(error))
             return
         chosen = [k for k, b in self.parts.items() if b.isChecked()]
-        args = ["bash", script, "--yes", "--no-deps", "--only", ",".join(chosen), "--jobs", str(self.jobs.value()), "--preset", self.look]
+        args = ["bash", script, "--yes", "--no-deps", "--only", ",".join(chosen), "--jobs", str(self.jobs.value()), "--preset", self.look,
+                "--icon-themes", ",".join(self.icon_sel)]
+        if self.icon_accent.isChecked() and self.icon_accent.isEnabled():
+            args.append("--icon-accent")
         if self.apply.isChecked():
             args += ["--apply", self.look if self.look in ("glass", "aurora") else "soft", "--icons", self.icons]
         self.queue = []

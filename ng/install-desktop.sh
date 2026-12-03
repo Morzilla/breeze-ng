@@ -22,7 +22,10 @@
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default aurora) and to the chosen icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow,
-#                          Aurora-Filo, Aurora-Vetro, Aurora-Gemma
+#                          Aurora-Filo, Aurora-Vetro, Aurora-Gemma, Aurora-Pieno, Aurora-Velo
+#   --icon-themes LIST     the icon themes to install, comma separated (default: all eight); the others, if they
+#                          are there from an earlier run and not in use, are removed
+#   --icon-accent          Aurora Pieno and Aurora Velo, the one-colour themes, with a tinge of the accent colour
 #   --no-deps              do not install build dependencies (no sudo)
 #   --update-system        with --yes (no questions): if the build dependencies need newer packages of the system,
 #                          update the whole system first. Without it nothing of the system is upgraded unasked.
@@ -38,7 +41,7 @@
 # This script is MIT licensed (text below, in notices()). The software it builds has its own licences.
 set -euo pipefail
 
-SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-White" ONLY="" YES=0 PRESET="" DEPS_ONLY=0
+SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-White" ICON_THEMES="" ICON_ACCENT=0 ONLY="" YES=0 PRESET="" DEPS_ONLY=0
 # as root (pkexec from the graphical installer) there is nothing to elevate
 SUDO="sudo"; [ "$(id -u)" = 0 ] && SUDO=""
 JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 4) + 1) / 2 ))}"
@@ -156,6 +159,8 @@ while [ $# -gt 0 ]; do
         --check-fsevents) FSE_NO=$(fsevents_cannot); [ -z "$FSE_NO" ] && exit 0; echo "$FSE_NO"; exit 1 ;;
         --apply) APPLY=aurora; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
         --icons) ICONS="$2"; shift ;;
+        --icon-themes) ICON_THEMES="$2"; shift ;;
+        --icon-accent) ICON_ACCENT=1 ;;
         --no-deps) DEPS=0 ;;
         --deps-only) DEPS_ONLY=1; YES=1 ;;
         --update-system) UPDATE_SYSTEM=1 ;;
@@ -206,7 +211,7 @@ uninstall() {
             kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$([ "$base" = org.kde.breeze.desktop ] && echo BreezeLight || echo BreezeDark)"
         fi
     fi
-    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == @(NeoLine*|Aurora-Filo|Aurora-Vetro|Aurora-Gemma) ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
+    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == @(NeoLine*|Aurora-Filo|Aurora-Vetro|Aurora-Gemma|Aurora-Pieno|Aurora-Velo) ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
     [[ "$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)" == breeze-ng* ]] && kwriteconfig6 --file plasmarc --group Theme --key name --delete
     dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
     dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 2>/dev/null || true
@@ -222,7 +227,7 @@ uninstall() {
     rm -rf "$HOME/.local/breeze-ng" "$HOME/.config/plasma-workspace/env/breeze-ng.sh" "$share/kstyle/themes/breezeng.themerc" \
         "$share"/color-schemes/BreezeNG*.colors "$share"/plasma/look-and-feel/org.morzilla.breezeng.* "$share"/plasma/desktoptheme/breeze-ng-*
     ok "Breeze NG removed"
-    rm -rf "$share"/icons/NeoLine* "$share/icons/Aurora-Filo" "$share/icons/Aurora-Vetro" "$share/icons/Aurora-Gemma"
+    rm -rf "$share"/icons/NeoLine* "$share/icons/Aurora-Filo" "$share/icons/Aurora-Vetro" "$share/icons/Aurora-Gemma" "$share/icons/Aurora-Pieno" "$share/icons/Aurora-Velo"
     ok "NeoLine and Aurora icons removed"
     rm -rf "$HOME/.local/dialog-ng" "$HOME/.config/plasma-workspace/env/dialog-ng.sh"
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
@@ -423,8 +428,13 @@ if [ -n "$TTY" ]; then
             fi
             if pick icons; then
                 choose "Which icons?" "NeoLine White: white places, file types in colour" "NeoLine: everything in the colour of its kind" "NeoLine Yellow: yellow places, file types in colour" \
-                    "Aurora Filo: one hairline, one detail in Aurora's colours" "Aurora Vetro: outlines with a veil of Aurora's colours" "Aurora Gemma: bodies filled in the colour of their kind"
-                case "$CHOICE" in 2) ICONS=NeoLine ;; 3) ICONS=NeoLine-Yellow ;; 4) ICONS=Aurora-Filo ;; 5) ICONS=Aurora-Vetro ;; 6) ICONS=Aurora-Gemma ;; *) ICONS=NeoLine-White ;; esac
+                    "Aurora Filo: one hairline, one detail in Aurora's colours" "Aurora Vetro: outlines with a veil of Aurora's colours" "Aurora Gemma: bodies filled in the colour of their kind" \
+                    "Aurora Pieno: one colour, filled, details cut out" "Aurora Velo: one colour, filled, details as a veil"
+                case "$CHOICE" in 2) ICONS=NeoLine ;; 3) ICONS=NeoLine-Yellow ;; 4) ICONS=Aurora-Filo ;; 5) ICONS=Aurora-Vetro ;; 6) ICONS=Aurora-Gemma ;; 7) ICONS=Aurora-Pieno ;; 8) ICONS=Aurora-Velo ;; *) ICONS=NeoLine-White ;; esac
+                if [ -z "$ICON_THEMES" ] && ! ask "Install the other seven icon themes too (to switch later in System Settings)?" y; then
+                    ICON_THEMES="$ICONS"
+                fi
+                case "$ICONS" in Aurora-Pieno|Aurora-Velo) ask "Give these one-colour icons a tinge of the accent colour?" n && ICON_ACCENT=1 ;; esac
             fi
         fi
     fi
@@ -869,9 +879,23 @@ if want breeze; then
 fi
 if want icons; then
     say "NeoLine icons"
-    if part "NeoLine icons" neoline env SRC="$SRC" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch neoline-icons master && python3 "$SRC/neoline-icons/make-icons.py" && python3 "$SRC/neoline-icons/make-aurora.py"'; then
-        ok "NeoLine and the Aurora icons installed"
-        DONE+=("Icons        System Settings > Icons > NeoLine, NeoLine White, NeoLine Yellow, Aurora Filo, Aurora Vetro or Aurora Gemma")
+    AURORA_FLAGS=""
+    [ "$ICON_ACCENT" = 1 ] && AURORA_FLAGS="--accent"
+    if part "NeoLine icons" neoline env SRC="$SRC" AURORA_FLAGS="$AURORA_FLAGS" bash -c "$(declare -f fetch ok warn); GR='' R=''; "'fetch neoline-icons master && python3 "$SRC/neoline-icons/make-icons.py" && python3 "$SRC/neoline-icons/make-aurora.py" $AURORA_FLAGS'; then
+        # only the themes asked for (--icon-themes; the one to use is always kept): the scripts write all eight, the
+        # others are taken away again, unless one of them is the theme in use
+        if [ -n "$ICON_THEMES" ]; then
+            inuse=$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null || true)
+            for theme in NeoLine NeoLine-White NeoLine-Yellow Aurora-Filo Aurora-Vetro Aurora-Gemma Aurora-Pieno Aurora-Velo; do
+                case ",$ICON_THEMES,$ICONS," in *",$theme,"*) continue ;; esac
+                [ "$theme" = "$inuse" ] && continue
+                rm -rf "$HOME/.local/share/icons/$theme"
+            done
+            ok "icon themes installed: ${ICON_THEMES//,/, }"
+        else
+            ok "NeoLine and the Aurora icons installed"
+        fi
+        DONE+=("Icons        System Settings > Icons > NeoLine (three variants) or Aurora (Filo, Vetro, Gemma, Pieno, Velo)")
     fi
 fi
 
