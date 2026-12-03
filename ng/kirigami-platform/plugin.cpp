@@ -2432,25 +2432,36 @@ private:
                                 const bool open = list->property("visible").toBool();
                                 const bool under = open && qAbs(list->property("x").toReal()) < 1.0 && qAbs(list->property("y").toReal() - box->property("height").toReal()) < 1.5;
                                 if (background) {
-                                    const bool wider = list->property("width").toReal() > box->property("width").toReal() + 1.0;
+                                    // (a list narrower than its select is made as wide: its foot hung out over the list)
+                                    const qreal boxWidth = box->property("width").toReal();
+                                    if (under && list->property("width").toReal() < boxWidth) {
+                                        list->setProperty("width", boxWidth);
+                                    }
+                                    const qreal past = list->property("width").toReal() - boxWidth; // how far the list runs past the select
                                     background->setProperty("radius", 12.0);
                                     // (the corners and the edge are grouped properties of ShadowedRectangle: reached
                                     // through their own objects, a dotted name was not written)
                                     if (QObject *corners = background->property("corners").value<QObject *>()) {
                                         corners->setProperty("topLeftRadius", under ? 0.0 : -1.0);
-                                        corners->setProperty("topRightRadius", under && !wider ? 0.0 : -1.0);
+                                        // (a few pixels past the select: a corner as round as the step is wide; a whole
+                                        // corner of 12 on a step of 4 stood up as a small ear, 2026-12-03)
+                                        corners->setProperty("topRightRadius", under ? qBound(0.0, past, 12.0) : -1.0);
                                     }
                                     if (QObject *border = background->property("border").value<QObject *>()) {
                                         border->setProperty("width", under ? 0.0 : 1.0);
                                     }
                                     // (its shadow kept off the select: pushed down by its own size, it no longer rises above
                                     // the list's top, where it lay over the foot of the select as a dark line)
+                                    // (pushed by 8, a band of 8 under the list read as a second shape behind it: a
+                                    // shorter, fainter shadow, still never above the list's top)
                                     if (QObject *shadow = background->property("shadow").value<QObject *>()) {
-                                        shadow->setProperty("yOffset", under ? 8.0 : 2.0);
+                                        shadow->setProperty("yOffset", under ? 5.0 : 2.0);
+                                        shadow->setProperty("size", under ? 5.0 : 8.0);
+                                        shadow->setProperty("color", under ? QColor(0, 0, 0, 56) : QColor(0, 0, 0, 77));
                                     }
                                     if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_JOIN")) {
-                                        qWarning("NGJOIN under %d open %d list x %.1f y %.1f w %.1f | box h %.1f w %.1f | parent %s", int(under), int(open), list->property("x").toReal(), list->property("y").toReal(),
-                                                 list->property("width").toReal(), box->property("height").toReal(), box->property("width").toReal(), list->parent() ? list->parent()->metaObject()->className() : "none");
+                                        qWarning("NGJOIN under %d open %d list x %.1f y %.1f w %.1f past %.1f | box h %.1f", int(under), int(open), list->property("x").toReal(), list->property("y").toReal(),
+                                                 list->property("width").toReal(), past, box->property("height").toReal());
                                     }
                                 }
                                 box->setProperty("_breeze_ng_joined", under ? QVariant(QStringLiteral("bottom")) : QVariant());

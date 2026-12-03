@@ -10397,9 +10397,13 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
         // (Aurora: the arrow in a disc of the accent, the select's own mark among the pills)
         if (_helper->isAurora() && !flat && option->rect.height() >= 26) {
+            // (4 px inside the pill's round end, as the number's buttons: centred on the arrow's own place it touched
+            // the end of the pill and stood out of it as a bump)
             const qreal side = qMin<qreal>(24.0, option->rect.height() - 8.0);
+            const QRectF r(option->rect);
             QRectF disc(0, 0, side, side);
-            disc.moveCenter(QRectF(arrowRect).center());
+            disc.moveCenter(QPointF(option->direction == Qt::RightToLeft ? r.left() + 4 + side / 2 : r.right() + 1 - 4 - side / 2, r.center().y() + 0.5));
+            arrowRect = disc.toAlignedRect();
             arrowColor = _helper->renderAuroraPillButton(painter, disc, option->palette, enabled && !empty, true);
         }
 
