@@ -2430,6 +2430,23 @@ private:
                                 auto *background = list->property("background").value<QQuickItem *>();
                                 auto *face = box->property("background").value<QQuickItem *>();
                                 const bool open = list->property("visible").toBool();
+                                // (a list a little off its select, as the port's in System Settings' Sound page: a
+                                // few pixels to the left and a gap below, from its own placement. Set on the select:
+                                // up to 24 pixels off on either axis it is moved into place first)
+                                if (open) {
+                                    const qreal lx = list->property("x").toReal(), ly = list->property("y").toReal();
+                                    const qreal bh = box->property("height").toReal(), lh = list->property("height").toReal();
+                                    if (qAbs(lx) >= 1.0 && qAbs(lx) <= 24.0 && (qAbs(ly - bh) <= 24.0 || qAbs(ly + lh) <= 24.0)) {
+                                        list->setProperty("x", 0.0);
+                                    }
+                                    if (qAbs(list->property("x").toReal()) < 1.0) {
+                                        if (qAbs(ly - bh) >= 1.5 && qAbs(ly - bh) <= 24.0) {
+                                            list->setProperty("y", bh);
+                                        } else if (qAbs(ly + lh) >= 1.5 && qAbs(ly + lh) <= 24.0) {
+                                            list->setProperty("y", -lh);
+                                        }
+                                    }
+                                }
                                 const bool under = open && qAbs(list->property("x").toReal()) < 1.0 && qAbs(list->property("y").toReal() - box->property("height").toReal()) < 1.5;
                                 // (or right above it: a select near the bottom of its window, as the microphone's in
                                 // System Settings' Sound page, has its list turned upwards; 2026-12-03)
