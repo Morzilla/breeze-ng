@@ -1130,7 +1130,7 @@ QWidget *StyleConfig::pageAurora()
         m_auroraLights->setValue(100);
         m_auroraAccentStrength->setValue(100);
         m_auroraSecondStrength->setValue(100);
-        m_auroraMenuAccent->setValue(30);
+        m_auroraMenuAccent->setValue(20);
         m_auroraGrain->setValue(30);
         m_auroraPlasmaPanel->setValue(45);
         m_auroraFloatingPanel->setChecked(true);

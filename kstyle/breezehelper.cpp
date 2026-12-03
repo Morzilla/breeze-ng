@@ -6,6 +6,7 @@
 
 #include "breezehelper.h"
 #include "../ng/auroralights.h"
+#include <QHash>
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QSet>
@@ -536,10 +537,10 @@ static const QPixmap &ngGrainTile(int grain)
 {
     // grain 0-100: the noise spans from 2 to 12 levels of alpha either way (a 6 bit panel needs about 4 levels of the
     // picture to hide its steps)
-    static QPixmap tile;
-    static int tileGrain = -1;
-    if (tile.isNull() || tileGrain != grain) {
-        tileGrain = grain;
+    // (one tile a strength: the windows' and the menus', see ngMenuGrain, are asked for in turns)
+    static QHash<int, QPixmap> tiles;
+    QPixmap &tile = tiles[grain];
+    if (tile.isNull()) {
         const int reach = 2 + grain / 10;
         QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
         quint32 seed = 0x9e3779b9u;
@@ -558,6 +559,15 @@ static const QPixmap &ngGrainTile(int grain)
     return tile;
 }
 
+// The grain of a menu. A window's grain is seen together with the noise of KWin's blur, through a sheet that lets
+// half of it through; a menu's sheet is nearly solid and has the tile alone, which is faint by itself (measured on a
+// screenshot, 2026-12-03, grain at 10: a window's body varied by 2.8 levels, the menu on it by 0.6, and read as
+// smooth plastic on a grained window). So the menus' tile is stronger: about that much at any setting.
+static int ngMenuGrain(int grain)
+{
+    return grain > 0 ? 50 + 2 * grain : 0;
+}
+
 void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
 {
     const int grain = qBound(0, StyleConfigData::auroraGrain(), 100);
@@ -568,7 +578,7 @@ void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
     painter->setClipPath(shape, Qt::IntersectClip);
     painter->setCompositionMode(QPainter::CompositionMode_SourceOver); // (over the sheet, never in its place: see renderMenuFrame)
     const QRect rect = shape.boundingRect().toAlignedRect();
-    painter->drawTiledPixmap(rect, ngGrainTile(grain), rect.topLeft());
+    painter->drawTiledPixmap(rect, ngGrainTile(ngMenuGrain(grain)), rect.topLeft());
     painter->restore();
 }
 
@@ -1496,7 +1506,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
                 // (nearly clear) replaced the sheet: the menu lost its glass and its opacity setting
                 painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
                 // (tiled from the widget's origin: a corner drawn again on its own keeps the same grain)
-                painter->drawTiledPixmap(frameRect, ngGrainTile(grain), frameRect.topLeft());
+                painter->drawTiledPixmap(frameRect, ngGrainTile(ngMenuGrain(grain)), frameRect.topLeft());
             }
         }
 
