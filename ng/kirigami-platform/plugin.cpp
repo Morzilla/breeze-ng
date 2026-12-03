@@ -2430,35 +2430,42 @@ private:
                                 auto *background = list->property("background").value<QQuickItem *>();
                                 auto *face = box->property("background").value<QQuickItem *>();
                                 const bool open = list->property("visible").toBool();
-                                // (a list a little off its select, as the port's in System Settings' Sound page: a
-                                // few pixels to the left and a gap below, from its own placement. Set on the select:
-                                // up to 24 pixels off on either axis it is moved into place first)
-                                if (open) {
-                                    const qreal lx = list->property("x").toReal(), ly = list->property("y").toReal();
-                                    const qreal bh = box->property("height").toReal(), lh = list->property("height").toReal();
-                                    if (qAbs(lx) >= 1.0 && qAbs(lx) <= 24.0 && (qAbs(ly - bh) <= 24.0 || qAbs(ly + lh) <= 24.0)) {
+                                // The list's place is set here, every time, not read: under the select, or above it
+                                // when there is no room under it and there is above, as wide as the select at least;
+                                // and the two are joined whatever placement the list came with. (Read from the list's
+                                // own place, the join held only where the list happened to lie flush on its select: the
+                                // port's list in System Settings' Sound page came 16 px to the left with a gap, another
+                                // turned upwards; the user asked for one rule for every select, 2026-12-03.) With room
+                                // on neither side, it goes where there is more and is made as tall as that room, its
+                                // entries scrolling.
+                                bool under = false, above = false;
+                                auto *boxItem = qobject_cast<QQuickItem *>(box.data());
+                                QQuickItem *root = boxItem && boxItem->window() ? boxItem->window()->contentItem() : nullptr;
+                                if (open && boxItem && root) {
+                                    const qreal bh = boxItem->height();
+                                    const qreal wanted = list->property("implicitHeight").toReal() > 0 ? list->property("implicitHeight").toReal() : list->property("height").toReal();
+                                    const QPointF at = boxItem->mapToItem(root, QPointF(0, 0));
+                                    const qreal room = root->height() - (at.y() + bh), roomAbove = at.y();
+                                    above = wanted > room && roomAbove > room;
+                                    under = !above;
+                                    const qreal height = qMin(wanted, above ? roomAbove : room);
+                                    if (height < wanted) {
+                                        list->setProperty("height", height);
+                                    }
+                                    if (list->property("width").toReal() < boxItem->width()) {
+                                        list->setProperty("width", boxItem->width());
+                                    }
+                                    if (qAbs(list->property("x").toReal()) > 0.5) {
                                         list->setProperty("x", 0.0);
                                     }
-                                    if (qAbs(list->property("x").toReal()) < 1.0) {
-                                        if (qAbs(ly - bh) >= 1.5 && qAbs(ly - bh) <= 24.0) {
-                                            list->setProperty("y", bh);
-                                        } else if (qAbs(ly + lh) >= 1.5 && qAbs(ly + lh) <= 24.0) {
-                                            list->setProperty("y", -lh);
-                                        }
+                                    const qreal y = above ? -height : bh;
+                                    if (qAbs(list->property("y").toReal() - y) > 0.5) {
+                                        list->setProperty("y", y);
                                     }
                                 }
-                                const bool under = open && qAbs(list->property("x").toReal()) < 1.0 && qAbs(list->property("y").toReal() - box->property("height").toReal()) < 1.5;
-                                // (or right above it: a select near the bottom of its window, as the microphone's in
-                                // System Settings' Sound page, has its list turned upwards; 2026-12-03)
-                                const bool above = open && !under && qAbs(list->property("x").toReal()) < 1.0
-                                    && qAbs(list->property("y").toReal() + list->property("height").toReal()) < 1.5;
                                 const bool joined = under || above;
                                 if (background) {
-                                    // (a list narrower than its select is made as wide: its foot hung out over the list)
                                     const qreal boxWidth = box->property("width").toReal();
-                                    if (joined && list->property("width").toReal() < boxWidth) {
-                                        list->setProperty("width", boxWidth);
-                                    }
                                     const qreal past = list->property("width").toReal() - boxWidth; // how far the list runs past the select
                                     background->setProperty("radius", 12.0);
                                     // (the corners and the edge are grouped properties of ShadowedRectangle: reached
