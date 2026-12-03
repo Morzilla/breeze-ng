@@ -1427,7 +1427,21 @@ void Style::unpolish(QWidget *widget)
         label->setStyleSheet(label->property("_breeze_ng_title_sheet").toString());
         label->setProperty("_breeze_ng_title_sheet", QVariant());
     }
-    if (widget && widget->property("_breeze_ng_joined").isValid()) {
+    // (Not while its menu is open. A widget is unpolished also when its own style sheet is set again, which Dolphin
+    // NG does to its bar buttons when their opening animation ends: the button forgot the menu's sheet a moment
+    // after the menu had opened, and showed a colour of its own under an open menu from then on. Found on
+    // 2026-12-03 with a log of what the button was given; it was the cause of every "the button and its menu are
+    // two colours again" before it.)
+    auto menuOpenOn = [](const QWidget *button) {
+        const auto windows = QApplication::topLevelWidgets();
+        for (const QWidget *popup : windows) {
+            if (popup->isVisible() && popup->property("_breeze_ng_joins").value<QPointer<QWidget>>() == button) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (widget && widget->property("_breeze_ng_joined").isValid() && !menuOpenOn(widget)) {
         // a button still joined to its menu (or fading out of it): let go now, and the next round makes a pending
         // fade's end do nothing
         widget->setProperty("_breeze_ng_join_round", widget->property("_breeze_ng_join_round").toInt() + 1);
@@ -11220,7 +11234,10 @@ void Breeze::Style::ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QW
     // nobody told, the one a joined menu would have now
     QColor sheet = button ? button->property("_breeze_ng_joined_bg").value<QColor>() : QColor();
     if (!sheet.isValid()) {
-        sheet = _helper->menuSheet(button ? button->palette() : QApplication::palette(), true, nullptr, true);
+        // (the application's palette: a button drawn by a style sheet has a palette of its own making, and the sheet
+        // worked out from it was a see-through pale blue. Solid, as a joined menu's)
+        sheet = _helper->menuSheet(QApplication::palette(), true, nullptr, true);
+        sheet.setAlpha(255);
     }
     painter->fillRect(rect, sheet);
     QPainterPath shape;
