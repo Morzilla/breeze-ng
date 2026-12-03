@@ -10314,9 +10314,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                     || (option->styleObject->parent() && option->styleObject->parent()->property("_breeze_ng_joined").isValid()))) {
                 painter->save();
                 painter->setRenderHint(QPainter::Antialiasing, true);
-                // (the sides half a pixel in, softened as the list's are: see the Kirigami plugin, where the list is set
-                // a pixel in from each side of the select, so that the two edges run on as one)
-                const QRectF r = QRectF(option->rect).adjusted(0.5, 0, -0.5, 0);
+                // (a whole pixel in from each side, where the list's sheet starts: the Kirigami plugin sets the list a
+                // pixel in from each side of the select. Measured on a screenshot: half a pixel in, the select still
+                // stood one pixel out on both sides)
+                const QRectF r = QRectF(option->rect).adjusted(1, 0, -1, 0);
                 const qreal radius = qMin(r.height() / 2.0, 17.0);
                 QPainterPath shape;
                 shape.moveTo(r.left(), r.bottom() + 1);
