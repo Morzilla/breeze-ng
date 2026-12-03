@@ -328,7 +328,7 @@ public:
                          const QColor &color,
                          const QColor &outline,
                          bool roundCorners = true,
-                         Qt::Edges seamlessEdges = Qt::Edges()) const;
+                         Qt::Edges seamlessEdges = Qt::Edges(), bool edgeOnSheet = false) const;
 
     QRegion menuFrameRegion(const QMenu *widget);
 

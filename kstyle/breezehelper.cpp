@@ -1430,8 +1430,8 @@ void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges)
-    const
+void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges,
+                             bool edgeOnSheet) const
 {
     painter->save();
 
@@ -1462,6 +1462,17 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
 
         // set pen
         if (outline.isValid()) {
+            if (edgeOnSheet && color.isValid()) {
+                // A menu joined to its button (2026-12-03, measured on a screenshot: the button's edge 88, the menu's
+                // 67, around bodies of 73 and 75). Both edges are the same faint ink, but the button's lies on the
+                // button's sheet, and the menu's, stroked along the outline of the fill, had half a pixel of sheet
+                // under it and the shadow behind the menu under the rest: a darker line under a lighter one. The
+                // sheet first, out to the edge's outer side, then the edge over it.
+                painter->setPen(Qt::NoPen);
+                painter->drawRoundedRect(frameRect, radius, radius);
+                painter->setBrush(Qt::NoBrush);
+                painter->setCompositionMode(QPainter::CompositionMode_SourceOver); // (over the sheet, never in its place)
+            }
             painter->setPen(outline);
             frameRect = strokedRect(frameRect);
             radius = frameRadiusForNewPenWidth(radius, PenWidth::Frame);
@@ -1472,6 +1483,9 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
 
         // render
         painter->drawRoundedRect(frameRect, radius, radius);
+        if (edgeOnSheet && color.isValid()) {
+            painter->setBrush(color); // (for the grain's test below, which only reads it)
+        }
         // Breeze NG Aurora: the menu has the windows' grain too (the same tile, so that both look of one material)
         if (_aurora && color.isValid()) {
             if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0) {

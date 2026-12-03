@@ -3481,7 +3481,8 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
 
     painter->save();
     const auto mode = painter->compositionMode();
-    _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges);
+    // (joined to a button: the edge over the sheet, as the button's is. See Helper::renderMenuFrame)
+    _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges, joinSpan.isValid());
 
     // (2026-12-01: the edge along the button's side was taken off for an evening and put back the same night, darker:
     // see Helper::menuSheet)
@@ -3509,7 +3510,7 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
                 painter->fillRect(corner, Qt::transparent);
                 painter->setCompositionMode(mode);
-                _helper->renderMenuFrame(painter, corner, background, outline, true, open);
+                _helper->renderMenuFrame(painter, corner, background, outline, true, open, true);
                 painter->restore();
             };
             const int cornerY = top ? rect.top() : rect.bottom() - radius + 1;
