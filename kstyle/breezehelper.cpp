@@ -6,6 +6,7 @@
 
 #include "breezehelper.h"
 #include "../ng/auroralights.h"
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QSet>
 #include "breezestyleconfigdata.h"
@@ -662,11 +663,29 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
                 wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active, wanted.under, true);
             }
             cache.insert(wanted.key, picture, wanted.cost);
+            // the windows painted meanwhile were painted the quick way, with its rings: once more, from the picture
+            // (2026-12-03: nothing asked, and a window just opened kept the rings until something else repainted
+            // it, a second or two later)
+            const auto windows = QApplication::topLevelWidgets();
+            for (QWidget *window : windows) {
+                if (window->isVisible() && window->property("_breeze_ng_glass").toBool()) {
+                    window->update();
+                }
+            }
         });
     }
     s_auroraHelpers.insert(this);
+    // (a window being resized asks for another size within moments: wait for it to settle. A window just opened, or
+    // one that turned active, asks for one picture, as many times as it has parts to paint: that one at once, after
+    // this paint)
+    static QElapsedTimer sinceAsked;
+    const bool same = wanted.helper == this && wanted.key == key;
+    const bool busy = !same && sinceAsked.isValid() && sinceAsked.elapsed() < 300;
+    sinceAsked.start();
     wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under};
-    settle->start();
+    if (!same || !settle->isActive()) {
+        settle->start(busy ? 120 : 0);
+    }
 }
 
 void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under, bool fine) const
