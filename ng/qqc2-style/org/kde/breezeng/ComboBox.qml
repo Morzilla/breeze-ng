@@ -155,7 +155,10 @@ T.ComboBox {
         id: list
         property bool ngUp: false
         property bool ngRight: false // a list wider than its select, with no room at its right: it runs past the select's left side
-        readonly property real ngPast: Math.max(0, width - controlRoot.width) // how far the list runs past the select
+        // how far the list runs past each side of the select, from where it really is: an application may place it
+        // itself (System Settings' Sound page sets its port's list flush with the select's right side, popup.x)
+        readonly property real ngPastLeft: Math.max(0, -x)
+        readonly property real ngPastRight: Math.max(0, x + width - controlRoot.width)
 
         x: ngRight ? controlRoot.width - width : 0
         y: ngUp ? -height : controlRoot.height
@@ -199,13 +202,11 @@ T.ComboBox {
             implicitWidth: Kirigami.Units.gridUnit * 8
             color: Kirigami.Theme.backgroundColor
             radius: 12
-            // (square where the list meets the select; on the side where it runs past the select, as round as the step)
-            readonly property real ngNear: 0
-            readonly property real ngFar: Math.min(12, list.ngPast)
-            corners.topLeftRadius: list.ngUp ? -1 : (list.ngRight ? ngFar : ngNear)
-            corners.topRightRadius: list.ngUp ? -1 : (list.ngRight ? ngNear : ngFar)
-            corners.bottomLeftRadius: list.ngUp ? (list.ngRight ? ngFar : ngNear) : -1
-            corners.bottomRightRadius: list.ngUp ? (list.ngRight ? ngNear : ngFar) : -1
+            // (square where the list meets the select; on a side where it runs past the select, as round as the step)
+            corners.topLeftRadius: list.ngUp ? -1 : Math.min(12, list.ngPastLeft)
+            corners.topRightRadius: list.ngUp ? -1 : Math.min(12, list.ngPastRight)
+            corners.bottomLeftRadius: list.ngUp ? Math.min(12, list.ngPastLeft) : -1
+            corners.bottomRightRadius: list.ngUp ? Math.min(12, list.ngPastRight) : -1
             border.width: 0
             shadow.size: 0
         }
