@@ -188,6 +188,20 @@ static void ngApplyColours(QObject *parent, const QString &program, const QStrin
         reloadKWin();
         QTimer::singleShot(500, qApp, notice);
         QTimer::singleShot(2000, qApp, notice);
+        // The applications. plasma-apply-colorscheme sends KGlobalSettings' "the palette changed" some ten
+        // milliseconds BEFORE it writes the colours (measured: the signal at .3265, the file at .3364): every
+        // application reads the file on that signal and gets the colours of before, one accent behind, the lights of
+        // its windows with them (blue, green, violet: bodies lit in green under title bars in violet). The same
+        // signal again, now that the file is written
+        auto palette = [] {
+#if HAVE_QTDBUS
+            QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
+            message << 0 << 0;
+            QDBusConnection::sessionBus().send(message);
+#endif
+        };
+        palette();
+        QTimer::singleShot(600, qApp, palette);
         process->deleteLater();
     });
     QObject::connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);

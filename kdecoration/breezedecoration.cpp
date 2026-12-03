@@ -533,6 +533,15 @@ void Decoration::ngColoursChanged(int type, int)
     };
     QTimer::singleShot(800, qApp, notice);
     QTimer::singleShot(2500, qApp, notice);
+    // The applications too. plasma-apply-colorscheme sends this very signal some ten milliseconds BEFORE it writes the
+    // colours (measured): every application reads the file on it and gets the colours of before, one accent behind,
+    // its windows' lights with them. Sent once more from here, the one process that is always there, when the file
+    // is surely written (the guard above keeps it from answering itself)
+    QTimer::singleShot(700, qApp, [] {
+        QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
+        message << 0 << 0;
+        QDBusConnection::sessionBus().send(message);
+    });
 }
 
 void Decoration::reconfigure()
