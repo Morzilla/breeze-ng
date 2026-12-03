@@ -80,6 +80,9 @@ public:
     Q_INVOKABLE void ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const;
     /** the colour of a menu's sheet, solid, for what draws its own menus (the Kirigami plugin, for Qt Quick's) */
     Q_INVOKABLE QColor ngMenuSheetColour() const;
+    /** the current item of a menu, and its text, as drawMenuItemControl has them */
+    Q_INVOKABLE QColor ngMenuSelectionColour() const;
+    Q_INVOKABLE QColor ngMenuSelectionTextColour() const;
 
     //* constructor
     explicit Style();

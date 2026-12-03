@@ -46,7 +46,7 @@ T.ComboBox {
     leftPadding: editable && mirrored ? 24 : padding
     rightPadding: editable && !mirrored ? 24 : padding
 
-    delegate: Desktop.MenuItem {
+    delegate: MenuItem {
         required property var model
         required property int index
         text: model[controlRoot.textRole]
@@ -151,7 +151,7 @@ T.ComboBox {
         }
     }
 
-    popup: Desktop.Menu {
+    popup: Menu {
         id: list
         property bool ngUp: false
         readonly property real ngPast: Math.max(0, width - controlRoot.width) // how far the list runs past the select

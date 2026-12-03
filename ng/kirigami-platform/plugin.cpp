@@ -2406,6 +2406,16 @@ private:
                     if (guard->backgroundColor() != sheet) {
                         guard->setCustomBackgroundColor(sheet);
                     }
+                    // the current item and its text as the widgets' menus have them (MenuItem.qml of org.kde.breezeng)
+                    QColor selection, onSelection;
+                    if (QMetaObject::invokeMethod(style, "ngMenuSelectionColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, selection)) && selection.isValid()
+                        && guard->highlightColor() != selection) {
+                        guard->setCustomHighlightColor(selection);
+                    }
+                    if (QMetaObject::invokeMethod(style, "ngMenuSelectionTextColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, onSelection)) && onSelection.isValid()
+                        && guard->highlightedTextColor() != onSelection) {
+                        guard->setCustomHighlightedTextColor(onSelection);
+                    }
                     guard->setProperty("_breeze_ng_glass", 0);
                     // (once a menu, from the first of its items the plugin is asked about: no theme is attached to the
                     // menu itself, and a test for it alone never held; the radius of the last commit never reached one)

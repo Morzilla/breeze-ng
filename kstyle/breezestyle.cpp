@@ -11345,6 +11345,16 @@ void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const
     _helper->renderAuroraSideCard(painter, rect, palette);
 }
 
+QColor Breeze::Style::ngMenuSelectionColour() const
+{
+    return _helper->isAurora() ? _helper->auroraSelection(QApplication::palette(), 0.0) : _helper->alphaColor(QApplication::palette().color(QPalette::Highlight), 0.26);
+}
+
+QColor Breeze::Style::ngMenuSelectionTextColour() const
+{
+    return _helper->isAurora() ? _helper->auroraSelectionText(QApplication::palette()) : QApplication::palette().color(QPalette::WindowText);
+}
+
 QColor Breeze::Style::ngMenuSheetColour() const
 {
     QColor sheet = _helper->menuSheet(QApplication::palette(), true, nullptr, true);
