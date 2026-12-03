@@ -1753,6 +1753,7 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     QColor joinedBg;
     QColor joinedEdge;
     QRectF widgetRect;
+    QPainterPath joinOutline; // while the join opens or closes: the outline without the joined side
     if (painter->device() && painter->device()->devType() == QInternal::Widget) {
         const QWidget *device = static_cast<const QWidget *>(painter->device());
         joined = _ngIgnoreJoined ? QString() : device->property("_breeze_ng_joined").toString();
@@ -1785,6 +1786,27 @@ void Helper::renderNgButtonFrame(QPainter *painter,
             path.lineTo(r.left(), r.top() + tl);
             path.arcTo(QRectF(r.left(), r.top(), 2 * tl, 2 * tl), 180, -90);
             path.closeSubpath();
+            // (the edge stops at the corners of the joined side: drawn across it, the button stood on a dark line of
+            // its own while the menu was still fading in under it)
+            if (bottom) {
+                joinOutline.moveTo(r.left() + bl, r.bottom());
+                joinOutline.arcTo(QRectF(r.left(), r.bottom() - 2 * bl, 2 * bl, 2 * bl), 270, -90);
+                joinOutline.lineTo(r.left(), r.top() + tl);
+                joinOutline.arcTo(QRectF(r.left(), r.top(), 2 * tl, 2 * tl), 180, -90);
+                joinOutline.lineTo(r.right() - tr, r.top());
+                joinOutline.arcTo(QRectF(r.right() - 2 * tr, r.top(), 2 * tr, 2 * tr), 90, -90);
+                joinOutline.lineTo(r.right(), r.bottom() - br);
+                joinOutline.arcTo(QRectF(r.right() - 2 * br, r.bottom() - 2 * br, 2 * br, 2 * br), 0, -90);
+            } else {
+                joinOutline.moveTo(r.right() - tr, r.top());
+                joinOutline.arcTo(QRectF(r.right() - 2 * tr, r.top(), 2 * tr, 2 * tr), 90, -90);
+                joinOutline.lineTo(r.right(), r.bottom() - br);
+                joinOutline.arcTo(QRectF(r.right() - 2 * br, r.bottom() - 2 * br, 2 * br, 2 * br), 0, -90);
+                joinOutline.lineTo(r.left() + bl, r.bottom());
+                joinOutline.arcTo(QRectF(r.left(), r.bottom() - 2 * bl, 2 * bl, 2 * bl), 270, -90);
+                joinOutline.lineTo(r.left(), r.top() + tl);
+                joinOutline.arcTo(QRectF(r.left(), r.top(), 2 * tl, 2 * tl), 180, -90);
+            }
         } else if (joined == QLatin1String("bottom")) {
             frameRect.adjust(0, 0, 0, radius + 3);
             path = roundedPath(frameRect, CornersTop, radius);
@@ -1823,10 +1845,20 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     painter->setPen(edge.alpha() > 0 ? QPen(edge, PenWidth::Frame) : QPen(Qt::NoPen));
     // (while the join fades, over the button as it is without it: a plain paint at the fade's opacity. The menu's own
     // fill starts from nothing, a hole down to the wallpaper under a partial opacity)
+    const QPen joinPen = painter->pen();
+    if (!joinOutline.isEmpty()) {
+        painter->setPen(Qt::NoPen); // (the fill alone; its edge after it, without the joined side)
+    }
     if (_aurora && !_ngInJoinFade && (joined == QLatin1String("bottom") || joined == QLatin1String("top"))) {
         joinedFill(painter, path, bg, painter->pen()); // the menu's see-through sheet, from nothing
     } else {
         painter->drawPath(path);
+    }
+    if (!joinOutline.isEmpty()) {
+        painter->setPen(joinPen);
+        if (joinPen.style() != Qt::NoPen) {
+            painter->strokePath(joinOutline, joinPen);
+        }
     }
     if (joined == QLatin1String("bottom") || joined == QLatin1String("top")) {
         joinedGrain(painter, path); // (the menu has the grain: without it the button was a smooth patch on a grained shape)

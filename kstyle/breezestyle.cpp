@@ -3280,19 +3280,33 @@ bool Style::eventFilterNgPopup(QWidget *popup, QEvent *event)
         // (a new opening: a release still waiting for the last menu's fade must not let go of this one)
         button->setProperty("_breeze_ng_join_round", button->property("_breeze_ng_join_round").toInt() + 1);
         button->setProperty("_breeze_ng_joined_fade", QVariant());
-        // the corners on the joined side go from round to square as the menu opens (160 ms, as the menu fades in)
-        if (StyleConfigData::animationsEnabled()) {
+        // One opening for the button and its menu. KWin fades the menu in ("Fading popups", 150 ms at the normal
+        // speed): the button takes the menu's sheet at the same pace, over the button as it was, while the corners on
+        // the joined side go from round to square. (Its sheet came at once, whole, with the menu still nearly
+        // invisible under it: a click on the button, then the menu, two movements)
+        const qreal speed = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE")).readEntry("AnimationDurationFactor", 1.0);
+        const int fadeIn = StyleConfigData::animationsEnabled() ? qBound(0, qRound(150 * speed), 600) : 0;
+        if (fadeIn > 0) {
             button->setProperty("_breeze_ng_join_corner", 1.0);
+            button->setProperty("_breeze_ng_joined_fade", 0.0);
             const int openRound = button->property("_breeze_ng_join_round").toInt();
             QPointer<QWidget> opened(button);
             auto *square = new QVariantAnimation(button);
-            square->setDuration(160);
-            square->setStartValue(1.0);
-            square->setEndValue(0.0);
-            square->setEasingCurve(QEasingCurve::OutCubic);
+            square->setDuration(fadeIn);
+            square->setStartValue(0.0);
+            square->setEndValue(1.0);
             QObject::connect(square, &QVariantAnimation::valueChanged, button, [opened, openRound](const QVariant &value) {
                 if (opened && opened->property("_breeze_ng_join_round").toInt() == openRound) {
-                    opened->setProperty("_breeze_ng_join_corner", value.toReal());
+                    const qreal t = value.toReal();
+                    opened->setProperty("_breeze_ng_joined_fade", t); // (the menu's own opacity of the moment)
+                    opened->setProperty("_breeze_ng_join_corner", 1.0 - t);
+                    opened->update();
+                }
+            });
+            QObject::connect(square, &QVariantAnimation::finished, button, [opened, openRound] {
+                if (opened && opened->property("_breeze_ng_join_round").toInt() == openRound) {
+                    opened->setProperty("_breeze_ng_joined_fade", QVariant());
+                    opened->setProperty("_breeze_ng_join_corner", 0.0);
                     opened->update();
                 }
             });
