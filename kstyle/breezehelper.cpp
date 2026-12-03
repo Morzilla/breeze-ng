@@ -206,11 +206,16 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
         // (2026-12-03, asked for in so many words: grey and the accent on a dark scheme, white and the accent on a
         // light one. Dark: the window's colour a tenth towards white, a neutral grey a step above the window. Light:
         // white itself; it was the window's colour most of the way to white, which kept a cast of the scheme's own)
-        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : QColor(255, 255, 255);
-        // (the tinge of the accent, as the lights of a window have it: as much as the settings say, AuroraMenuAccent.
-        // On white half of that: the same share of a colour shows twice as much on white as on a dark grey)
+        // (the same evening, measured on a screenshot of a dark desktop: window 37, cards 45, side panel 50, a pill
+        // at rest 55/62/71, and the menu 73/83/96, the lightest and bluest thing in the window, some 35 levels above
+        // it. The sheet a little less lifted, 8 %, and tinged with the accent itself, not with the luminous version
+        // of it the windows' lights use, which is a light colour and lifted the sheet again: with the scheme's blue
+        // the menu comes out 54/62/73, a pill's tone)
+        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.08) : QColor(255, 255, 255);
+        // (as much of the accent as the settings say, AuroraMenuAccent. On white half of that: the same share of a
+        // colour shows twice as much on white as on a dark grey)
         const qreal accentShare = qBound(0, StyleConfigData::auroraMenuAccent(), 60) / 100.0;
-        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), isDark(palette) ? accentShare : accentShare / 2);
+        background = KColorUtils::mix(background, QApplication::palette().color(QPalette::Active, QPalette::Highlight), isDark(palette) ? accentShare : accentShare / 2);
     }
     // a menu joined to a button is opaque: only then can the button be painted in exactly its colour (Aurora: the
     // menu stays see-through and blurred, and the button is laid from nothing in the same sheet: joinedFill)
