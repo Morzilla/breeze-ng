@@ -321,7 +321,15 @@ void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
         release(); // (the light text of a dark scheme stays white, as the widget style leaves it)
         return;
     }
-    QColor tinted = QColor::fromHslF(accent.hslHueF(), 0.24, text.lightnessF());
+    // A Qt Quick view inside a window of widgets (System Settings' sidebar and pages) is drawn into a picture of its
+    // own with an alpha channel, where text gets plain greyscale smoothing, no sub-pixel one: the same word in the same
+    // colour had 16 % more ink there than in Discover's own window (measured on a screenshot, 2026-12-03: 257 against
+    // 221), and read as bold beside it. The dark text of a light scheme is that much lighter there.
+    qreal lightness = text.lightnessF();
+    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow")) {
+        lightness += (1.0 - lightness) * 0.16;
+    }
+    QColor tinted = QColor::fromHslF(accent.hslHueF(), 0.24, lightness);
     tinted.setAlphaF(text.alphaF());
     if (theme->textColor() != tinted) {
         theme->setCustomTextColor(tinted);
