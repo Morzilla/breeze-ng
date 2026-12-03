@@ -39,6 +39,9 @@ public:
     //! event filter
     bool eventFilter(QObject *, QEvent *) override;
 
+    //* the blur region of \a widget again (Breeze NG: after the join of a menu or a select's list to its button changed its shape)
+    void update(QWidget *) const;
+
 protected:
     //! install event filter to object, in a unique way
     void addEventFilter(QObject *object)
@@ -48,7 +51,6 @@ protected:
     }
 
     //! update blur regions for given widget
-    void update(QWidget *) const;
 
 private:
     std::shared_ptr<Helper> _helper;

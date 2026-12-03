@@ -3477,6 +3477,7 @@ void Style::ngUpdateJoinSpan(QWidget *popup) const
     const QRect span(x1, popup->property("_breeze_ng_join_top").toBool() ? 0 : 1, x2 - x1 + 1, 1);
     if (popup->property("_breeze_ng_join_span").toRect() != span) {
         popup->setProperty("_breeze_ng_join_span", span);
+        _blurHelper->update(popup); // (the blur follows the square corners of the join: Helper::menuFrameRegion)
         if (_helper->isGlass() && qobject_cast<QMenu *>(popup)) {
             _blurHelper->registerWidget(popup); // the blurred shape follows: its corner under the button is square
         }

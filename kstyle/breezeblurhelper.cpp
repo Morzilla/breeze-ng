@@ -88,8 +88,10 @@ void BlurHelper::update(QWidget *widget) const
     widget->winId(); // force creation of the window handle
 
     QRegion region;
-    if (const auto menu = qobject_cast<QMenu *>(widget)) {
-        region = _helper->menuFrameRegion(menu);
+    // (the list of a select too, since 2026-12-03: without a region its whole window was blurred, and the square
+    // corners of the blur showed round the list's round lower corners, a darker square behind each)
+    if (qobject_cast<QMenu *>(widget) || widget->inherits("QComboBoxPrivateContainer")) {
+        region = _helper->menuFrameRegion(widget);
     }
     KWindowEffects::enableBlurBehind(widget->windowHandle(), true, region);
 

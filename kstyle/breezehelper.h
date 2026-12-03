@@ -331,7 +331,7 @@ public:
                          bool roundCorners = true,
                          Qt::Edges seamlessEdges = Qt::Edges(), bool edgeOnSheet = false) const;
 
-    QRegion menuFrameRegion(const QMenu *widget);
+    QRegion menuFrameRegion(const QWidget *widget); // (a menu, or the list of a select: its window is a menu too)
 
     //* button frame
     void renderButtonFrame(QPainter *painter,

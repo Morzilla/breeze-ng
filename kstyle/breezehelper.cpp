@@ -1614,7 +1614,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
     painter->restore();
 }
 
-QRegion Helper::menuFrameRegion(const QMenu *widget)
+QRegion Helper::menuFrameRegion(const QWidget *widget)
 {
     if (!widget) {
         return {};
