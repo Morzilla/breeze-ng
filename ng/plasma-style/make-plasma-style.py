@@ -202,11 +202,11 @@ R_BUTTON, R_ITEM, R_POPUP, R_TIP = 9, 7, 14, 9
 popup_rim = 0.22 if AURORA else 0.16 if GLASS else 0.10
 # (Aurora: 50 % let the wallpaper through, boosted by the contrast effect's saturation: dark text on a strong blue,
 # hard to read. The launcher and the panel popups hold as much sheet as the applications' menus)
-glass_popup = 0.80 if AURORA else 0.62
+glass_popup = 0.75 if AURORA else 0.62
 # (Aurora: the popup's own sheet is readable by itself. Breeze NG's Kirigami plugin, where it runs, thins it to a fifth
 # and lays the windows' glass, wash and lights over it (PlasmaLights), so that a popup is the same glass as a window.
 # Without the plugin, as between an update and the next login, the popup is this plain sheet)
-AURORA_POPUP_SVG = 0.80
+AURORA_POPUP_SVG = 0.75
 
 # Aurora: the controls of the widget style's Aurora (the 2026-11-24 mockups), one SVG for light and dark schemes:
 #   a key is the background colour with a veil of near white over it: white on a light scheme, a lighter grey key

@@ -16,6 +16,7 @@
 #include <KSharedConfig>
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -317,6 +318,12 @@ bool ngTingeIcons(QWidget *parent, bool on)
     QDBusConnection::sessionBus().send(message);
 #endif
     return whole;
+}
+
+// an opacity as the page shows it: the setting, or the preset of the scheme of now when the setting is automatic (-1)
+int ngOpacityShown(int set, int dark, int light)
+{
+    return set < 0 ? (QApplication::palette().color(QPalette::Window).lightnessF() < 0.5 ? dark : light) : set;
 }
 
 void notifyStyleChanged()
@@ -1106,7 +1113,11 @@ QWidget *StyleConfig::pageAurora()
     body->addWidget(m_auroraGroup);
     auto *defaults = new QPushButton(ngText("Aurora's defaults", "Valori predefiniti di Aurora"), w);
     connect(defaults, &QPushButton::clicked, this, [this] {
-        m_auroraBody->setValue(60);
+        // (the presets of the scheme, and automatic again: they follow a change of scheme)
+        const bool darkNow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
+        m_auroraBody->setValue(darkNow ? 60 : 40);
+        m_auroraSidebar->setValue(darkNow ? 50 : 40);
+        m_bodyAuto = m_sidebarAuto = true;
         m_auroraPanel->setValue(7);
         m_auroraButton->setValue(7);
         m_auroraLights->setValue(100);
@@ -1330,8 +1341,13 @@ void StyleConfig::save()
     StyleConfigData::setWindowOpacity(m_windowOpacity->value());
     StyleConfigData::setTextShadow(m_textShadow->currentIndex());
     StyleConfigData::setMenuOpacity(m_menuOpacity->value());
-    StyleConfigData::setAuroraBodyOpacity(m_auroraBody->value());
-    StyleConfigData::setAuroraSidebarOpacity(m_auroraSidebar->value() == m_auroraBody->value() ? -1 : m_auroraSidebar->value()); // (the same: follows the window)
+    // (left where the scheme's preset puts them, they stay "automatic", -1, and follow a change of scheme; moved, they
+    // are the user's)
+    const bool darkNow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
+    m_bodyAuto = m_bodyAuto && m_auroraBody->value() == (darkNow ? 60 : 40);
+    m_sidebarAuto = m_sidebarAuto && m_auroraSidebar->value() == (darkNow ? 50 : 40);
+    StyleConfigData::setAuroraBodyOpacity(m_bodyAuto ? -1 : m_auroraBody->value());
+    StyleConfigData::setAuroraSidebarOpacity(m_sidebarAuto ? -1 : m_auroraSidebar->value());
     StyleConfigData::setAuroraPanelVeil(m_auroraPanel->value());
     StyleConfigData::setAuroraButtonVeil(m_auroraButton->value());
     StyleConfigData::setAuroraLights(m_auroraLights->value());
@@ -1611,8 +1627,8 @@ void StyleConfig::updateChanged()
     const bool modified = (m_aurora->isChecked() ? StyleConfigData::Aurora : m_glass->isChecked() ? StyleConfigData::Glass : StyleConfigData::Soft) != ngCurrentLook()
         || m_applyDecoration->isChecked() != settings.readEntry("ApplyDecoration", true) || m_applyColours->isChecked() != settings.readEntry("ApplyColours", true)
         || m_windowOpacity->value() != StyleConfigData::windowOpacity() || m_menuOpacity->value() != StyleConfigData::menuOpacity()
-        || m_auroraBody->value() != StyleConfigData::auroraBodyOpacity()
-        || m_auroraSidebar->value() != (StyleConfigData::auroraSidebarOpacity() < 0 ? StyleConfigData::auroraBodyOpacity() : StyleConfigData::auroraSidebarOpacity()) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
+        || m_auroraBody->value() != ngOpacityShown(StyleConfigData::auroraBodyOpacity(), 60, 40)
+        || m_auroraSidebar->value() != ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 50, 40) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
         || m_auroraButton->value() != StyleConfigData::auroraButtonVeil() || m_auroraLights->value() != StyleConfigData::auroraLights()
         || m_auroraAccentStrength->value() != StyleConfigData::auroraAccentStrength() || m_auroraSecondStrength->value() != StyleConfigData::auroraSecondStrength()
         || m_auroraMenuAccent->value() != StyleConfigData::auroraMenuAccent()
@@ -1647,8 +1663,10 @@ void StyleConfig::load()
     m_windowOpacity->setValue(StyleConfigData::windowOpacity());
     m_textShadow->setCurrentIndex(StyleConfigData::textShadow());
     m_menuOpacity->setValue(StyleConfigData::menuOpacity());
-    m_auroraBody->setValue(StyleConfigData::auroraBodyOpacity());
-    m_auroraSidebar->setValue(StyleConfigData::auroraSidebarOpacity() < 0 ? StyleConfigData::auroraBodyOpacity() : StyleConfigData::auroraSidebarOpacity());
+    m_bodyAuto = StyleConfigData::auroraBodyOpacity() < 0;
+    m_sidebarAuto = StyleConfigData::auroraSidebarOpacity() < 0;
+    m_auroraBody->setValue(ngOpacityShown(StyleConfigData::auroraBodyOpacity(), 60, 40));
+    m_auroraSidebar->setValue(ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 50, 40));
     m_auroraPanel->setValue(StyleConfigData::auroraPanelVeil());
     m_auroraButton->setValue(StyleConfigData::auroraButtonVeil());
     m_auroraLights->setValue(StyleConfigData::auroraLights());

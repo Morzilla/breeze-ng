@@ -467,7 +467,7 @@ qreal Decoration::ngSheetAlpha(const QColor &sheet) const
     if (!m_ngAurora) {
         return 0.70;
     }
-    return qBound(10, m_ngAuroraBody - ((sheet.lightnessF() < 0.5 && m_ngAuroraLight) ? 22 : 0), 100) / 100.0; // as Helper::windowSheetAlpha
+    return qBound(10, ngBody(sheet.lightnessF() < 0.5) - ((sheet.lightnessF() < 0.5 && m_ngAuroraLight) ? 22 : 0), 100) / 100.0; // as Helper::windowSheetAlpha
 }
 
 bool Decoration::ngAurora() const
@@ -558,7 +558,7 @@ void Decoration::reconfigure()
         auto config = KSharedConfig::openConfig(QStringLiteral("breezengrc"));
         config->reparseConfiguration();
         const auto common = config->group(QStringLiteral("Common"));
-        m_ngAuroraBody = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
+        m_ngAuroraBody = common.readEntry("AuroraBodyOpacity", -1); // (-1: the scheme's preset, see ngBody)
         m_ngAuroraLights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
         m_ngAccentStrength = qBound(0, common.readEntry("AuroraAccentStrength", 100), 200) / 100.0;
         m_ngSecondStrength = qBound(0, common.readEntry("AuroraSecondStrength", 100), 200) / 100.0;
@@ -882,7 +882,7 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
     // the lights showed rings of different hues. See ng/auroralights.h)
     QList<QColor> washes;
     if (titleBarColor().lightnessF() >= 0.5) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-        washes.append(QColor(255, 255, 255, qMin(120, 2 * m_ngAuroraBody))); // (as the widget style: with the body's opacity)
+        washes.append(QColor(255, 255, 255, qMin(120, 2 * ngBody(false)))); // (as the widget style: with the body's opacity)
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (as the widget style)
         washes.append(wash);

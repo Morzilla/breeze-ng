@@ -145,6 +145,7 @@ private:
     QString m_triedAccent; // the accent on trial (#rrggbb; empty: the scheme's own)
     QString m_savedAccent, m_savedSecond; // the accent set (empty: the scheme's own) and the second colour, as last applied
     QPointer<QProcess> m_accentProcess; // the tool that is writing an accent, or wrote the last one
+    bool m_bodyAuto = true, m_sidebarAuto = true; // the window's and the sidebar's opacity left at the scheme's preset
     bool m_iconsStale = false; // the icons' tinge could not be written: Apply tries again
     QString m_auroraSecond; // the second light's colour (#rrggbb), empty: next to the accent
     QList<QAbstractButton *> m_auroraSecondButtons;

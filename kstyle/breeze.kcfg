@@ -65,10 +65,12 @@
          cards, and of buttons and fields: the same by default, so that every surface has one intensity; the strength
          of the lights behind the window -->
     <!-- (2026-12-02: 40, was 60: at 60 a window hardly let anything through; 25, tried first, was too thin) -->
+    <!-- (-1, the default: the preset of the colour scheme, 60 on a dark one and 40 on a light one) -->
     <entry name="AuroraBodyOpacity" type="Int">
-      <default>40</default>
+      <default>-1</default>
     </entry>
     <!-- Breeze NG Aurora: opacity (0-100) of the sidebar's glass (Dolphin NG, Dialog NG); -1: the window's -->
+    <!-- (-1, the default: the preset of the colour scheme, 50 on a dark one and 40 on a light one) -->
     <entry name="AuroraSidebarOpacity" type="Int">
       <default>-1</default>
     </entry>

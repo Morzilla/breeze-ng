@@ -77,7 +77,8 @@ struct Look {
     QColor veil; // what lists stand on
     QColor ground; // everything else: nothing, in the window's own colour
     bool dark = true;
-    int body = 40; // settings of Breeze NG (breezengrc)
+    int body = 60; // settings of Breeze NG (breezengrc); resolved in colours(): the setting, or the scheme's preset
+    int bodySet = -1; // as set (-1: the preset, 60 on a dark scheme and 40 on a light one)
     int panel = 5;
     bool lightGlass = false; // "Breeze NG Aurora Light"
     bool cornerLights = true; // AuroraCornerLights
@@ -335,6 +336,7 @@ void colours(Look &look)
     const QColor window = QGuiApplication::palette().color(QPalette::Window);
     const bool dark = window.lightnessF() < 0.5;
     look.dark = dark;
+    look.body = look.bodySet < 0 ? (dark ? 60 : 40) : qBound(10, look.bodySet, 100); // (as Helper::auroraBodyOpacity)
     look.sheet = window;
     look.sheet.setAlphaF(qBound(10, look.body - ((dark && look.lightGlass) ? 22 : 0), 100) / 100.0); // as Helper::windowSheetAlpha in the widget style
     // Some components take a background colour and make it solid, or mix it with the text colour: "nothing" is the
@@ -390,7 +392,7 @@ Look readLook()
         return look;
     }
     const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
+    look.bodySet = common.readEntry("AuroraBodyOpacity", -1);
     look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 5), 40);
     look.lightGlass = lightGlass;
     look.lights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;

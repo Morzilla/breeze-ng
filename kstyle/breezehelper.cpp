@@ -195,6 +195,15 @@ QColor Helper::ink(const QPalette &palette)
     return isDark(palette) ? QColor(255, 255, 255) : QColor(30, 42, 66);
 }
 
+// The windows' opacity in Aurora (10-100): the setting, or the preset of the scheme when the setting is "automatic",
+// which it is until the user moves the slider. Presets asked for on 2026-12-03: window 60 and sidebar 50 on a dark
+// scheme, 40 and 40 on a light one (menus 75 on both)
+int Helper::auroraBodyOpacity(bool dark)
+{
+    const int set = StyleConfigData::auroraBodyOpacity();
+    return set < 0 ? (dark ? 60 : 40) : qBound(10, set, 100);
+}
+
 QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, bool joined) const
 {
     QColor background = frameBackgroundColor(palette);
@@ -228,7 +237,8 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     // (2026-11-25, asked for: a menu joined to its button is see-through as every other menu, at the menus' opacity;
     // the button takes the same sheet, and the small difference of tone between the two is accepted)
     // (2026-12-02, asked for: 80 on dark and light schemes alike, beside windows at 40 %; they were 38 and 72)
-    const int glassOpacity = _aurora ? 80 : 78;
+    // (2026-12-03, asked for: windows 60, sidebars 50, menus 75 by default; they were 40, as the window, and 80)
+    const int glassOpacity = _aurora ? 75 : 78;
     int menuOpacity = (joined && !_aurora) ? 100 : ((isGlass() && StyleConfigData::menuOpacity() >= 100) ? glassOpacity : StyleConfigData::menuOpacity());
     // (joined to its button: never thinner than 70 %. The button lies on the window's glass, the menu on the blur of
     // that window: through a thin sheet the two came out some five levels apart, at 70 % about two)
@@ -306,7 +316,7 @@ qreal Helper::windowSheetAlpha() const
     const int opacity = qBound(20, StyleConfigData::windowOpacity(), 100);
     // Aurora: more see-through; less so under a light scheme, where a dark desktop behind would turn the window grey
     if (_aurora) {
-        const int body = qBound(10, StyleConfigData::auroraBodyOpacity(), 100);
+        const int body = auroraBodyOpacity(isDark(QApplication::palette()));
         // the setting is the window's real opacity (it used to get 18-22 added out of sight: 74 % was 96 %, an
         // opaque window); Aurora Light, the airier glass, takes 22 off it on a dark scheme
         return qBound(10, body - ((isDark(QApplication::palette()) && _auroraLight) ? 22 : 0), 100) / 100.0;
@@ -619,7 +629,7 @@ static QString ngLightsKey(const QSize &pixels, qreal dpr, const QPalette &palet
         .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
         .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
         .arg(StyleConfigData::auroraGrain())
-        .arg(StyleConfigData::auroraBodyOpacity())
+        .arg(Helper::auroraBodyOpacity(dark))
         .arg(StyleConfigData::auroraAccentStrength())
         .arg(StyleConfigData::auroraSecondStrength())
         .arg(under.isValid() ? under.rgba() : 0u, 0, 16); // (the picture is made for the sheet it is laid on)
@@ -755,7 +765,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         // the paints that cannot wait, a window being resized, until the picture is there a moment later.
         QList<QColor> washes;
         if (!isDark(palette)) {
-            washes.append(QColor(255, 255, 255, qMin(120, 2 * qBound(10, StyleConfigData::auroraBodyOpacity(), 100))));
+            washes.append(QColor(255, 255, 255, qMin(120, 2 * auroraBodyOpacity(isDark(palette)))));
             QColor wash = accent;
             wash.setAlphaF(qMin(1.0, 0.10 * strength));
             washes.append(wash);
@@ -788,7 +798,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         // a breath of white first: light whatever is behind the glass
         // (2026-12-02: with the body's opacity, 120 at 60 % and above. Fixed, it made a light window nearly solid
         // whatever the setting said: at 25 % the window was still more than half white)
-        painter->fillRect(windowRect, QColor(255, 255, 255, qMin(120, 2 * qBound(10, StyleConfigData::auroraBodyOpacity(), 100))));
+        painter->fillRect(windowRect, QColor(255, 255, 255, qMin(120, 2 * auroraBodyOpacity(isDark(palette)))));
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (lighter than it was: the lights in the corners carry the colour now)
         painter->fillRect(windowRect, wash);
