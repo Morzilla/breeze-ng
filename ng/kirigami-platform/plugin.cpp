@@ -2407,9 +2407,74 @@ private:
                         guard->setCustomBackgroundColor(sheet);
                     }
                     guard->setProperty("_breeze_ng_glass", 0);
-                    if (owner == menu) {
+                    // (once a menu, from the first of its items the plugin is asked about: no theme is attached to the
+                    // menu itself, and a test for it alone never held; the radius of the last commit never reached one)
+                    if (!menu->property("_breeze_ng_menu_seen").toBool()) {
+                        menu->setProperty("_breeze_ng_menu_seen", true);
                         if (auto *background = menu->property("background").value<QQuickItem *>(); background && background->property("radius").isValid()) {
                             background->setProperty("radius", 12.0);
+                        }
+                        // The list of a select (ComboBox), open right under it: one shape with the select, as a menu
+                        // and its button in Dolphin NG. The list loses the corner where they meet (both, when it is
+                        // no wider than the select) and its edge; the select is told through its style item, which
+                        // the widget style draws as the top of the shape (Style::drawComboBoxComplexControl). A list
+                        // the window pushed aside, or opened upwards, stays a menu on its own.
+                        QObject *select = menu->parent();
+                        if (select && select->inherits("QQuickComboBox") && !menu->property("_breeze_ng_join_watch").toBool()) {
+                            menu->setProperty("_breeze_ng_join_watch", true);
+                            QPointer<QObject> list(menu), box(select);
+                            auto join = [list, box] {
+                                if (!list || !box) {
+                                    return;
+                                }
+                                auto *background = list->property("background").value<QQuickItem *>();
+                                auto *face = box->property("background").value<QQuickItem *>();
+                                const bool open = list->property("visible").toBool();
+                                const bool under = open && qAbs(list->property("x").toReal()) < 1.0 && qAbs(list->property("y").toReal() - box->property("height").toReal()) < 1.5;
+                                if (background) {
+                                    const bool wider = list->property("width").toReal() > box->property("width").toReal() + 1.0;
+                                    background->setProperty("radius", 12.0);
+                                    // (the corners and the edge are grouped properties of ShadowedRectangle: reached
+                                    // through their own objects, a dotted name was not written)
+                                    if (QObject *corners = background->property("corners").value<QObject *>()) {
+                                        corners->setProperty("topLeftRadius", under ? 0.0 : -1.0);
+                                        corners->setProperty("topRightRadius", under && !wider ? 0.0 : -1.0);
+                                    }
+                                    if (QObject *border = background->property("border").value<QObject *>()) {
+                                        border->setProperty("width", under ? 0.0 : 1.0);
+                                    }
+                                    // (its shadow kept off the select: pushed down by its own size, it no longer rises above
+                                    // the list's top, where it lay over the foot of the select as a dark line)
+                                    if (QObject *shadow = background->property("shadow").value<QObject *>()) {
+                                        shadow->setProperty("yOffset", under ? 8.0 : 2.0);
+                                    }
+                                    if (qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_JOIN")) {
+                                        qWarning("NGJOIN under %d open %d list x %.1f y %.1f w %.1f | box h %.1f w %.1f | parent %s", int(under), int(open), list->property("x").toReal(), list->property("y").toReal(),
+                                                 list->property("width").toReal(), box->property("height").toReal(), box->property("width").toReal(), list->parent() ? list->parent()->metaObject()->className() : "none");
+                                    }
+                                }
+                                box->setProperty("_breeze_ng_joined", under ? QVariant(QStringLiteral("bottom")) : QVariant());
+                                if (face) {
+                                    face->setProperty("_breeze_ng_joined", under ? QVariant(QStringLiteral("bottom")) : QVariant());
+                                    QMetaObject::invokeMethod(face, "updateItem");
+                                    face->update();
+                                }
+                            };
+                            auto later = [join, list] {
+                                if (list) {
+                                    join();
+                                    QTimer::singleShot(0, list, join); // (its place is settled a moment after it is shown)
+                                    QTimer::singleShot(60, list, join);
+                                }
+                            };
+                            auto *relay = new Relay(menu, later);
+                            QObject::connect(menu, SIGNAL(visibleChanged()), relay, SLOT(fire()));
+                            // (and when it is placed or sized: on some openings its place came after the checks above,
+                            // and the list stayed round under a select drawn as joined)
+                            QObject::connect(menu, SIGNAL(xChanged()), relay, SLOT(fire()));
+                            QObject::connect(menu, SIGNAL(yChanged()), relay, SLOT(fire()));
+                            QObject::connect(menu, SIGNAL(widthChanged()), relay, SLOT(fire()));
+                            later(); // (it may be open already: its items are polished as it opens)
                         }
                     }
                     return;

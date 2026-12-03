@@ -10303,6 +10303,30 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
             stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
+            // (a select of Qt Quick with its list open right under it: the Kirigami plugin says so on the style item,
+            // and gives the list the menus' sheet with a square corner where the two meet. The select is the top of
+            // that one shape: the pill's round top, a square foot, the same sheet)
+            // (the mark is looked for on the style item and on the control it paints for: which of the two the
+            // option names depends on the version of the desktop style)
+            const QObject *quickControl = isQtQuickControl(option, widget) ? option->styleObject->property("control").value<QObject *>() : nullptr;
+            if (_helper->isAurora() && !flat && isQtQuickControl(option, widget)
+                && (option->styleObject->property("_breeze_ng_joined").isValid() || (quickControl && quickControl->property("_breeze_ng_joined").isValid())
+                    || (option->styleObject->parent() && option->styleObject->parent()->property("_breeze_ng_joined").isValid()))) {
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                const QRectF r(option->rect);
+                const qreal radius = qMin(r.height() / 2.0, 17.0);
+                QPainterPath shape;
+                shape.moveTo(r.left(), r.bottom() + 1);
+                shape.lineTo(r.left(), r.top() + radius);
+                shape.arcTo(QRectF(r.left(), r.top(), 2 * radius, 2 * radius), 180, -90);
+                shape.lineTo(r.right() + 1 - radius, r.top());
+                shape.arcTo(QRectF(r.right() + 1 - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
+                shape.lineTo(r.right() + 1, r.bottom() + 1);
+                shape.closeSubpath();
+                painter->fillPath(shape, ngMenuSheetColour());
+                painter->restore();
+            } else
             // (Aurora: a pill, as every field. With its list open and joined to it, the shape that goes on into the list)
             if (_helper->isAurora() && !flat && !(widget && widget->property("_breeze_ng_joined").isValid())) {
                 _helper->renderAuroraPillField(painter, option->rect, option->palette, enabled, hovered || down || checked, visualFocus,
