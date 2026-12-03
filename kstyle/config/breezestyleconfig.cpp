@@ -11,6 +11,7 @@
 #include "../config-breeze.h"
 #include "breezestyleconfigdata.h"
 
+#include <KConfig>
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -26,6 +27,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -37,6 +39,7 @@
 #include <QPixmap>
 #include <QToolButton>
 #include <QPainterPath>
+#include <QPointer>
 #include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
@@ -159,10 +162,14 @@ void reloadKWin()
 }
 
 // The one-colour icon themes, Aurora Pieno and Aurora Velo, with a tinge of the accent. An icon theme has no colours
-// to mix: every shape in the text colour is drawn once more over itself in the highlight colour, at a third of its
-// strength, which reads as the text colour tinged by the accent, and follows a new accent as it follows a new scheme
-// (the same thing make-aurora.py --accent of neoline-icons writes, with the same marker). So the files are written
-// again only when the option is switched: 600 icons a theme, a moment's work, with a notice meanwhile.
+// to mix: every shape in the text colour is drawn once more over itself in the accent, at a third of its strength,
+// which reads as the text colour tinged by the accent. The accent is written into the files as a colour.
+// (make-aurora.py --accent of neoline-icons writes the copies with the class of the scheme's highlight instead,
+// which the icon loader colours when it reads the file; that was here too at first, on 2026-12-03, and the user
+// found the icons of the running desktop in the accent of before after a new one, also after the files were
+// written again: the same text, the same pictures. With the colour in the files a new accent is a new text.)
+// So the files are written again when the option is switched and when the accent is changed from this page: 600
+// icons a theme, a moment's work, with a notice meanwhile.
 const char *const monoIconThemes[] = {"Aurora-Pieno", "Aurora-Velo"};
 
 QStringList ngMonoIconDirs()
@@ -181,37 +188,49 @@ bool ngIconsTinged()
 {
     for (const QString &dir : ngMonoIconDirs()) {
         QFile folder(dir + QStringLiteral("/scalable/places/folder.svg"));
-        if (folder.open(QIODevice::ReadOnly) && folder.readAll().contains("ColorScheme-Highlight")) {
-            return true;
+        if (folder.open(QIODevice::ReadOnly)) {
+            const QByteArray text = folder.readAll(); // (the marker, or the copies as make-aurora.py writes them)
+            if (text.contains("data-ng-tinge") || text.contains("ColorScheme-Highlight")) {
+                return true;
+            }
         }
     }
     return false;
 }
 
-QString ngTingedIcon(QString svg, bool on)
+// the accent of now, from the colours' file (the application's own palette may still be the one of before)
+QColor ngIconAccent()
 {
-    // (off first, always: on over on would tinge twice. The group without the marker is the one make-aurora.py wrote
-    // before it had one)
-    static const QRegularExpression tinge(QStringLiteral("<g opacity=\"0\\.35\"(?: data-ng-tinge=\"1\")?>(?:<(?:path|rect)\\b[^>]*class=\"ColorScheme-Highlight\"[^>]*/>)+</g>(?=\\s*</svg>)"));
+    KConfig colours(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+    QColor accent = colours.group(QStringLiteral("General")).readEntry("AccentColor", QColor());
+    if (!accent.isValid()) {
+        accent = colours.group(QStringLiteral("Colors:Selection")).readEntry("BackgroundNormal", QColor());
+    }
+    return accent.isValid() ? accent : QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+}
+
+QString ngTingedIcon(QString svg, bool on, const QColor &accent)
+{
+    // (off first, always: on over on would tinge twice. The group is the last thing in the file; the one without
+    // the marker is make-aurora.py's of before it had one)
+    static const QRegularExpression tinge(QStringLiteral("<g opacity=\"0\\.35\"(?: data-ng-tinge=\"1\")?>(?:<(?:path|rect)\\b[^>]*/>)+</g>(?=\\s*</svg>)"));
     static const QRegularExpression shape(QStringLiteral("<(?:path|rect)\\b[^>]*class=\"ColorScheme-Text\"[^>]*/>"));
-    const QString colour = QStringLiteral(" .ColorScheme-Highlight { color:#6ea8ff; }");
     svg.remove(tinge);
-    svg.remove(colour);
+    svg.remove(QStringLiteral(" .ColorScheme-Highlight { color:#6ea8ff; }"));
     if (!on) {
         return svg;
     }
     QString copies;
     auto shapes = shape.globalMatch(svg);
     while (shapes.hasNext()) {
-        copies += shapes.next().captured(0).replace(QLatin1String("class=\"ColorScheme-Text\""), QLatin1String("class=\"ColorScheme-Highlight\""));
+        copies += shapes.next().captured(0).remove(QLatin1String(" class=\"ColorScheme-Text\"")).replace(QLatin1String("currentColor"), accent.name());
     }
-    const int end = svg.lastIndexOf(QLatin1String("</svg>")), style = svg.indexOf(QLatin1String("</style>"));
-    if (copies.isEmpty() || end < 0 || style < 0) {
+    const int end = svg.lastIndexOf(QLatin1String("</svg>"));
+    if (copies.isEmpty() || end < 0) {
         return svg;
     }
     // (the copies in one group: tinged one by one, two shapes that overlap were tinged twice there)
     svg.insert(end, QStringLiteral("<g opacity=\"0.35\" data-ng-tinge=\"1\">") + copies + QStringLiteral("</g>"));
-    svg.insert(style, colour);
     return svg;
 }
 
@@ -219,6 +238,7 @@ QString ngTingedIcon(QString svg, bool on)
 bool ngTingeIcons(QWidget *parent, bool on)
 {
     const QString own = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/icons/");
+    const QColor accent = ngIconAccent();
     QStringList files;
     bool whole = true;
     for (QString dir : ngMonoIconDirs()) {
@@ -254,7 +274,7 @@ bool ngTingeIcons(QWidget *parent, bool on)
         }
         const QString before = QString::fromUtf8(in.readAll());
         in.close();
-        const QString after = ngTingedIcon(before, on);
+        const QString after = ngTingedIcon(before, on, accent);
         if (after == before) {
             continue;
         }
@@ -325,6 +345,13 @@ static void ngApplyColours(QObject *parent, const QString &program, const QStrin
         };
         palette();
         QTimer::singleShot(600, qApp, palette);
+        // the icons tinged by the accent are written again with the new one
+        if (ngIconsTinged()) {
+            QPointer<QWidget> window(qobject_cast<QWidget *>(process->parent()));
+            QTimer::singleShot(200, qApp, [window] {
+                ngTingeIcons(window, true);
+            });
+        }
         process->deleteLater();
     });
     QObject::connect(process, &QProcess::errorOccurred, process, &QObject::deleteLater);
@@ -804,8 +831,8 @@ QWidget *StyleConfig::pageLook()
     }
     // the one-colour icon themes with a tinge of the accent: their files are written again when this is applied
     m_iconAccent = new QCheckBox(ngText("A tinge of the accent on the one-colour icons (Aurora Pieno, Aurora Velo)", "Una punta dell'accento sulle icone a un colore (Aurora Pieno, Aurora Velo)"), w);
-    m_iconAccent->setToolTip(ngText("The icons of the two themes are written again when you apply, which takes a moment. After that they follow the accent by themselves.",
-                                    "Le icone dei due temi vengono riscritte quando applichi, ci vuole un momento. Poi seguono l'accento da sole."));
+    m_iconAccent->setToolTip(ngText("The icons of the two themes are written again when you apply, and when you pick another accent here, which takes a moment.",
+                                    "Le icone dei due temi vengono riscritte quando applichi, e quando scegli un altro accento qui: ci vuole un momento."));
     connect(m_iconAccent, &QCheckBox::toggled, this, &StyleConfig::updateChanged);
     body->addWidget(m_iconAccent);
     // the second light: the accent lights the top left and the bottom right corner, a second colour the top right
