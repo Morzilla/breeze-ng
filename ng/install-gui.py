@@ -151,7 +151,7 @@ TEXT = {
                    "Spunta i temi da installare, uno o più. Clicca una scheda per vedere l'anteprima del suo tema."),
     "icons_install": ("Install", "Installa"),
     "icons_default": ("Icon theme to use:", "Tema di icone da usare:"),
-    "icons_accent": ("A tinge of the accent colour on the one-colour icons (Pieno, Velo)", "Una tinta del colore d'accento sulle icone a un colore (Pieno, Velo)"),
+    "icons_accent": ("Give Aurora Pieno and Aurora Velo a tinge of the accent colour", "Dai ad Aurora Pieno e Aurora Velo una tinta del colore d'accento"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
     "deps": ("Install the build dependencies", "Installa le dipendenze di compilazione"),
     "update_system": ("If they need newer packages of the system, update the whole system first",
@@ -1014,10 +1014,11 @@ class Installer(QWidget):
         drow.addWidget(label(t("icons_default"), None, False))
         self.icon_default = Combo()
         self.icon_default.currentIndexChanged.connect(lambda i: setattr(self, "icons", self.icon_default.itemData(i) or self.icons))
-        drow.addWidget(self.icon_default)
-        self.icon_accent = Check(t("icons_accent"))
-        drow.addSpacing(14); drow.addWidget(self.icon_accent); drow.addStretch(1)
+        drow.addWidget(self.icon_default); drow.addStretch(1)
         v.addLayout(drow)
+        # (on a line of its own: beside the choice above, greyed out, it was not found)
+        self.icon_accent = Check(t("icons_accent"))
+        v.addWidget(self.icon_accent)
         self.icons = "NeoLine-White"
         self.show_icons("NeoLine-White")
         self.apply = Check(t("apply")); v.addWidget(self.apply)
@@ -1077,7 +1078,7 @@ class Installer(QWidget):
             self.icon_default.blockSignals(False)
             self.icons = keep
             # (the tinge only means something with one of the one-colour themes)
-            self.icon_accent.setEnabled(any(n in self.icon_sel for n in ("Aurora-Pieno", "Aurora-Velo")))
+            self.icon_accent.setVisible(any(n in self.icon_sel for n in ("Aurora-Pieno", "Aurora-Velo")))
         if hasattr(self, "iconmore"):
             pix = QPixmap(os.path.join(HERE, "screenshots", "icons-%s-more.png" % name))
             self.iconmore.setVisible(not pix.isNull())
@@ -1157,7 +1158,7 @@ class Installer(QWidget):
         chosen = [k for k, b in self.parts.items() if b.isChecked()]
         args = ["bash", script, "--yes", "--no-deps", "--only", ",".join(chosen), "--jobs", str(self.jobs.value()), "--preset", self.look,
                 "--icon-themes", ",".join(self.icon_sel)]
-        if self.icon_accent.isChecked() and self.icon_accent.isEnabled():
+        if self.icon_accent.isChecked() and any(n in self.icon_sel for n in ("Aurora-Pieno", "Aurora-Velo")):
             args.append("--icon-accent")
         if self.apply.isChecked():
             args += ["--apply", self.look if self.look in ("glass", "aurora") else "soft", "--icons", self.icons]
