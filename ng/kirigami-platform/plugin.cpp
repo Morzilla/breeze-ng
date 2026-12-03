@@ -1882,6 +1882,27 @@ public:
         QTimer::singleShot(6000, this, [this] {
             floatingPanels();
         });
+        // a new colour scheme or accent while the application runs: see eventFilter
+        if (qApp) {
+            qApp->installEventFilter(this);
+        }
+    }
+
+    // The application's palette changed (a new colour scheme, a new accent). What the plugin paints itself, the
+    // lights and the mask of Plasma's panels and popups, the backdrop and the cards of Qt Quick windows, is painted
+    // from the palette but kept as a picture: nothing asked for a new one, and after a change from the light scheme
+    // to the dark one Plasma's panel stayed frost under white text until the shell was started again. Everything
+    // that listens to the settings' notice is told, now and once more when the change has settled.
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange) {
+            auto again = [this] {
+                Q_EMIT m_notifier->changed();
+            };
+            QTimer::singleShot(50, this, again);
+            QTimer::singleShot(900, this, again);
+        }
+        return PlatformPluginFactory::eventFilter(watched, event);
     }
 
 public Q_SLOTS:
