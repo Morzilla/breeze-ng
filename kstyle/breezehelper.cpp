@@ -593,7 +593,10 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         return;
     }
     const bool dimmed = !active && StyleConfigData::auroraDimInactive();
-    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11")
+    // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
+    // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
+    // or darker than its title bar, which draws its lights anew every time)
+    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12")
                             .arg(pixels.width())
                             .arg(pixels.height())
                             .arg(dpr)
@@ -604,7 +607,8 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
                             .arg(StyleConfigData::auroraSecondAccent())
                             .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
                             .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
-                            .arg(StyleConfigData::auroraGrain());
+                            .arg(StyleConfigData::auroraGrain())
+                            .arg(StyleConfigData::auroraBodyOpacity());
     // (a few windows' worth: the cost is in KiB, 96 MiB at most; a window being resized fills it with sizes that are
     // dropped again, the oldest first)
     static QCache<QString, QPixmap> cache(96 * 1024);
