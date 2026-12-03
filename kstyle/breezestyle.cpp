@@ -3214,9 +3214,11 @@ bool Style::eventFilterNgPopup(QWidget *popup, QEvent *event)
         const QPoint topLeft = popup->pos();
         QWidget *button = nullptr;
         if (popup->inherits("QComboBoxPrivateContainer")) {
-            // the combo box itself, unless it is an editable one (a field, not a button)
+            // the combo box itself; an editable one too since 2026-12-03, Aurora's fields being pills as its selects
+            // are (it was left out as a field, not a button, and its list hung under it on its own: the cloned MAC
+            // address in System Settings' Wi-Fi page)
             auto comboBox = qobject_cast<QComboBox *>(popup->parentWidget());
-            if (!comboBox || comboBox->isEditable()) {
+            if (!comboBox || (comboBox->isEditable() && !_helper->isAurora())) {
                 return false;
             }
             button = comboBox;
@@ -6944,7 +6946,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
         painter->setBrush(color);
-        painter->drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+        // (a pill up to the height of one line: a taller row, a name over its state as the networks of System Settings,
+        // keeps that rounding; half its height made an oval that cut into the text, 2026-12-03)
+        painter->drawRoundedRect(pill, qMin(pill.height() / 2.0, 16.0), qMin(pill.height() / 2.0, 16.0));
         painter->restore();
         return true;
     }
@@ -6972,7 +6976,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
         painter->setBrush(color);
-        painter->drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+        // (a pill up to the height of one line: a taller row, a name over its state as the networks of System Settings,
+        // keeps that rounding; half its height made an oval that cut into the text, 2026-12-03)
+        painter->drawRoundedRect(pill, qMin(pill.height() / 2.0, 16.0), qMin(pill.height() / 2.0, 16.0));
         painter->restore();
         return true;
     }
@@ -9318,7 +9324,8 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
     if (segment && (option->state & State_Selected)) {
         // (the plain text on the raised segment: white on a dark scheme, the window's text on a light one. Not the
         // accent some tab bars give their current tab: on white it read as a link)
-        const QColor onSegment = _helper->isDark(option->palette) ? QColor(255, 255, 255) : option->palette.color(QPalette::WindowText);
+        // (2026-12-03: the segment is the accent now, its label white on both schemes)
+        const QColor onSegment(255, 255, 255);
         if (option->palette.color(QPalette::ButtonText) != onSegment || option->palette.color(QPalette::WindowText) != onSegment
             || option->palette.color(QPalette::Highlight) != onSegment) {
             QStyleOptionTab copy(*segmentTab);
@@ -10275,6 +10282,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
     // frame
     if (option->subControls & SC_ComboBoxFrame) {
+        // (an editable select joined to its open list: the one shape with it, as a select that is not editable)
+        if (editable && _helper->isAurora() && widget && widget->property("_breeze_ng_joined").isValid()) {
+            editable = false;
+        }
         if (editable) {
             flat |= (option->rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth);
             if (flat) {

@@ -2510,7 +2510,9 @@ void Helper::renderSegmentTrack(QPainter *painter, const QRectF &rect, const QPa
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
     painter->setBrush(isDark(palette) ? QColor(255, 255, 255, 22) : alphaColor(ink(palette), 0.08));
-    painter->drawRoundedRect(rect.adjusted(0, 3, 0, -3), 10, 10);
+    // (2026-12-03: a pill, as the fields and buttons; it was a rounded rectangle of 10)
+    const QRectF track = rect.adjusted(0, 3, 0, -3);
+    painter->drawRoundedRect(track, track.height() / 2, track.height() / 2);
     painter->restore();
 }
 
@@ -2525,10 +2527,17 @@ void Helper::renderSegmentTab(QPainter *painter, const QRectF &rect, const QPale
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
     const QRectF segment = rect.adjusted(first ? 2 : 1, 5, last ? -2 : -1, -5);
-    painter->setBrush(dark ? QColor(0, 0, 0, 60) : alphaColor(ink(palette), 0.10));
-    painter->drawRoundedRect(segment.translated(0, 1), 8, 8);
-    painter->setBrush(dark ? QColor(255, 255, 255, 52) : QColor(255, 255, 255));
-    painter->drawRoundedRect(segment, 8, 8);
+    // (2026-12-03, asked for: the current tab in the accent, a pill, as a selection is; it was a raised segment of
+    // white or a light veil, grey beside the accent of everything else that is on. The accent as the primary button
+    // has it, under a white label: Style::drawTabBarTabLabelControl)
+    QColor accent = auroraAccent(palette, 1.0);
+    if (dark) {
+        accent = QColor::fromHslF(accent.hslHueF(), accent.hslSaturationF(), 0.60);
+    }
+    Q_UNUSED(first)
+    Q_UNUSED(last)
+    painter->setBrush(accent);
+    painter->drawRoundedRect(segment, segment.height() / 2, segment.height() / 2);
     painter->restore();
 }
 
