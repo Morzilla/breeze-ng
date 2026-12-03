@@ -10309,9 +10309,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             // (the mark is looked for on the style item and on the control it paints for: which of the two the
             // option names depends on the version of the desktop style)
             const QObject *quickControl = isQtQuickControl(option, widget) ? option->styleObject->property("control").value<QObject *>() : nullptr;
-            if (_helper->isAurora() && !flat && isQtQuickControl(option, widget)
-                && (option->styleObject->property("_breeze_ng_joined").isValid() || (quickControl && quickControl->property("_breeze_ng_joined").isValid())
-                    || (option->styleObject->parent() && option->styleObject->parent()->property("_breeze_ng_joined").isValid()))) {
+            // (Breeze NG's Qt Quick Controls style, org.kde.breezeng, says where the open list lies in its ComboBox's
+            // ngJoined: "bottom" or "top", empty when the list is closed. See ng/qqc2-style)
+            const QString quickJoined = quickControl ? quickControl->property("ngJoined").toString() : QString();
+            if (_helper->isAurora() && !flat && isQtQuickControl(option, widget) && !quickJoined.isEmpty()) {
                 painter->save();
                 painter->setRenderHint(QPainter::Antialiasing, true);
                 // (a whole pixel in from each side, where the list's sheet starts: the Kirigami plugin sets the list a
@@ -10320,13 +10321,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 const QRectF r = QRectF(option->rect).adjusted(1, 0, -1, 0);
                 const qreal radius = qMin(r.height() / 2.0, 17.0);
                 // (which side the list is on: "bottom", the list under the select; "top", turned upwards above it)
-                QString side = option->styleObject->property("_breeze_ng_joined").toString();
-                if (side.isEmpty() && quickControl) {
-                    side = quickControl->property("_breeze_ng_joined").toString();
-                }
-                if (side.isEmpty() && option->styleObject->parent()) {
-                    side = option->styleObject->parent()->property("_breeze_ng_joined").toString();
-                }
+                const QString side = quickJoined;
                 QPainterPath shape;
                 shape.moveTo(r.left(), r.bottom() + 1);
                 shape.lineTo(r.left(), r.top() + radius);

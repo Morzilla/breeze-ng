@@ -1,0 +1,5 @@
+module org.kde.breezeng
+# Breeze NG Aurora's Qt Quick Controls style: qqc2-desktop-style (org.kde.desktop) for everything but what is here.
+# (versions as org.kde.desktop has them: its types are 1.0, imported by Qt Quick Controls 6 as they are)
+import org.kde.desktop
+ComboBox 1.0 ComboBox.qml

@@ -87,6 +87,9 @@ mkdir -p %{buildroot}%{_sysconfdir}/xdg/plasma-workspace/env
 cat > %{buildroot}%{_sysconfdir}/xdg/plasma-workspace/env/breeze-ng-kirigami.sh <<'EOT'
 # Breeze NG: Aurora for Kirigami applications (see %{ngprefix}/share/doc or ng/kirigami-platform/README.md)
 export QT_PLUGIN_PATH="%{ngprefix}/%{_lib}/breeze-ng-kirigami${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+# Aurora's Qt Quick Controls style (the selects joined to their lists): only when Aurora is the look of the user
+export QML_IMPORT_PATH="%{ngprefix}/%{_lib}/breeze-ng-qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+if [ -z "$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "${XDG_CONFIG_HOME:-$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
 EOT
 # the Plasma styles (panel popups, launcher, their buttons and lists), from Fedora's default style
 for v in soft glass aurora; do

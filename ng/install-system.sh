@@ -174,6 +174,9 @@ EOT
         cat >> "$TMP/ng-desktop.sh" <<EOT
 # Breeze NG Aurora for Kirigami applications: its platform plugin has to come before the desktop style's own
 export QT_PLUGIN_PATH="$kirigami\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
+# Aurora's Qt Quick Controls style (the selects joined to their lists): only when Aurora is the look
+export QML_IMPORT_PATH="$(dirname "$kirigami")/breeze-ng-qml\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
+if [ -z "\$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "\${XDG_CONFIG_HOME:-\$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
 EOT
     fi
     put "$TMP/ng-desktop.sh" "$ENVFILE"
