@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      9c1f839d071cfe4b60fda03ded98e9275d70374b
+%global commit      a4a4f7261c7669aedde137966e1391fb343bab0b
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612031115
+%global snapdate    202612031234
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -133,6 +133,10 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612031234gita4a4f72-1
+- A new accent reaches applications and title bars at the first click
+- Settings: a strength for each of the two lights; the second colour applies at the click
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612031115git9c1f839-1
 - Aurora, light: a new opacity of the windows reaches their bodies' lights at once
 
