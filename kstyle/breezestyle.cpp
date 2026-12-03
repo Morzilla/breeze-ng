@@ -576,6 +576,11 @@ void Style::polish(QWidget *widget)
     }
 
     ngUnfill(widget);
+    // (System Settings' header over a page of widgets, CustomTitle: it paints itself a band of the window's colour, solid
+    // on Aurora's glass, a black bar on a dark scheme, 2026-12-04. Its paint is skipped: its title is a child of its own)
+    if (_helper->isAurora() && widget->inherits("CustomTitle")) {
+        addEventFilter(widget);
+    }
     if (widget->inherits("KMessageWidget")) {
         addEventFilter(widget); // Breeze NG Aurora: messages are tinted glass, see eventFilter()
     }
@@ -2875,6 +2880,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             Q_UNUSED(palette)
             return true;
         }
+        if (event->type() == QEvent::Paint && _helper->isAurora() && widget->inherits("CustomTitle") && widget->window()->property("_breeze_ng_glass").toBool()) {
+            return true; // (see polish: the window's glass shows through, under the title)
+        }
         if (event->type() == QEvent::Paint && widget->property("_breeze_ng_side_card_host").toBool() && _helper->isAurora()) {
             // the card under a Qt Quick sidebar (see ngGlassQuick)
             const auto children = widget->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
@@ -2887,7 +2895,12 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     // (2026-12-02: taken off for half an hour, with Discover's bare sidebar as the standard, and put
                     // back when Dolphin NG's sidebar became it: every sidebar on a card, Discover's too, which the
                     // Kirigami plugin lays through Style::ngPaintSideCard)
-                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette(), _helper->sideCardEdges(widget, QRectF(child->geometry())));
+                    // (a view at neither side of its window is a panel inside a page, not the window's sidebar: the
+                    // list of networks in System Settings' Wi-Fi page. Its own content runs to its edges, its search
+                    // field first: the card covers the whole view, or the field stood out of it, 2026-12-04)
+                    const int left = child->mapTo(child->window(), QPoint(0, 0)).x();
+                    const bool atSide = left <= 8 || left + child->width() >= child->window()->width() - 8;
+                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette(), _helper->sideCardEdges(widget, QRectF(child->geometry())), atSide ? 6 : 0);
                 }
             }
         }

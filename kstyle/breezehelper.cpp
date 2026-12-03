@@ -426,7 +426,7 @@ Qt::Edges Helper::sideCardEdges(const QWidget *host, const QRectF &rect) const
     return edges;
 }
 
-void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush) const
+void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush, qreal inset) const
 {
     // a sidebar's card, the same as every other card of the glass (group boxes): one look for all the panels, its
     // density the setting "Sidebar, cards, lists"
@@ -442,8 +442,8 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
     // (SidebarFlush: on the sides that lie on the window's edges the card runs past them, its corners out of sight,
     // as Dolphin NG's panels with PANELS_EDGE=flush)
     painter->setClipRect(rect, Qt::IntersectClip);
-    painter->drawRoundedRect(rect.adjusted((flush & Qt::LeftEdge) ? -radius : 6, (flush & Qt::TopEdge) ? -radius : 6, (flush & Qt::RightEdge) ? radius : -6,
-                                           (flush & Qt::BottomEdge) ? radius : -6),
+    painter->drawRoundedRect(rect.adjusted((flush & Qt::LeftEdge) ? -radius : inset, (flush & Qt::TopEdge) ? -radius : inset, (flush & Qt::RightEdge) ? radius : -inset,
+                                           (flush & Qt::BottomEdge) ? radius : -inset),
                              radius, radius);
     painter->restore();
 }
