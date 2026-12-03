@@ -36,7 +36,7 @@ public:
     explicit StyleConfig(QWidget *);
 
     //* destructor
-    ~StyleConfig() override = default;
+    ~StyleConfig() override;
 
 Q_SIGNALS:
 
@@ -132,6 +132,10 @@ private:
     QCheckBox *m_auroraAccentRight = nullptr; // the accent's light on the right, the second on the left
     QCheckBox *m_iconAccent = nullptr; // the one-colour icon themes (Aurora Pieno, Aurora Velo) tinged by the accent
     bool m_savedIconAccent = false;
+    // an accent picked in the page shows at once but is a trial until Apply (see dropTrial)
+    void dropTrial();
+    bool m_accentTried = false;
+    QString m_savedAccent, m_savedSecond; // the accent set (empty: the scheme's own) and the second colour, as last applied
     QString m_auroraSecond; // the second light's colour (#rrggbb), empty: next to the accent
     QList<QAbstractButton *> m_auroraSecondButtons;
     int m_savedAuroraLights = 100;
