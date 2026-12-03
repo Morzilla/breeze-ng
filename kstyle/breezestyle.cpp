@@ -10323,9 +10323,11 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 shape.moveTo(r.left(), r.bottom() + 1);
                 shape.lineTo(r.left(), r.top() + radius);
                 shape.arcTo(QRectF(r.left(), r.top(), 2 * radius, 2 * radius), 180, -90);
-                shape.lineTo(r.right() + 1 - radius, r.top());
-                shape.arcTo(QRectF(r.right() + 1 - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
-                shape.lineTo(r.right() + 1, r.bottom() + 1);
+                // (r is a QRectF: its right is already past the last pixel. The "+ 1" of a QRect's right, kept here,
+                // set the select's right side a pixel beyond its list's)
+                shape.lineTo(r.right() - radius, r.top());
+                shape.arcTo(QRectF(r.right() - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
+                shape.lineTo(r.right(), r.bottom() + 1);
                 shape.closeSubpath();
                 painter->fillPath(shape, ngMenuSheetColour());
                 painter->restore();
