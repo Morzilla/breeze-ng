@@ -130,6 +130,8 @@ private:
     QCheckBox *m_sidebarCompact = nullptr; // Breeze NG: compact rows in every application's sidebar
     QCheckBox *m_auroraCorners = nullptr; // Breeze NG Aurora: the coloured lights in the window's corners
     QCheckBox *m_auroraAccentRight = nullptr; // the accent's light on the right, the second on the left
+    QCheckBox *m_iconAccent = nullptr; // the one-colour icon themes (Aurora Pieno, Aurora Velo) tinged by the accent
+    bool m_savedIconAccent = false;
     QString m_auroraSecond; // the second light's colour (#rrggbb), empty: next to the accent
     QList<QAbstractButton *> m_auroraSecondButtons;
     int m_savedAuroraLights = 100;

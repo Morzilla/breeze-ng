@@ -19,9 +19,12 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QFile>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -35,10 +38,14 @@
 #include <QToolButton>
 #include <QPainterPath>
 #include <QProcess>
+#include <QProgressDialog>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QScrollArea>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -149,6 +156,122 @@ void reloadKWin()
 #if HAVE_QTDBUS
     QDBusConnection::sessionBus().send(QDBusMessage::createSignal(QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig")));
 #endif
+}
+
+// The one-colour icon themes, Aurora Pieno and Aurora Velo, with a tinge of the accent. An icon theme has no colours
+// to mix: every shape in the text colour is drawn once more over itself in the highlight colour, at a third of its
+// strength, which reads as the text colour tinged by the accent, and follows a new accent as it follows a new scheme
+// (the same thing make-aurora.py --accent of neoline-icons writes, with the same marker). So the files are written
+// again only when the option is switched: 600 icons a theme, a moment's work, with a notice meanwhile.
+const char *const monoIconThemes[] = {"Aurora-Pieno", "Aurora-Velo"};
+
+QStringList ngMonoIconDirs()
+{
+    QStringList found; // (the user's copy before the system's)
+    for (const char *theme : monoIconThemes) {
+        const QString dir = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icons/") + QLatin1String(theme), QStandardPaths::LocateDirectory);
+        if (!dir.isEmpty()) {
+            found.append(dir);
+        }
+    }
+    return found;
+}
+
+bool ngIconsTinged()
+{
+    for (const QString &dir : ngMonoIconDirs()) {
+        QFile folder(dir + QStringLiteral("/scalable/places/folder.svg"));
+        if (folder.open(QIODevice::ReadOnly) && folder.readAll().contains("ColorScheme-Highlight")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString ngTingedIcon(QString svg, bool on)
+{
+    // (off first, always: on over on would tinge twice. The group without the marker is the one make-aurora.py wrote
+    // before it had one)
+    static const QRegularExpression tinge(QStringLiteral("<g opacity=\"0\\.35\"(?: data-ng-tinge=\"1\")?>(?:<(?:path|rect)\\b[^>]*class=\"ColorScheme-Highlight\"[^>]*/>)+</g>(?=\\s*</svg>)"));
+    static const QRegularExpression shape(QStringLiteral("<(?:path|rect)\\b[^>]*class=\"ColorScheme-Text\"[^>]*/>"));
+    const QString colour = QStringLiteral(" .ColorScheme-Highlight { color:#6ea8ff; }");
+    svg.remove(tinge);
+    svg.remove(colour);
+    if (!on) {
+        return svg;
+    }
+    QString copies;
+    auto shapes = shape.globalMatch(svg);
+    while (shapes.hasNext()) {
+        copies += shapes.next().captured(0).replace(QLatin1String("class=\"ColorScheme-Text\""), QLatin1String("class=\"ColorScheme-Highlight\""));
+    }
+    const int end = svg.lastIndexOf(QLatin1String("</svg>")), style = svg.indexOf(QLatin1String("</style>"));
+    if (copies.isEmpty() || end < 0 || style < 0) {
+        return svg;
+    }
+    // (the copies in one group: tinged one by one, two shapes that overlap were tinged twice there)
+    svg.insert(end, QStringLiteral("<g opacity=\"0.35\" data-ng-tinge=\"1\">") + copies + QStringLiteral("</g>"));
+    svg.insert(style, colour);
+    return svg;
+}
+
+// writes the tinge into the themes' files, or takes it out; false if a file could not be written
+bool ngTingeIcons(QWidget *parent, bool on)
+{
+    const QString own = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/icons/");
+    QStringList files;
+    bool whole = true;
+    for (QString dir : ngMonoIconDirs()) {
+        if (!dir.startsWith(own)) {
+            // a theme of the system's (a package): the user's own copy of it is the one written, and the one used
+            const QString copy = own + QDir(dir).dirName();
+            QDirIterator all(dir, QDir::Files, QDirIterator::Subdirectories);
+            while (all.hasNext()) {
+                const QString file = all.next(), target = copy + file.mid(dir.size());
+                QDir().mkpath(QFileInfo(target).path());
+                whole = (QFile::exists(target) || QFile::copy(file, target)) && whole;
+            }
+            dir = copy;
+        }
+        QDirIterator icons(dir + QStringLiteral("/scalable"), {QStringLiteral("*.svg")}, QDir::Files, QDirIterator::Subdirectories);
+        while (icons.hasNext()) {
+            files.append(icons.next());
+        }
+    }
+    QProgressDialog wait(ngText("Colouring the icons again: a moment…", "Sto ricolorando le icone: un momento…"), QString(), 0, files.size(), parent);
+    wait.setWindowTitle(ngText("Icons", "Icone"));
+    wait.setWindowModality(Qt::WindowModal);
+    wait.setMinimumDuration(0);
+    wait.setValue(0);
+    for (int i = 0; i < files.size(); ++i) {
+        if (i % 20 == 0) {
+            wait.setValue(i); // (lets the notice paint: the window is modal, nothing else is reached meanwhile)
+        }
+        QFile in(files.at(i));
+        if (!in.open(QIODevice::ReadOnly)) {
+            whole = false;
+            continue;
+        }
+        const QString before = QString::fromUtf8(in.readAll());
+        in.close();
+        const QString after = ngTingedIcon(before, on);
+        if (after == before) {
+            continue;
+        }
+        QSaveFile out(files.at(i)); // (beside and renamed: an application reading the icon never finds half a file)
+        whole = out.open(QIODevice::WriteOnly) && out.write(after.toUtf8()) >= 0 && out.commit() && whole;
+    }
+    wait.setValue(files.size());
+#if HAVE_QTDBUS
+    // the applications that are open load their icons again
+    QDBusMessage icons = QDBusMessage::createSignal(QStringLiteral("/KIconLoader"), QStringLiteral("org.kde.KIconLoader"), QStringLiteral("iconChanged"));
+    icons << 0;
+    QDBusConnection::sessionBus().send(icons);
+    QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
+    message << 4 << 0; // (4: the icons changed)
+    QDBusConnection::sessionBus().send(message);
+#endif
+    return whole;
 }
 
 void notifyStyleChanged()
@@ -578,6 +701,14 @@ StyleConfig::StyleConfig(QWidget *parent)
     }
 
     load();
+    // BREEZE_NG_SETTINGS_ICON_ACCENT=0 or 1: a moment after opening, the icons' tinge set so and applied (a check
+    // without a click)
+    if (qEnvironmentVariableIsSet("BREEZE_NG_SETTINGS_ICON_ACCENT")) {
+        QTimer::singleShot(1500, this, [this] {
+            m_iconAccent->setChecked(qEnvironmentVariableIntValue("BREEZE_NG_SETTINGS_ICON_ACCENT") != 0);
+            save();
+        });
+    }
     // the first page is laid out before the dialog has its size: lay the whole module out again once it is shown
     QTimer::singleShot(0, this, [this] {
         m_nav->updateGeometry();
@@ -671,6 +802,12 @@ QWidget *StyleConfig::pageLook()
         row->addStretch();
         body->addLayout(row);
     }
+    // the one-colour icon themes with a tinge of the accent: their files are written again when this is applied
+    m_iconAccent = new QCheckBox(ngText("A tinge of the accent on the one-colour icons (Aurora Pieno, Aurora Velo)", "Una punta dell'accento sulle icone a un colore (Aurora Pieno, Aurora Velo)"), w);
+    m_iconAccent->setToolTip(ngText("The icons of the two themes are written again when you apply, which takes a moment. After that they follow the accent by themselves.",
+                                    "Le icone dei due temi vengono riscritte quando applichi, ci vuole un momento. Poi seguono l'accento da sole."));
+    connect(m_iconAccent, &QCheckBox::toggled, this, &StyleConfig::updateChanged);
+    body->addWidget(m_iconAccent);
     // the second light: the accent lights the top left and the bottom right corner, a second colour the top right
     body->addWidget(groupTitle(ngText("Second accent colour", "Colore d'accento secondario"), w));
     {
@@ -1246,6 +1383,13 @@ void StyleConfig::save()
     if (variantChanged) {
         notifyStyleChanged();
     }
+    if (m_iconAccent->isEnabled() && m_iconAccent->isChecked() != m_savedIconAccent) {
+        if (!ngTingeIcons(this, m_iconAccent->isChecked())) {
+            QMessageBox::warning(this, ngText("Icons", "Icone"), ngText("Some icons could not be written.", "Alcune icone non si sono potute scrivere."));
+        }
+        m_savedIconAccent = ngIconsTinged();
+        m_iconAccent->setChecked(m_savedIconAccent);
+    }
     updateChanged();
 }
 
@@ -1354,7 +1498,8 @@ void StyleConfig::updateChanged()
         || m_drag->currentIndex() != StyleConfigData::windowDragMode() || m_shadowSize->currentIndex() != StyleConfigData::shadowSize()
         || m_shadowStrength->value() != StyleConfigData::shadowStrength() || m_dockFrame->isChecked() != StyleConfigData::dockWidgetDrawFrame()
         || m_sideFrame->isChecked() != StyleConfigData::sidePanelDrawFrame() || m_branchLines->isChecked() != StyleConfigData::viewDrawTreeBranchLines()
-        || m_strongFocus->isChecked() != StyleConfigData::menuItemDrawStrongFocus() || m_splitterProxy->isChecked() != StyleConfigData::splitterProxyEnabled();
+        || m_strongFocus->isChecked() != StyleConfigData::menuItemDrawStrongFocus() || m_splitterProxy->isChecked() != StyleConfigData::splitterProxyEnabled()
+        || (m_iconAccent->isEnabled() && m_iconAccent->isChecked() != m_savedIconAccent);
     Q_EMIT changed(modified);
 }
 
@@ -1412,6 +1557,10 @@ void StyleConfig::load()
     m_savedAuroraLights = m_auroraLights->value();
     m_savedAccentStrength = m_auroraAccentStrength->value();
     m_savedSecondStrength = m_auroraSecondStrength->value();
+    // (the icons' tinge is in the themes' files, not in the settings: read from there, and left alone by "Defaults")
+    m_savedIconAccent = ngIconsTinged();
+    m_iconAccent->setEnabled(!ngMonoIconDirs().isEmpty());
+    m_iconAccent->setChecked(m_savedIconAccent);
     m_animations->setChecked(StyleConfigData::animationsEnabled());
     m_animationSpeed->setValue(animationIndex());
     m_transitions->setChecked(StyleConfigData::stackedWidgetTransitionsEnabled());
