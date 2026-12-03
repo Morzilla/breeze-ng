@@ -147,8 +147,9 @@ TEXT = {
     "ic_gemma": ("Bodies filled in the colour of their kind", "Corpi pieni nel colore della loro categoria"),
     "ic_pieno": ("One colour, filled: details cut out", "Un colore, forme piene con i dettagli scavati"),
     "ic_velo": ("One colour, filled: details as a veil", "Un colore, forme piene con i dettagli velati"),
-    "icons_hint": ("Click the themes to install, one or more. The sample shows the last one you clicked.",
-                   "Clicca i temi da installare, uno o più. L'anteprima mostra l'ultimo che hai cliccato."),
+    "icons_hint": ("Tick the themes to install, one or more. Click a card to see a larger sample of its theme.",
+                   "Spunta i temi da installare, uno o più. Clicca una scheda per vedere l'anteprima del suo tema."),
+    "icons_install": ("Install", "Installa"),
     "icons_default": ("Icon theme to use:", "Tema di icone da usare:"),
     "icons_accent": ("A tinge of the accent colour on the one-colour icons (Pieno, Velo)", "Una tinta del colore d'accento sulle icone a un colore (Pieno, Velo)"),
     "apply": ("Switch my desktop to it when done (style, decoration, colours, icons)", "Passa il mio desktop a questo aspetto al termine (stile, decorazione, colori, icone)"),
@@ -968,6 +969,8 @@ class Installer(QWidget):
         v.addWidget(label(t("iconset"), "h2", False))
         v.addWidget(label(t("icons_hint"), "dim"))
         self.iconcards = {}
+        self.iconticks = {}
+        self.icon_view = "NeoLine-White"  # the theme whose sample is shown
         self.icon_sel = ["NeoLine-White"]  # the themes to install, in the order they were picked
         self.icon_titles = {}
         # one row that scrolls sideways (there are eight themes, and more may come): a card for each, clicked on and off
@@ -985,7 +988,14 @@ class Installer(QWidget):
             tl = label(title, None, False); f = tl.font(); f.setBold(True); tl.setFont(f); c.addWidget(tl)
             c.addWidget(label(t(key), "dim"))
             c.addStretch(1)
-            card.clicked.connect(lambda n=name: self.pick_icons(n))
+            # (ticked: installed. A click on the card only shows its sample: with one click doing both, looking at a
+            # theme also took it in)
+            tick = Check(t("icons_install"))
+            tick.setChecked(name in self.icon_sel)
+            tick.toggled.connect(lambda on, n=name: self.pick_icons(n, on))
+            c.addWidget(tick)
+            self.iconticks[name] = tick
+            card.clicked.connect(lambda n=name: self.show_icons(n))
             self.iconcards[name] = card
             self.icon_titles[name] = title
             r2.addWidget(card)
@@ -1041,18 +1051,21 @@ class Installer(QWidget):
         v.addWidget(self.report, 0, Qt.AlignmentFlag.AlignLeft)
         return w
 
-    def pick_icons(self, name):
-        # a click takes the theme in or out of what is installed (one stays); the sample shows the one clicked
-        if name in self.icon_sel:
+    def pick_icons(self, name, on):
+        # a tick takes the theme in or out of what is installed; one always stays
+        if on and name not in self.icon_sel:
+            self.icon_sel.append(name)
+        elif not on and name in self.icon_sel:
             if len(self.icon_sel) > 1:
                 self.icon_sel.remove(name)
-        else:
-            self.icon_sel.append(name)
-        self.show_icons(name)
+            else:
+                self.iconticks[name].blockSignals(True); self.iconticks[name].setChecked(True); self.iconticks[name].blockSignals(False)
+        self.show_icons(self.icon_view)
 
     def show_icons(self, name):
+        self.icon_view = name
         for n, card in self.iconcards.items():
-            card.select(n in self.icon_sel)
+            card.select(n == name)
         # the choice of the theme to use: the picked ones; the one chosen before stays if it is still there
         if hasattr(self, "icon_default"):
             keep = self.icons if self.icons in self.icon_sel else self.icon_sel[0]

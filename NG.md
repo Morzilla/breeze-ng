@@ -219,9 +219,9 @@ watched as a whole), and where it cannot work the tile is off and says why.
 | <img src="ng/screenshots/installer-look.png" width="420" alt="The third page: four looks (Classic, Soft, Glass, Aurora Glass) and the row of icon themes"> |
 
 The third page picks a starting point, Classic, Soft, Glass or Aurora Glass, and the icons. The icon themes stand
-in a row that scrolls sideways (three NeoLine variants and five Aurora themes: Filo, Vetro, Gemma, Pieno, Velo): click
-one or more to install them, with a larger sample of the one clicked last under the row, then choose which of them
-to use. The one-colour themes, Pieno and Velo, can take a tinge of the accent colour. As for the look,
+in a row that scrolls sideways (three NeoLine variants and five Aurora themes: Filo, Vetro, Gemma, Pieno, Velo): tick
+one or more to install them, click a card to see a larger sample of its theme under the row, then choose which of
+the ticked ones to use. The one-colour themes, Pieno and Velo, can take a tinge of the accent colour. As for the look,
 every detail can be changed later from the settings. The desktop is switched to it at the end only if you tick the
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
