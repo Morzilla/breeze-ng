@@ -562,10 +562,12 @@ static const QPixmap &ngGrainTile(int grain)
 // The grain of a menu. A window's grain is seen together with the noise of KWin's blur, through a sheet that lets
 // half of it through; a menu's sheet is nearly solid and has the tile alone, which is faint by itself (measured on a
 // screenshot, 2026-12-03, grain at 10: a window's body varied by 2.8 levels, the menu on it by 0.6, and read as
-// smooth plastic on a grained window). So the menus' tile is stronger: about that much at any setting.
+// smooth plastic on a grained window). So the menus' tile is a little stronger.
+// (the same evening: 50 + twice the setting was far too much, a menu at 4 levels on a window at 2 to 3 with the
+// grain at 30. Two steps of the tile's reach more than the windows': about 1.5 levels at 10, 2.2 at 30)
 static int ngMenuGrain(int grain)
 {
-    return grain > 0 ? 50 + 2 * grain : 0;
+    return grain > 0 ? grain + 20 : 0;
 }
 
 void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
