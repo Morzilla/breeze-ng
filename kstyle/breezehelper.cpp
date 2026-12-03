@@ -205,7 +205,8 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
         background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : KColorUtils::mix(palette.color(QPalette::Window), QColor(255, 255, 255), 0.70);
         // (2026-12-02, asked for: the menu's glass takes a tinge of the accent, as the lights of a window do. Without
         // it a menu stayed the scheme's bluish grey beside windows lit in orange)
-        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), isDark(palette) ? 0.10 : 0.12);
+        // (2026-12-03: as much as the settings say, AuroraMenuAccent. At 10 % on a dark scheme it was hardly seen)
+        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), qBound(0, StyleConfigData::auroraMenuAccent(), 60) / 100.0);
     }
     // a menu joined to a button is opaque: only then can the button be painted in exactly its colour (Aurora: the
     // menu stays see-through and blurred, and the button is laid from nothing in the same sheet: joinedFill)

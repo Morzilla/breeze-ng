@@ -104,6 +104,8 @@ private:
     QSlider *m_auroraLights = nullptr;
     QSlider *m_auroraAccentStrength = nullptr; // the accent's lights and the second light, each on its own
     QSlider *m_auroraSecondStrength = nullptr;
+    QSlider *m_auroraMenuAccent = nullptr; // how much of the accent in the menus' sheet
+    QLabel *m_auroraMenuAccentValue = nullptr;
     QSlider *m_blurStrength = nullptr;
     QSlider *m_auroraGrain = nullptr;
     QLabel *m_auroraGrainValue = nullptr;
