@@ -1899,12 +1899,28 @@ public:
     // that listens to the settings' notice is told, now and once more when the change has settled.
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange) {
+        static bool s_echo = false; // a change of palette this plugin tells again itself
+        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange && !s_echo) {
             auto again = [this] {
                 Q_EMIT m_notifier->changed();
             };
             QTimer::singleShot(50, this, again);
             QTimer::singleShot(900, this, again);
+            // The colours of Qt Quick are read by Kirigami's theme from the application's own copy of the colours'
+            // file, which nobody has read again at this point: the widgets' palette comes from the platform theme's
+            // copy. After a change of global theme from light to dark, System Settings kept the dark text and icons of
+            // the light scheme in every Qt Quick page, invisible on the dark glass, beside buttons of widgets that had
+            // turned (2026-12-03). The file is read again, and the change of palette told once more for whoever
+            // answered the first with the old colours.
+            KSharedConfig::openConfig()->reparseConfiguration();
+            QTimer::singleShot(150, this, [this] {
+                KSharedConfig::openConfig()->reparseConfiguration();
+                s_echo = true; // (ours: not to be answered with another)
+                QEvent told(QEvent::ApplicationPaletteChange);
+                QCoreApplication::sendEvent(qApp, &told);
+                s_echo = false;
+                Q_EMIT m_notifier->changed();
+            });
         }
         return PlatformPluginFactory::eventFilter(watched, event);
     }
