@@ -19,8 +19,9 @@ class Skeleton : public QWidget
 public:
     enum Shape { Generic, SidebarRows, SidebarForm, Editor, Browser, Cards };
 
-    /** @p geometry: where the program's window was last (an empty rectangle: not known, the compositor centres it) */
-    Skeleton(const QString &program, const QRect &geometry);
+    /** @p geometry: where the program's window was last (an empty rectangle: not known, it is centred on the screen
+     *  called @p activeScreen, the one the user is working on) */
+    Skeleton(const QString &program, const QRect &geometry, const QString &activeScreen = QString());
 
     /** what a program's window looks like, from its desktop file (its name, then its categories) */
     static Shape shapeOf(const QString &program, const QStringList &categories);

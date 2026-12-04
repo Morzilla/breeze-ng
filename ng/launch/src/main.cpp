@@ -146,6 +146,13 @@ public Q_SLOTS:
         const QRect r = m_latest->place();
         return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
     }
+    /** The screen the user is working on, by its name (told by the compositor's script when a window is activated). */
+    void screen(const QString &name)
+    {
+        if (name.size() <= 128) {
+            m_screen = name;
+        }
+    }
     /** A pre-screen of @p program for three seconds. */
     void preview(const QString &program)
     {
@@ -160,7 +167,7 @@ public Q_SLOTS:
 private:
     Skeleton *show(const QString &program)
     {
-        auto *screen = new Skeleton(program, m_places.value(program).toRect());
+        auto *screen = new Skeleton(program, m_places.value(program).toRect(), m_screen);
         screen->show();
         m_latest = screen;
         return screen;
@@ -170,6 +177,7 @@ private:
     static inline const bool s_tell = qEnvironmentVariableIsSet("NG_LAUNCH_DEBUG"); // (what the compositor tells, on stderr)
     Feedback m_feedback;
     QPointer<Skeleton> m_latest;
+    QString m_screen;
     QSettings m_places;
 };
 

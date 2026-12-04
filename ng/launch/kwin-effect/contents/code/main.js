@@ -31,6 +31,11 @@ effects.windowAdded.connect(function (w) {
     }
     if (up > 0 && w.normalWindow) {
         effect.grab(w, Effect.WindowAddedGrabRole, true);
+        // Not seen for its first moment: the compositor puts a new window where it sees fit, and the script moves it
+        // under its pre-screen a few milliseconds later (it has to ask ng-launch where that is). On another screen
+        // than the pre-screen's the window was seen there for an instant and then jumping (2026-12-04). It shows,
+        // whole and in place, while the pre-screen is still fading over it.
+        animate({window: w, duration: 140, animations: [{type: Effect.Opacity, from: 0.0, to: 0.0}]});
     }
 });
 

@@ -99,6 +99,17 @@ function added(w) {
     }
 }
 
+// which screen the user is working on: a pre-screen of a program never seen before comes up there (ng-launch cannot
+// know: on a computer with two screens it took the first one, which was the other, 2026-12-04)
+function tellScreen() {
+    const screen = workspace.activeScreen;
+    if (screen) {
+        callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "screen", String(screen.name));
+    }
+}
+workspace.windowActivated.connect(tellScreen);
+tellScreen();
+
 workspace.windowAdded.connect(added);
 workspace.windowList().forEach(function (w) {
     if (w.normalWindow && w.resourceClass != OWN) {

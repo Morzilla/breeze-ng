@@ -96,7 +96,7 @@ Skeleton::Shape Skeleton::shapeOf(const QString &program, const QStringList &cat
     return Generic;
 }
 
-Skeleton::Skeleton(const QString &program, const QRect &geometry)
+Skeleton::Skeleton(const QString &program, const QRect &geometry, const QString &activeScreen)
     : QWidget(nullptr, Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus)
 {
     setAttribute(Qt::WA_TranslucentBackground);
@@ -113,6 +113,15 @@ Skeleton::Skeleton(const QString &program, const QRect &geometry)
     // them through). Dragging moves the drawing, not the surface: a layer surface moved by its margins while the
     // pointer's motions were still told from where it stood before flew about, and one step at a time was jerky.
     QScreen *screen = geometry.isValid() ? QGuiApplication::screenAt(geometry.center()) : nullptr;
+    if (!screen) {
+        // (no place known, or one that is on no screen any more: the screen the user is working on)
+        const auto screens = QGuiApplication::screens();
+        for (QScreen *candidate : screens) {
+            if (!activeScreen.isEmpty() && candidate->name() == activeScreen) {
+                screen = candidate;
+            }
+        }
+    }
     if (!screen) {
         screen = QGuiApplication::primaryScreen();
     }
