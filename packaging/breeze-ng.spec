@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      2a1bb03e5504c2e8682df10c79cc13f802220a08
+%global commit      b1226ba955e29987fe655ba0bf0d0bed74b85158
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612042249
+%global snapdate    202612042320
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -201,6 +201,10 @@ fi
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612042320gitb1226ba-1
+- desktop-ng: a package that installs the whole NG desktop and offers the window where its look is chosen
+- NG Launch on two screens: the pre-screen on the screen in use, the program's window unseen until it is in place
+
 * Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612042249git2a1bb03-1
 - Aurora: fields, buttons, sliders, switches, check boxes and progress bars as pills; selects joined to their lists
 - Aurora's own Qt Quick Controls style (org.kde.breezeng), chosen for the session when Aurora is the look
