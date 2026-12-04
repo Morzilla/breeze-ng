@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      2f644e6a8118108d9766640d7ff5f1d1c5371897
+%global commit      2a1bb03e5504c2e8682df10c79cc13f802220a08
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612032043
+%global snapdate    202612042249
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -152,6 +152,12 @@ done
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612042249git2a1bb03-1
+- Aurora: fields, buttons, sliders, switches, check boxes and progress bars as pills; selects joined to their lists
+- Aurora's own Qt Quick Controls style (org.kde.breezeng), chosen for the session when Aurora is the look
+- NG Launch: the pre-screen of a starting program, in place of the icon that bounces by the pointer (Wayland)
+- Quicker start of windows with Qt Quick views; the shadow of windows that round their own corners
+
 * Thu Dec 03 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612032043git2f644e6-1
 - Aurora: corner lights without rings of hue, computed pixel by pixel and dithered
 - Menus: grey or white with a share of the accent (a setting), a grain, the edge of a joined menu over its sheet; a button keeps its menu's sheet while the menu is open
