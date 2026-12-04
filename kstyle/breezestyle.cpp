@@ -10434,16 +10434,16 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
         // arrow rect
         auto arrowRect(subControlRect(CC_ComboBox, option, SC_ComboBoxArrow, widget));
 
-        // (Aurora: the arrow in a disc of the accent, the select's own mark among the pills)
+        // (Aurora: the arrow alone, in the colour of the text, as on Dolphin NG's pill buttons (sorting, filters). Until
+        // 2026-12-04 it stood in a disc of the accent; the user wanted the bare arrow. Its distance from the round end
+        // grows with the end's radius: 7 px on Dolphin's pills of 26, 10 on a select of 34)
         if (_helper->isAurora() && !flat && option->rect.height() >= 26) {
-            // (4 px inside the pill's round end, as the number's buttons: centred on the arrow's own place it touched
-            // the end of the pill and stood out of it as a bump)
-            const qreal side = qMin<qreal>(24.0, option->rect.height() - 8.0);
+            const qreal side = Metrics::ArrowSize;
+            const qreal gap = qBound<qreal>(7.0, option->rect.height() / 2.0 - 7.0, 10.0);
             const QRectF r(option->rect);
-            QRectF disc(0, 0, side, side);
-            disc.moveCenter(QPointF(option->direction == Qt::RightToLeft ? r.left() + 4 + side / 2 : r.right() + 1 - 4 - side / 2, r.center().y() + 0.5));
-            arrowRect = disc.toAlignedRect();
-            arrowColor = _helper->renderAuroraPillButton(painter, disc, option->palette, enabled && !empty, true);
+            QRectF place(0, 0, side, side);
+            place.moveCenter(QPointF(option->direction == Qt::RightToLeft ? r.left() + gap + side / 2 : r.right() + 1 - gap - side / 2, r.center().y() + 0.5));
+            arrowRect = place.toAlignedRect();
         }
 
         // render
