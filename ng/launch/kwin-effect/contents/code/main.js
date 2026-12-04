@@ -8,6 +8,7 @@
 
 const OWN = "ng-launch";
 let up = 0; // the pre-screens on show
+const HIDDEN = 140; // milliseconds a program's window is unseen at first, while it is put in its pre-screen's place
 // A window that opens while a pre-screen is up is held from the effects that animate new windows (scale, fade, glide
 // let go of a window another effect holds). This effect is loaded before them (X-KDE-Ordering), so its turn at a new
 // window comes first.
@@ -35,7 +36,7 @@ effects.windowAdded.connect(function (w) {
         // under its pre-screen a few milliseconds later (it has to ask ng-launch where that is). On another screen
         // than the pre-screen's the window was seen there for an instant and then jumping (2026-12-04). It shows,
         // whole and in place, while the pre-screen is still fading over it.
-        animate({window: w, duration: 140, animations: [{type: Effect.Opacity, from: 0.0, to: 0.0}]});
+        animate({window: w, duration: HIDDEN, animations: [{type: Effect.Opacity, from: 0.0, to: 0.0}]});
     }
 });
 
@@ -45,5 +46,8 @@ effects.windowClosed.connect(function (w) {
     }
     up = Math.max(0, up - 1);
     effect.grab(w, Effect.WindowClosedGrabRole, true);
-    animate({window: w, duration: animationTime(220), curve: QEasingCurve.InOutCubic, animations: [{type: Effect.Opacity, from: 1.0, to: 0.0}]});
+    // (it stays whole for as long as the program's window is unseen, then fades over it: fading at once, it was half
+    // gone when the window came up under it, and that read as one window closing and another opening, 2026-12-04)
+    animate({window: w, duration: HIDDEN + 20, animations: [{type: Effect.Opacity, from: 1.0, to: 1.0}]});
+    animate({window: w, delay: HIDDEN + 20, duration: animationTime(240), curve: QEasingCurve.InOutCubic, animations: [{type: Effect.Opacity, from: 1.0, to: 0.0}]});
 });
