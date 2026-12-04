@@ -5176,6 +5176,12 @@ int Style::sliderTickMarksLength(bool aurora)
 QRect Style::sliderRectWithoutTickMarks(const QStyleOptionSlider *option, bool aurora)
 {
     // store tick position and orientation
+    // (Aurora: the ticks are inside the pill, which is centred in whatever room it is given. Taking Qt's own tick room
+    // away was right for a QSlider, which adds it before asking the style, and wrong for a Qt Quick slider, which does
+    // not: in System Settings the pill stood 2-3 px too high and its top was cut, 2026-12-04)
+    if (aurora) {
+        return option->rect;
+    }
     const QSlider::TickPosition tickPosition(option->tickPosition);
     const bool horizontal(option->orientation == Qt::Horizontal);
     const int tick = sliderTickMarksLength(aurora);
@@ -5215,8 +5221,8 @@ QSize Style::sliderSizeFromContents(const QStyleOption *option, const QSize &con
     const bool horizontal(sliderOption->orientation == Qt::Horizontal);
     const int tick = sliderTickMarksLength(_helper->isAurora());
 
-    // do nothing if no ticks are requested
-    if (tickPosition == QSlider::NoTicks) {
+    // do nothing if no ticks are requested (nor on Aurora, whose ticks are inside the pill: see sliderRectWithoutTickMarks)
+    if (tickPosition == QSlider::NoTicks || _helper->isAurora()) {
         return contentsSize;
     }
 
