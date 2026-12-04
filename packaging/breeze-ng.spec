@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      b1226ba955e29987fe655ba0bf0d0bed74b85158
+%global commit      c7213388a34d7ed573dc80f80ed4961f89f8c64a
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612042320
+%global snapdate    202612050014
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -201,6 +201,9 @@ fi
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Sat Dec 05 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612050014gitc721338-1
+- NG Launch: the pre-screen goes when the program's window is there and fades by itself; quick programs get none
+
 * Fri Dec 04 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612042320gitb1226ba-1
 - desktop-ng: a package that installs the whole NG desktop and offers the window where its look is chosen
 - NG Launch on two screens: the pre-screen on the screen in use, the program's window unseen until it is in place
