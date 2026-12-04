@@ -25,9 +25,9 @@ function own(w) {
 
 effects.windowAdded.connect(function (w) {
     if (own(w)) {
+        // (the pre-screen fades in and out by itself: here it is only kept from the effects that would scale it)
         ++up;
         effect.grab(w, Effect.WindowAddedGrabRole, true);
-        animate({window: w, duration: animationTime(120), curve: QEasingCurve.OutCubic, animations: [{type: Effect.Opacity, from: 0.0, to: 1.0}]});
         return;
     }
     if (up > 0 && w.normalWindow) {
@@ -35,7 +35,7 @@ effects.windowAdded.connect(function (w) {
         // Not seen for its first moment: the compositor puts a new window where it sees fit, and the script moves it
         // under its pre-screen a few milliseconds later (it has to ask ng-launch where that is). On another screen
         // than the pre-screen's the window was seen there for an instant and then jumping (2026-12-04). It shows,
-        // whole and in place, while the pre-screen is still fading over it.
+        // whole and in place, under the pre-screen, which is still whole then and fades after.
         animate({window: w, duration: HIDDEN, animations: [{type: Effect.Opacity, from: 0.0, to: 0.0}]});
     }
 });
@@ -45,9 +45,6 @@ effects.windowClosed.connect(function (w) {
         return;
     }
     up = Math.max(0, up - 1);
+    // (closed when nothing of it shows any more: no closing animation of anyone's)
     effect.grab(w, Effect.WindowClosedGrabRole, true);
-    // (it stays whole for as long as the program's window is unseen, then fades over it: fading at once, it was half
-    // gone when the window came up under it, and that read as one window closing and another opening, 2026-12-04)
-    animate({window: w, duration: HIDDEN + 20, animations: [{type: Effect.Opacity, from: 1.0, to: 1.0}]});
-    animate({window: w, delay: HIDDEN + 20, duration: animationTime(240), curve: QEasingCurve.InOutCubic, animations: [{type: Effect.Opacity, from: 1.0, to: 0.0}]});
 });

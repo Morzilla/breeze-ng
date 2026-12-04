@@ -53,6 +53,11 @@ private:
     QPoint m_origin; // the screen's corner on the desktop
     QPoint m_pressed;
     bool m_dragging = false, m_closeDue = false;
+    // The pre-screen fades itself in and out (see fadeOut): how much of it shows, 0 to 1
+    void fadeOut();
+    void fadeTo(qreal target, int milliseconds, bool thenClose);
+    qreal m_shown = 0.0;
+    bool m_leaving = false;
     QImage m_glass; // the sheet as Breeze NG Aurora paints a window: made once, for the sheet's size
     void makeGlass();
 };

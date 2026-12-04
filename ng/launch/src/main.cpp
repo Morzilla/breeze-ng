@@ -16,6 +16,7 @@
 
 #include <QApplication>
 #include <QDBusConnection>
+#include <QDateTime>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QHash>
@@ -94,12 +95,12 @@ public:
             activation->setParent(this);
             connect(activation, &Activation::program, this, [this, activation](const QString &id) {
                 if (s_tell) {
-                    qInfo("ng-launch: %s is starting", qPrintable(id));
+                    qInfo("ng-launch: %lld %s is starting", static_cast<long long>(QDateTime::currentMSecsSinceEpoch()), qPrintable(id));
                 }
                 bouncingIcon(false);
                 connect(activation, &Activation::over, this, [id] {
                     if (s_tell) {
-                        qInfo("ng-launch: %s: the start is over", qPrintable(id));
+                        qInfo("ng-launch: %lld %s: the start is over", static_cast<long long>(QDateTime::currentMSecsSinceEpoch()), qPrintable(id));
                     }
                 });
                 // (a program that is there within a moment shows nothing: no flash for the quick ones, nor for a
@@ -156,6 +157,14 @@ public Q_SLOTS:
         }
         const QRect r = m_latest->place();
         return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+    }
+    /** A line for the debugging output (NG_LAUNCH_DEBUG): the compositor's script and effect say what they see through
+     *  this, their own output being out of reach on some systems. */
+    void note(const QString &text)
+    {
+        if (s_tell) {
+            qInfo("ng-launch: %lld %s", static_cast<long long>(QDateTime::currentMSecsSinceEpoch()), qPrintable(text.left(300)));
+        }
     }
     /** A window of @p program has just opened and is in its place (told by the compositor's script). */
     void arrived(const QString &program)

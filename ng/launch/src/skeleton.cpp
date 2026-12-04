@@ -19,6 +19,7 @@
 #include <cmath>
 #include <QStandardPaths>
 #include <QTextStream>
+#include <QVariantAnimation>
 #include <QWindow>
 
 namespace
@@ -181,8 +182,10 @@ void Skeleton::makeGlass()
         second = QColor::fromHslF(chosen.hslHueF() < 0 ? hue : chosen.hslHueF(), chosen.hslSaturationF() < 0.15 ? chosen.hslSaturationF() : qBound(0.60, chosen.hslSaturationF() * 1.4, 0.95), dark ? 0.64 : 0.78);
     }
     const qreal strength = (dark ? 1.0 : 0.95) * qBound(0, look.value(QStringLiteral("AuroraLights"), 100).toInt(), 180) / 100.0;
-    const qreal ratio = devicePixelRatioF();
-    QImage image(m_sheet.size() * ratio, QImage::Format_ARGB32_Premultiplied);
+    // (at half the size, and stretched when painted: the lights are soft, and every pixel of them is computed. At the
+    // full size of a large window that took long enough to keep the pre-screen from showing in time)
+    const qreal ratio = 0.5;
+    QImage image((QSizeF(m_sheet.size()) * ratio).toSize().expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
     image.setDevicePixelRatio(ratio);
     image.fill(Qt::transparent);
     QPainter painter(&image);
@@ -225,8 +228,7 @@ void Skeleton::mouseReleaseEvent(QMouseEvent *)
 {
     m_dragging = false;
     if (m_closeDue) {
-        // (a moment more: the compositor's script moves the program's window under the sheet's last place first)
-        QTimer::singleShot(260, this, &QWidget::close);
+        fadeOut();
     }
 }
 
@@ -237,9 +239,49 @@ void Skeleton::closeWhenFree()
     // (the compositor's script keeps asking where the sheet is).
     if (m_dragging) {
         m_closeDue = true;
-    } else {
+    } else if (m_shown < 0.25 && !m_leaving) {
+        // (a quick program: its window is there before the pre-screen has shown. Nothing to dissolve: it just goes,
+        // rather than coming up over a window that is already there)
         close();
+    } else {
+        fadeOut();
     }
+}
+
+void Skeleton::fadeTo(qreal target, int milliseconds, bool thenClose)
+{
+    auto *fade = new QVariantAnimation(this);
+    fade->setStartValue(m_shown);
+    fade->setEndValue(target);
+    fade->setDuration(milliseconds);
+    fade->setEasingCurve(QEasingCurve::InOutCubic);
+    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        m_shown = value.toReal();
+        update(m_sheet);
+    });
+    if (thenClose) {
+        connect(fade, &QVariantAnimation::finished, this, &QWidget::close);
+    }
+    fade->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
+void Skeleton::fadeOut()
+{
+    // The pre-screen fades by its own hand and is closed once nothing of it shows. Left to the compositor (an
+    // animation of the closed window, by NG Launch's effect), on one system the sheet was gone the instant it was
+    // closed, while the program's window was still unseen for its first moment: a gap with neither (2026-12-04).
+    // It stays whole for that moment (the compositor's script is moving the window under it), then the blur behind
+    // it goes, so that the window shows sharp through it, and it fades away.
+    if (m_leaving) {
+        return;
+    }
+    m_leaving = true;
+    QTimer::singleShot(190, this, [this] {
+        if (windowHandle()) {
+            KWindowEffects::enableBlurBehind(windowHandle(), false);
+        }
+        fadeTo(0.0, 240, true);
+    });
 }
 
 void Skeleton::mouseMoveEvent(QMouseEvent *event)
@@ -266,6 +308,9 @@ void Skeleton::sheetMoved()
     }
     // the clicks are the sheet's, the rest of the surface lets them through; the blur is behind the sheet alone
     windowHandle()->setMask(QRegion(m_sheet));
+    if (m_leaving) {
+        return;
+    }
     QPainterPath shape;
     shape.addRoundedRect(QRectF(m_sheet), s_radius, s_radius);
     KWindowEffects::enableBlurBehind(windowHandle(), true, QRegion(shape.toFillPolygon().toPolygon()));
@@ -281,6 +326,7 @@ void Skeleton::showEvent(QShowEvent *event)
     QTimer::singleShot(0, this, &Skeleton::sheetMoved);
     QTimer::singleShot(60, this, &Skeleton::sheetMoved);
     m_sweep.start();
+    fadeTo(1.0, 120, false);
 }
 
 void Skeleton::paintEvent(QPaintEvent *)
@@ -288,6 +334,7 @@ void Skeleton::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     // (in the sheet's own coordinates: where it is on the surface changes as it is dragged)
+    painter.setOpacity(m_shown);
     painter.translate(m_sheet.topLeft());
     const QRect sheetRect(QPoint(0, 0), m_sheet.size());
     const int sheetWidth = m_sheet.width(), sheetHeight = m_sheet.height();
@@ -314,7 +361,8 @@ void Skeleton::paintEvent(QPaintEvent *)
         // (the Aurora sheet, made once: within the rounded shape, then the hairline round it)
         painter.save();
         painter.setClipPath(clip);
-        painter.drawImage(QPointF(0, 0), m_glass);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawImage(QRectF(sheetRect), m_glass, QRectF(m_glass.rect()));
         painter.restore();
         painter.setPen(QPen(faded(dark ? 0.14 : 0.10), 1));
         painter.setBrush(Qt::NoBrush);
