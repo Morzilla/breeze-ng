@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Desktop NG, from the packages: the page where the look of the desktop is chosen (Soft, Glass or Aurora, the icon
+# theme) and applied. The graphical installer's own page, without the part that downloads and builds.
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/desktop-ng" && : > "${XDG_CONFIG_HOME:-$HOME/.config}/desktop-ng/notified"
+exec python3 /usr/share/desktop-ng/install-gui.py --setup "$@"

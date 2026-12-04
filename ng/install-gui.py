@@ -25,6 +25,9 @@ except ImportError:
                                    QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# --setup: from the package desktop-ng. Everything is installed already; only the page of the look shows, and its
+# button switches the desktop (install-desktop.sh --setup)
+SETUP = "--setup" in sys.argv
 RAW = "https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/"
 IT = os.environ.get("LANG", "").lower().startswith("it")
 
@@ -54,6 +57,11 @@ TEXT = {
         "No warranty of any kind. Building needs development packages: installing them asks for your password once.",
         "Dolphin NG e Breeze NG sono fork GPL di software KDE, non affiliati a KDE. NeoLine e questo installer sono MIT. "
         "Nessuna garanzia. Per compilare servono i pacchetti di sviluppo: installarli chiede la password una volta."),
+    "setup_apply": ("Apply", "Applica"),
+    "icons_hint_setup": ("Every theme is installed: click the one to use.", "Tutti i temi sono installati: clicca quello da usare."),
+    "setup_done": ("The desktop is switched", "Il desktop è stato cambiato"),
+    "setup_done_text": ("Applications already open take the new look when started again. The window title bars and the Qt Quick applications take it from the next login.",
+                        "Le applicazioni già aperte prendono il nuovo aspetto quando le riapri. Le barre del titolo e le applicazioni Qt Quick lo prendono dal prossimo login."),
     "parts": ("What to install", "Cosa installare"),
     "dolphin": ("Dolphin NG", "Dolphin NG"),
     "dolphin_d": ("The file manager: cards, quick actions, previews", "Il file manager: card, azioni rapide, anteprime"),
@@ -980,7 +988,7 @@ class Installer(QWidget):
             row.addWidget(card)
         v.addLayout(row)
         v.addWidget(label(t("iconset"), "h2", False))
-        v.addWidget(label(t("icons_hint"), "dim"))
+        v.addWidget(label(t("icons_hint_setup" if SETUP else "icons_hint"), "dim"))
         self.iconcards = {}
         self.iconticks = {}
         self.icon_view = "NeoLine-White"  # the theme whose sample is shown
@@ -1065,6 +1073,25 @@ class Installer(QWidget):
         v.addWidget(self.report, 0, Qt.AlignmentFlag.AlignLeft)
         return w
 
+    def setup_mode(self):
+        """From the packages: the look's page alone; every icon theme is installed, a click on a card chooses it."""
+        self.apply.setChecked(True); self.apply.hide()
+        self.icon_sel = list(self.iconticks)
+        for tick in self.iconticks.values():
+            tick.hide()
+        for name, card in self.iconcards.items():
+            card.clicked.connect(lambda n=name: self.choose_icons(n))
+        self.show_icons(self.icon_view)
+        self.icon_accent.hide()  # (the packaged icons are the system's files: the tinge is in Breeze NG's settings)
+        for pill in self.steps:
+            pill.hide()
+        self.pages.setCurrentIndex(2)
+        self.update_nav()
+
+    def choose_icons(self, name):
+        self.icons = name
+        self.icon_default.setCurrentIndex(max(0, self.icon_default.findData(name)))
+
     def pick_icons(self, name, on):
         # a tick takes the theme in or out of what is installed; one always stays
         if on and name not in self.icon_sel:
@@ -1123,10 +1150,10 @@ class Installer(QWidget):
 
     def update_nav(self):
         i = self.pages.currentIndex()
-        self.back.setVisible(0 < i < 3)
+        self.back.setVisible(0 < i < 3 and not SETUP)
         self.quit.setVisible(i < 3)  # while installing, the main button itself is Cancel, then Close
         self.uninstall.setVisible(i == 0 and installed())
-        self.next.setText(t("install") if i == 2 else t("cancel") if i == 3 else t("next"))
+        self.next.setText((t("setup_apply") if SETUP else t("install")) if i == 2 else t("cancel") if i == 3 else t("next"))
         for n, pill in enumerate(self.steps):
             pill.setText(("✓ " if n < i else "") + t("step_names")[n])
             pill.setObjectName("stepon" if n == i else "stepoff"); pill.style().unpolish(pill); pill.style().polish(pill)
@@ -1167,6 +1194,15 @@ class Installer(QWidget):
             script = self.script()
         except OSError as error:
             self.finish(False, str(error))
+            return
+        if SETUP:
+            look = self.look if self.look in ("glass", "aurora") else "soft"
+            self.queue = [(None, ["bash", script, "--setup", "--apply", look, "--icons", self.icons, "--preset", self.look])]
+            self.steps_total = 2
+            self.steps_done = 0
+            self.relogin = False
+            self.bar.setRange(0, 0)
+            self.run_next()
             return
         chosen = [k for k, b in self.parts.items() if b.isChecked()]
         args = ["bash", script, "--yes", "--no-deps", "--only", ",".join(chosen), "--jobs", str(self.jobs.value()), "--preset", self.look,
@@ -1233,13 +1269,13 @@ class Installer(QWidget):
 
     def finish(self, good, message=""):
         self.bar.setRange(0, 10); self.bar.setValue(10 if good else 0)
-        self.run_title.setText((t("removed") if self.removing else t("done")) if good else t("failed"))
-        self.run_step.setText((t("removed_text") if self.removing else t("done_text")) if good else (message or t("failed_text")))
+        self.run_title.setText((t("removed") if self.removing else t("setup_done") if SETUP else t("done")) if good else t("failed"))
+        self.run_step.setText((t("removed_text") if self.removing else t("setup_done_text") if SETUP else t("done_text")) if good else (message or t("failed_text")))
         self.next.setText(t("close"))
         if good and self.removing:
             self.logout.setVisible(True)
         elif good:
-            self.launch.setVisible(self.parts["dolphin"].isChecked() and os.path.exists(os.path.expanduser("~/.local/bin/dolphin-ng")))
+            self.launch.setVisible(not SETUP and self.parts["dolphin"].isChecked() and os.path.exists(os.path.expanduser("~/.local/bin/dolphin-ng")))
             self.relogin_note.setVisible(self.relogin)
             self.logout.setVisible(self.relogin)
         else:
@@ -1290,6 +1326,8 @@ def main():
     app.setStyleSheet(themed(STYLE))
     app.setApplicationName("ng-installer")
     w = Installer()
+    if SETUP:
+        w.setup_mode()
     w.show()
     if "--page" in sys.argv:  # for screenshots
         w.pages.setCurrentIndex(int(sys.argv[sys.argv.index("--page") + 1])); w.update_nav()

@@ -51,3 +51,16 @@ Description: Breeze widget style and window decoration with Soft, Glass and Auro
  After installing, pick a "Breeze NG" global theme in System Settings >
  Colours & Themes > Global Theme. Applications already open keep their old
  style until restarted; Kirigami applications need a new login.
+
+Package: desktop-ng
+Architecture: all
+Depends: ${misc:Depends}, breeze-ng (= ${binary:Version}), dolphin-ng, neoline-icons, dialog-ng, ng-recent, ng-fsevents,
+         python3-pyqt6, libnotify-bin
+Description: The whole NG desktop, and the window where its look is chosen
+ Installs every part of the NG desktop: Breeze NG (style, window decoration,
+ launch screen), Dolphin NG, Dialog NG, the NeoLine and Aurora icons, Recent
+ Files and its file change service.
+ .
+ Right after it is installed a notification offers to open the window where
+ the look of the desktop is chosen (Soft, Glass or Aurora, and the icon theme)
+ and applied; the same window is "Desktop NG Setup" in the applications menu.

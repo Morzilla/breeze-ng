@@ -70,6 +70,28 @@ Settings > Global Theme: it sets the widget style, the window decoration,
 the colours and the Plasma style together. Applications already open keep their old style
 until restarted.
 
+%package -n desktop-ng
+Summary:        The whole NG desktop, and the window where its look is chosen
+BuildArch:      noarch
+Requires:       breeze-ng = %{version}-%{release}
+Requires:       dolphin-ng
+Requires:       neoline-icons
+Requires:       dialog-ng
+Requires:       ng-recent
+Requires:       ng-fsevents
+Requires:       python3-pyqt6
+Requires:       libnotify
+
+%description -n desktop-ng
+Installs every part of the NG desktop: Breeze NG (style, window decoration,
+launch screen), Dolphin NG, Dialog NG, the NeoLine and Aurora icons, Recent
+Files and its file change service.
+
+Right after it is installed a notification offers to open the window where the
+look of the desktop is chosen (Soft, Glass or Aurora, and the icon theme) and
+applied; the same window is "Desktop NG Setup" in the applications menu. Whoever
+was not logged in gets the notification once at the next login.
+
 %prep
 %autosetup -n breeze-ng-%{commit}
 
@@ -102,6 +124,13 @@ export QT_PLUGIN_PATH="%{ngprefix}/%{_lib}/breeze-ng-kirigami${QT_PLUGIN_PATH:+:
 export QML_IMPORT_PATH="%{ngprefix}/%{_lib}/breeze-ng-qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 if [ -z "$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "${XDG_CONFIG_HOME:-$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
 EOT
+# desktop-ng: the window where the look is chosen (the installer's own page, with what it needs), its notification
+install -Dm755 ng/setup/desktop-ng-setup %{buildroot}%{_bindir}/desktop-ng-setup
+install -Dm755 ng/setup/desktop-ng-notify %{buildroot}%{_libexecdir}/desktop-ng-notify
+install -Dm644 ng/setup/desktop-ng-setup.desktop %{buildroot}%{_datadir}/applications/desktop-ng-setup.desktop
+install -Dm644 ng/setup/desktop-ng-notify.desktop %{buildroot}%{_sysconfdir}/xdg/autostart/desktop-ng-notify.desktop
+install -Dm644 -t %{buildroot}%{_datadir}/desktop-ng ng/install-gui.py ng/install-desktop.sh ng/breeze-ng ng/logo.png
+install -Dm644 -t %{buildroot}%{_datadir}/desktop-ng/screenshots ng/screenshots/icons-*.png
 # the Plasma styles (panel popups, launcher, their buttons and lists), from Fedora's default style
 for v in soft glass aurora; do
     python3 ng/plasma-style/make-plasma-style.py $v %{buildroot}%{_datadir}/plasma/desktoptheme/breeze-ng-$v
@@ -117,6 +146,26 @@ for f in styles/breezeng6.so kstyle_config/breezengstyleconfig.so org.kde.kdecor
     mkdir -p "$(dirname %{buildroot}%{_qt6_plugindir}/$f)"
     ln -s %{ngprefix}/%{_lib}/plugins/$f %{buildroot}%{_qt6_plugindir}/$f
 done
+
+%post -n desktop-ng
+# on a first install: whoever is logged in to a graphical session is told, in that session (a notification with a
+# button; see desktop-ng-notify). Nothing is opened by the package itself.
+if [ "$1" = 1 ]; then
+    for bus in /run/user/*/bus; do
+        [ -S "$bus" ] || continue
+        uid=${bus#/run/user/}; uid=${uid%/bus}
+        [ "$uid" -ge 1000 ] 2>/dev/null || continue
+        user=$(id -nu "$uid" 2>/dev/null) || continue
+        systemd-run --quiet --machine="$user@.host" --user --collect %{_libexecdir}/desktop-ng-notify >/dev/null 2>&1 || :
+    done
+fi
+
+%files -n desktop-ng
+%{_bindir}/desktop-ng-setup
+%{_libexecdir}/desktop-ng-notify
+%{_datadir}/applications/desktop-ng-setup.desktop
+%{_sysconfdir}/xdg/autostart/desktop-ng-notify.desktop
+%{_datadir}/desktop-ng
 
 %files
 %license LICENSES/*

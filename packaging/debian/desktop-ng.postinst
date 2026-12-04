@@ -1,0 +1,14 @@
+#!/bin/sh
+# on a first install: whoever is logged in to a graphical session is told, in that session (a notification with a
+# button; see desktop-ng-notify). Nothing is opened by the package itself.
+set -e
+if [ "$1" = configure ] && [ -z "$2" ]; then
+    for bus in /run/user/*/bus; do
+        [ -S "$bus" ] || continue
+        uid=${bus#/run/user/}; uid=${uid%/bus}
+        [ "$uid" -ge 1000 ] 2>/dev/null || continue
+        user=$(id -nu "$uid" 2>/dev/null) || continue
+        systemd-run --quiet --machine="$user@.host" --user --collect /usr/libexec/desktop-ng-notify >/dev/null 2>&1 || true
+    done
+fi
+#DEBHELPER#

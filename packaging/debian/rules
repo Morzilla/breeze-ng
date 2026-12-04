@@ -30,7 +30,8 @@ override_dh_auto_build:
 	cmake --build obj-launch -j$(JOBS)
 
 override_dh_auto_install:
-	dh_auto_install
+	# (two binary packages: everything built goes into breeze-ng's own tree, not debian/tmp)
+	dh_auto_install --destdir=$(PKG)
 	DESTDIR=$(CURDIR)/$(PKG) cmake --install obj-kirigami
 	DESTDIR=$(CURDIR)/$(PKG) cmake --install obj-launch
 	# the Kirigami plugin has to come before the desktop style's own in the plugin path: for the whole session, from
@@ -57,6 +58,14 @@ override_dh_auto_install:
 		mkdir -p "$$(dirname $(PKG)$(QTPLUGINS)/$$f)"; \
 		ln -s $(NGLIB)/plugins/$$f $(PKG)$(QTPLUGINS)/$$f; \
 	done
+
+	# desktop-ng: the window where the look is chosen (the installer's own page, with what it needs), its notification
+	install -Dm755 ng/setup/desktop-ng-setup debian/desktop-ng/usr/bin/desktop-ng-setup
+	install -Dm755 ng/setup/desktop-ng-notify debian/desktop-ng/usr/libexec/desktop-ng-notify
+	install -Dm644 ng/setup/desktop-ng-setup.desktop debian/desktop-ng/usr/share/applications/desktop-ng-setup.desktop
+	install -Dm644 ng/setup/desktop-ng-notify.desktop debian/desktop-ng/etc/xdg/autostart/desktop-ng-notify.desktop
+	install -Dm644 -t debian/desktop-ng/usr/share/desktop-ng ng/install-gui.py ng/install-desktop.sh ng/breeze-ng ng/logo.png
+	install -Dm644 -t debian/desktop-ng/usr/share/desktop-ng/screenshots ng/screenshots/icons-*.png
 
 # its private library is not for other packages: no shlibs, no symbols checks, no ldconfig triggers
 override_dh_makeshlibs:

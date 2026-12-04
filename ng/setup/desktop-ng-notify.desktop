@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop NG
+Comment=Tells once that Desktop NG is installed and offers to set it up
+Exec=/usr/libexec/desktop-ng-notify --once
+Icon=preferences-desktop-theme-global
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

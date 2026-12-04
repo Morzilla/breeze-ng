@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Desktop NG was just installed: a notification with a button that opens the page where its look is chosen
+# (desktop-ng-setup). Run as the user, in the user's session: by the package right after it is installed, for whoever
+# is logged in, and with --once at the next login, for whoever was not (or did not see it).
+seen="${XDG_CONFIG_HOME:-$HOME/.config}/desktop-ng/notified"
+[ "$1" = --once ] && [ -e "$seen" ] && exit 0
+mkdir -p "$(dirname "$seen")" && : > "$seen"
+command -v notify-send >/dev/null || exit 0
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+    it*) title="Desktop NG è installato"; text="Scegli l'aspetto del desktop (Soft, Glass o Aurora) e le icone."; button="Configura" ;;
+    *) title="Desktop NG is installed"; text="Choose the look of the desktop (Soft, Glass or Aurora) and the icons."; button="Set up" ;;
+esac
+# (waits for the click: the notification stays until it is answered or closed)
+answer=$(notify-send -a "Desktop NG" -i preferences-desktop-theme-global -u normal -t 0 --action="open=$button" "$title" "$text" 2>/dev/null)
+[ "$answer" = open ] && exec desktop-ng-setup
+exit 0

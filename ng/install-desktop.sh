@@ -34,6 +34,8 @@
 #   --src DIR              keep the sources in DIR instead of ~/.local/src
 #   --jobs N               parallel compile jobs (default: half of the processors)
 #   --preset NAME          Dolphin NG settings preset: classic, soft, glass or aurora
+#   --setup                nothing is downloaded or built: the desktop is switched (--apply, --icons, --preset) to what
+#                          the packages installed (this is what the package desktop-ng's setup window runs)
 #   --deps-only            only install the build dependencies (this is what the graphical installer runs as root)
 #   --licence              print the licence and the notices, then exit
 #   --uninstall            remove everything this installer put in your home folder and go back to Breeze
@@ -43,7 +45,7 @@
 # This script is MIT licensed (text below, in notices()). The software it builds has its own licences.
 set -euo pipefail
 
-SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-White" ICON_THEMES="" ICON_ACCENT=0 ONLY="" YES=0 PRESET="" DEPS_ONLY=0
+SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-White" ICON_THEMES="" ICON_ACCENT=0 ONLY="" YES=0 PRESET="" DEPS_ONLY=0 SETUP=0
 # as root (pkexec from the graphical installer) there is nothing to elevate
 SUDO="sudo"; [ "$(id -u)" = 0 ] && SUDO=""
 JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 4) + 1) / 2 ))}"
@@ -158,6 +160,7 @@ fsevents_why() { # the same, in words
 while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1 ;;
+        --setup) SETUP=1; YES=1 ;;
         --check-fsevents) FSE_NO=$(fsevents_cannot); [ -z "$FSE_NO" ] && exit 0; echo "$FSE_NO"; exit 1 ;;
         --apply) APPLY=aurora; APPLY_SET=1; case "${2:-}" in soft|glass|aurora) APPLY="$2"; shift ;; esac ;;
         --icons) ICONS="$2"; shift ;;
@@ -177,6 +180,37 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# ---- from the packages (--setup): everything is installed already, in the system's folders; only the desktop is
+# switched to it. The look (widget style, window decoration, their variant), the icon theme, the preset of Dolphin NG.
+if [ "$SETUP" = 1 ]; then
+    HERE_SETUP="$(cd "$(dirname "$0")" && pwd)"
+    say "Switching the desktop"
+    if [ -n "$PRESET" ] && command -v kwriteconfig6 >/dev/null; then
+        key() { if [ -n "$2" ]; then kwriteconfig6 --file dolphinrc --group DolphinNG --key "$1" "$2"; else kwriteconfig6 --file dolphinrc --group DolphinNG --key "$1" --delete; fi; }
+        for k in SIDEBAR DEVICES SIDEBAR_FILTERS LIST ICONS TILES GLASS_RIM CARDS_MARK RowStyle; do key "$k" ""; done
+        case "$PRESET" in
+            classic) key SIDEBAR plain; key DEVICES show; key SIDEBAR_FILTERS hide; key LIST columns; key ICONS show; key TILES off; key RowStyle stripe ;;
+            soft) key SIDEBAR plain; key DEVICES show ;;
+            glass|aurora) key GLASS_RIM diagonal ;;
+        esac
+        ok "Dolphin NG preset: $PRESET"
+    fi
+    if [ -n "$APPLY" ]; then
+        # the global theme first (colours, Plasma style), then the look's own keys
+        command -v plasma-apply-lookandfeel >/dev/null && plasma-apply-lookandfeel -a "org.morzilla.breezeng.$APPLY" >/dev/null 2>&1 || true
+        if NG_NO_RELOGIN_NOTE=1 bash "$HERE_SETUP/breeze-ng" use "$APPLY" >/dev/null; then ok "Breeze NG $APPLY"
+        else warn "the desktop was not switched to Breeze NG; by hand: System Settings > Global Theme"; fi
+        if [ -x /usr/libexec/plasma-changeicons ] && /usr/libexec/plasma-changeicons "$ICONS" >/dev/null 2>&1; then ok "icons: $ICONS"
+        elif kwriteconfig6 --file kdeglobals --group Icons --key Theme "$ICONS" 2>/dev/null; then ok "icons: $ICONS (from the next login)"
+        else warn "the desktop was not switched to the icons; by hand: System Settings > Icons > $ICONS"; fi
+        warn "applications already open pick the style up when you start them again"
+        # (the Qt Quick style of Aurora and the Kirigami plugin come with the session: from the next login)
+        echo "NG-RELOGIN"
+    fi
+    printf '\n%s%sDone.%s\n' "$GR" "$B" "$R"
+    exit 0
+fi
 export JOBS
 
 # a command as root: sudo on a terminal, the graphical prompt when there is none (the graphical installer)
@@ -669,7 +703,7 @@ if [ "$DEPS" = 1 ]; then
         fi
         want breeze && { safe_pkgs apt-get install libkirigami-dev || safe_pkgs apt-get install libkf6kirigami-dev || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
         want recent && { safe_pkgs apt-get install libkf6kio-dev libkf6statusnotifieritem-dev || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
-        want launch && { safe_pkgs apt-get install plasma-wayland-protocols qt6-wayland-dev qt6-wayland-dev-tools liblayershellqtinterface-dev libwayland-dev libkf6windowsystem-dev || warn "launch screen: its development files were not installed (Wayland protocols, Qt Wayland, Layer Shell Qt)"; }
+        want launch && { safe_pkgs apt-get install plasma-wayland-protocols qt6-wayland-dev liblayershellqtinterface-dev libwayland-dev libkf6windowsystem-dev || warn "launch screen: its development files were not installed (Wayland protocols, Qt Wayland, Layer Shell Qt)"; }
         want dialog && { safe_pkgs apt-get install qt6-base-dev-tools; safe_pkgs apt-get build-dep kf6-kio || safe_pkgs apt-get build-dep kio || warn "dialog: could not install the build dependencies of KIO"; }
         if want effects; then
             safe_pkgs apt-get install kwin-dev qt6-base-private-dev qt6-base-dev-tools qt6-tools-dev libkf6kcmutils-dev libkf6configwidgets-dev libdrm-dev \
