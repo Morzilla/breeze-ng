@@ -108,10 +108,21 @@ public:
                 wait->setSingleShot(true);
                 connect(wait, &QTimer::timeout, activation, [this, activation, id] {
                     QPointer<Skeleton> screen = show(id);
-                    connect(activation, &QObject::destroyed, screen, [screen] {
-                        if (screen) {
-                            screen->closeWhenFree();
+                    // The start told over is not the window being there: on some systems it is told when the program
+                    // takes its token, and the window shows a moment later. The pre-screen went, and then the window
+                    // opened by itself, with its animation (2026-12-04). So it goes when the compositor's script says
+                    // that the program's window is there (arrived); the start told over only starts a last wait, for
+                    // a start that brings no new window.
+                    connect(activation, &QObject::destroyed, screen, [this, screen] {
+                        if (!screen) {
+                            return;
                         }
+                        if (screen != m_latest || m_arrived) {
+                            screen->closeWhenFree();
+                            return;
+                        }
+                        m_over = true;
+                        QTimer::singleShot(2500, screen, &Skeleton::closeWhenFree);
                     });
                 });
                 wait->start(s_delay);
@@ -146,6 +157,28 @@ public Q_SLOTS:
         const QRect r = m_latest->place();
         return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
     }
+    /** A window of @p program has just opened and is in its place (told by the compositor's script). */
+    void arrived(const QString &program)
+    {
+        if (!m_latest) {
+            return;
+        }
+        // (the same program as the pre-screen's, or any window once the start was told over: a program's window
+        // does not always carry the name it was started by)
+        if (same(program, m_program) || m_over) {
+            m_latest->closeWhenFree();
+        } else {
+            return;
+        }
+        m_arrived = true;
+    }
+    /** A window of @p program was brought forward (a start that opens no new window: the one already there). */
+    void activated(const QString &program)
+    {
+        if (m_latest && m_over && same(program, m_program)) {
+            m_latest->closeWhenFree();
+        }
+    }
     /** The screen the user is working on, by its name (told by the compositor's script when a window is activated). */
     void screen(const QString &name)
     {
@@ -170,7 +203,17 @@ private:
         auto *screen = new Skeleton(program, m_places.value(program).toRect(), m_screen);
         screen->show();
         m_latest = screen;
+        m_program = program;
+        m_over = false;
+        m_arrived = false;
         return screen;
+    }
+
+    // "org.kde.dolphin" and "dolphin", in any case, are one program
+    static bool same(const QString &a, const QString &b)
+    {
+        const QString x = a.toLower(), y = b.toLower();
+        return !x.isEmpty() && (x == y || x.section(QLatin1Char('.'), -1) == y.section(QLatin1Char('.'), -1));
     }
 
     static constexpr int s_delay = 150;
@@ -178,6 +221,8 @@ private:
     Feedback m_feedback;
     QPointer<Skeleton> m_latest;
     QString m_screen;
+    QString m_program; // the latest pre-screen's
+    bool m_over = false, m_arrived = false; // its start was told over; its window was told there
     QSettings m_places;
 };
 

@@ -94,6 +94,8 @@ function added(w) {
                 w.closed.connect(function () { follow.stop(); });
             });
         }
+        // (after the question about the place, which is answered first: the pre-screen may go now)
+        callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "arrived", keyOf(w));
         watch(w);
         remember(w);
     }
@@ -108,6 +110,11 @@ function tellScreen() {
     }
 }
 workspace.windowActivated.connect(tellScreen);
+workspace.windowActivated.connect(function (w) {
+    if (w && w.normalWindow && w.resourceClass != OWN) {
+        callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "activated", keyOf(w));
+    }
+});
 tellScreen();
 
 workspace.windowAdded.connect(added);
