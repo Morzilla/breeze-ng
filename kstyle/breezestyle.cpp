@@ -915,9 +915,24 @@ void Style::unpolish(QApplication *application)
 // Kirigami's theme objects (one attached to every item that asks for colours) take custom colours through their
 // properties; set on each, they hold whatever colour set the item uses. The style reaches them by name, without
 // linking Qt Quick or Kirigami: it only meets them inside applications that use both.
+// whether Breeze NG's Kirigami plugin is in the plugin path: then the themes are born glass, and there is nothing to set
+// on them from here
+static bool ngKirigamiPluginThere()
+{
+    static const bool there = qEnvironmentVariable("QT_PLUGIN_PATH").contains(QLatin1String("breeze-ng-kirigami"));
+    return there;
+}
+
 static void ngGlassQuickWalk(QObject *object, const QColor &ground, const QColor &veil, int depth, bool *changed = nullptr)
 {
     if (!object || depth > 64) {
+        return;
+    }
+    // (with the plugin there the walk has nothing to do, and it is not cheap: every object of the view, its class
+    // name searched six times and its "children" property looked up by name, thirteen times over while a window
+    // opens. Measured 2026-12-04, System Settings: 0.8 s of processor out of 1.5, all of it this walk)
+    static const bool debugWalk = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_QUICK");
+    if (depth == 0 && ngKirigamiPluginThere() && !debugWalk) {
         return;
     }
     const QByteArray name = object->metaObject()->className();
@@ -935,7 +950,7 @@ static void ngGlassQuickWalk(QObject *object, const QColor &ground, const QColor
     // (1: lists stand on a veil, 2: on the bare glass, as in a sidebar, which has its card under it. A view may be
     // met before it has its final size and be taken for the other kind: set again when the kind changes)
     const int kind = veil.alpha() > 0 ? 1 : 2;
-    static const bool pluginThere = !qEnvironmentVariable("QT_PLUGIN_PATH").contains(QLatin1String("breeze-ng-kirigami")) ? false : true;
+    const bool pluginThere = ngKirigamiPluginThere();
     // (with Breeze NG's Kirigami plugin in the plugin path the themes are born glass: nothing to do here)
     if (!pluginThere && object->inherits("Kirigami::Platform::PlatformTheme") && object->property("_breeze_ng_glass").toInt() != kind) {
         object->setProperty("_breeze_ng_glass", kind);
