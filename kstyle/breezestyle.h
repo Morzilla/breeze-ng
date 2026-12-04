@@ -480,9 +480,9 @@ private:
         return QRect(rect.left() + (rect.width() - width) / 2, rect.top() + (rect.height() - height) / 2, width, height);
     }
 
-    static int sliderTickMarksLength();
+    static int sliderTickMarksLength(bool aurora = false);
 
-    static QRect sliderRectWithoutTickMarks(const QStyleOptionSlider *option);
+    static QRect sliderRectWithoutTickMarks(const QStyleOptionSlider *option, bool aurora = false);
 
     /*
     Checks whether the point is before the bound rect for bound of given orientation.

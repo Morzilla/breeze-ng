@@ -2179,13 +2179,15 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         }
         QColor edge = glass ? alphaColor(inkColor, 0.22 * (1.0 - on)) : QColor(0, 0, 0, 0);
         if (_aurora && !isDark(palette)) {
-            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink
-            off = QColor(255, 255, 255, 215);
-            edge = alphaColor(inkColor, 0.26 * (1.0 - on));
+            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink. (2026-12-04,
+            // mock-up B: the frost and edge of a field and of a slider's pill)
+            off = QColor(255, 255, 255, 205);
+            edge = alphaColor(inkColor, 0.14 * (1.0 - on));
         } else if (_aurora) {
-            // and on a dark one a faint slot with a light edge (a grey disc read as switched off and disabled)
-            off = QColor(255, 255, 255, 18);
-            edge = QColor::fromRgbF(1, 1, 1, 0.30 * (1.0 - on));
+            // and on a dark one the veil of a field, no edge (mock-up B, 2026-12-04; it was a fainter slot with a light
+            // edge)
+            off = QColor(255, 255, 255, 28);
+            edge = QColor(0, 0, 0, 0);
         }
         QColor fill = KColorUtils::mix(off, onColor, on);
         if (neutalHighlight) {
@@ -2196,7 +2198,8 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         }
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        QRectF frameRect(rect.adjusted(2, 2, -2, -2));
+        // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
+        QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
@@ -2277,7 +2280,8 @@ void Helper::renderCheckBox(QPainter *painter,
         painter->setPen(QPen(neutalHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
         painter->setBrush(Qt::NoBrush);
 
-        painter->drawRoundedRect(frameRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
+        const QRectF ring = _aurora ? QRectF(rect).adjusted(1, 1, -1, -1) : frameRect; // (round the box as it is drawn)
+        painter->drawRoundedRect(ring.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
 
         painter->restore();
     }
@@ -2377,13 +2381,15 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
         }
         QColor edge = glass ? alphaColor(inkColor, 0.22 * (1.0 - on)) : QColor(0, 0, 0, 0);
         if (_aurora && !isDark(palette)) {
-            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink
-            off = QColor(255, 255, 255, 215);
-            edge = alphaColor(inkColor, 0.26 * (1.0 - on));
+            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink. (2026-12-04,
+            // mock-up B: the frost and edge of a field and of a slider's pill)
+            off = QColor(255, 255, 255, 205);
+            edge = alphaColor(inkColor, 0.14 * (1.0 - on));
         } else if (_aurora) {
-            // and on a dark one a faint slot with a light edge (a grey disc read as switched off and disabled)
-            off = QColor(255, 255, 255, 18);
-            edge = QColor::fromRgbF(1, 1, 1, 0.30 * (1.0 - on));
+            // and on a dark one the veil of a field, no edge (mock-up B, 2026-12-04; it was a fainter slot with a light
+            // edge)
+            off = QColor(255, 255, 255, 28);
+            edge = QColor(0, 0, 0, 0);
         }
         QColor fill = KColorUtils::mix(off, onColor, on);
         if (neutalHighlight) {
@@ -2394,7 +2400,8 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
         }
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        QRectF frameRect(rect.adjusted(2, 2, -2, -2));
+        // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
+        QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
@@ -2469,7 +2476,8 @@ void Helper::renderRadioButton(QPainter *painter,
         painter->setPen(QPen(neutralHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
         painter->setBrush(Qt::NoBrush);
 
-        const QRectF contentRect(frameRect.adjusted(1, 1, -1, -1).adjusted(0.5, 0.5, -0.5, -0.5));
+        // (Aurora: round the disc as it is drawn, 18 of the 20)
+        const QRectF contentRect((_aurora ? frameRect : frameRect.adjusted(1, 1, -1, -1)).adjusted(0.5, 0.5, -0.5, -0.5));
         painter->drawEllipse(contentRect);
 
         painter->restore();

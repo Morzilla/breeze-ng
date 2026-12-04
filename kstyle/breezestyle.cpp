@@ -1750,11 +1750,9 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // sliders
     case PM_SliderThickness:
-        return Metrics::Slider_ControlThickness;
     case PM_SliderControlThickness:
-        return Metrics::Slider_ControlThickness;
     case PM_SliderLength:
-        return Metrics::Slider_ControlThickness;
+        return _helper->isAurora() ? Metrics::Slider_AuroraThickness : Metrics::Slider_ControlThickness;
 
     // checkboxes and radio buttons
     case PM_IndicatorWidth:
@@ -3988,6 +3986,7 @@ QRect Style::progressBarGrooveRect(const QStyleOption *option, const QWidget *wi
 
     // copy rectangle and adjust
     auto rect(option->rect);
+    const int progressThickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
     if (horizontal) {
         rect = insideMargin(rect, frameWidth, 0);
@@ -4000,13 +3999,13 @@ QRect Style::progressBarGrooveRect(const QStyleOption *option, const QWidget *wi
         textRect = visualRect(option, textRect);
         rect.setRight(textRect.left() - Metrics::ProgressBar_ItemSpacing - 1);
         rect = visualRect(option, rect);
-        rect = centerRect(rect, rect.width(), Metrics::ProgressBar_Thickness);
+        rect = centerRect(rect, rect.width(), progressThickness);
 
     } else if (horizontal) {
-        rect = centerRect(rect, rect.width(), Metrics::ProgressBar_Thickness);
+        rect = centerRect(rect, rect.width(), progressThickness);
 
     } else {
-        rect = centerRect(rect, Metrics::ProgressBar_Thickness, rect.height());
+        rect = centerRect(rect, progressThickness, rect.height());
     }
 
     return rect;
@@ -5005,12 +5004,15 @@ QRect Style::sliderSubControlRect(const QStyleOptionComplex *option, SubControl 
 
     // somewhat a copy-pasta of QCommonStyle::subControlRect, except we want
     // to account for our specific tick marks, and perform centering.
-    auto rect(sliderRectWithoutTickMarks(sliderOption));
+    const bool aurora = _helper->isAurora();
+    auto rect(sliderRectWithoutTickMarks(sliderOption, aurora));
+    // (Aurora: the pill is as thick as the knob's place, its round ends are where the knob stops)
+    const int thickness = aurora ? Metrics::Slider_AuroraThickness : Metrics::Slider_ControlThickness;
 
     switch (subControl) {
     case SC_SliderHandle: {
-        QRect ret(centerRect(rect, Metrics::Slider_ControlThickness, Metrics::Slider_ControlThickness));
-        constexpr int len = Metrics::Slider_ControlThickness;
+        QRect ret(centerRect(rect, thickness, thickness));
+        const int len = thickness;
         const int sliderPos = sliderPositionFromValue(sliderOption->minimum,
                                                       sliderOption->maximum,
                                                       sliderOption->sliderPosition,
@@ -5026,6 +5028,9 @@ QRect Style::sliderSubControlRect(const QStyleOptionComplex *option, SubControl 
     }
 
     case SC_SliderGroove: {
+        if (aurora) { // (the whole length: the knob runs inside it, end to end)
+            return horizontal ? centerRect(rect, rect.width(), thickness) : centerRect(rect, thickness, rect.height());
+        }
         auto grooveRect = insideMargin(rect, pixelMetric(PM_DefaultFrameWidth, option, widget));
 
         // centering
@@ -5152,9 +5157,10 @@ QSize Style::spinBoxSizeFromContents(const QStyleOption *option, const QSize &co
     return size;
 }
 
-int Style::sliderTickMarksLength()
+int Style::sliderTickMarksLength(bool aurora)
 {
-    const bool disableTicks(!StyleConfigData::sliderDrawTickMarks());
+    // (Aurora: the ticks are dots inside the pill, no room for them beside it)
+    const bool disableTicks(aurora || !StyleConfigData::sliderDrawTickMarks());
 
     /*
      * Qt adds its own tick length directly inside QSlider.
@@ -5167,12 +5173,12 @@ int Style::sliderTickMarksLength()
     return tickLength - builtInTickLength;
 }
 
-QRect Style::sliderRectWithoutTickMarks(const QStyleOptionSlider *option)
+QRect Style::sliderRectWithoutTickMarks(const QStyleOptionSlider *option, bool aurora)
 {
     // store tick position and orientation
     const QSlider::TickPosition tickPosition(option->tickPosition);
     const bool horizontal(option->orientation == Qt::Horizontal);
-    const int tick = sliderTickMarksLength();
+    const int tick = sliderTickMarksLength(aurora);
 
     auto rect(option->rect);
 
@@ -5207,7 +5213,7 @@ QSize Style::sliderSizeFromContents(const QStyleOption *option, const QSize &con
     // store tick position and orientation
     const QSlider::TickPosition tickPosition(sliderOption->tickPosition);
     const bool horizontal(sliderOption->orientation == Qt::Horizontal);
-    const int tick = sliderTickMarksLength();
+    const int tick = sliderTickMarksLength(_helper->isAurora());
 
     // do nothing if no ticks are requested
     if (tickPosition == QSlider::NoTicks) {
@@ -5475,15 +5481,17 @@ QSize Style::progressBarSizeFromContents(const QStyleOption *option, const QSize
         // check text visibility
         const bool textVisible(progressBarOption->textVisible);
 
-        size.setWidth(qMax(size.width(), int(Metrics::ProgressBar_Thickness)));
-        size.setHeight(qMax(size.height(), int(Metrics::ProgressBar_Thickness)));
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
+        size.setWidth(qMax(size.width(), thickness));
+        size.setHeight(qMax(size.height(), thickness));
         if (textVisible) {
             size.setHeight(qMax(size.height(), option->fontMetrics.height()));
         }
 
     } else {
-        size.setHeight(qMax(size.height(), int(Metrics::ProgressBar_Thickness)));
-        size.setWidth(qMax(size.width(), int(Metrics::ProgressBar_Thickness)));
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
+        size.setHeight(qMax(size.height(), thickness));
+        size.setWidth(qMax(size.width(), thickness));
     }
 
     return size;
@@ -8549,23 +8557,24 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 
     } else {
         const QRegion oldClipRegion(painter->clipRegion());
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
         if (horizontal) {
-            if (rect.width() < Metrics::ProgressBar_Thickness) {
+            if (rect.width() < thickness) {
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (reverse) {
-                    rect.setLeft(rect.left() - Metrics::ProgressBar_Thickness + rect.width());
+                    rect.setLeft(rect.left() - thickness + rect.width());
                 } else {
-                    rect.setWidth(Metrics::ProgressBar_Thickness);
+                    rect.setWidth(thickness);
                 }
             }
 
         } else {
-            if (rect.height() < Metrics::ProgressBar_Thickness) {
+            if (rect.height() < thickness) {
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (reverse) {
-                    rect.setHeight(Metrics::ProgressBar_Thickness);
+                    rect.setHeight(thickness);
                 } else {
-                    rect.setTop(rect.top() - Metrics::ProgressBar_Thickness + rect.height());
+                    rect.setTop(rect.top() - thickness + rect.height());
                 }
             }
         }
@@ -8575,7 +8584,18 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             contentsColor = _helper->auroraFill(palette); // (as a slider's track)
         }
 
-        _helper->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        if (_helper->isAurora()) {
+            // (Aurora: a pill of the accent in the pill of the veil, as a slider's filled part; no edge)
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(contentsColor);
+            const qreal radius = 0.5 * qMin(rect.width(), rect.height());
+            painter->drawRoundedRect(QRectF(rect), radius, radius);
+            painter->restore();
+        } else {
+            _helper->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        }
         painter->setClipRegion(oldClipRegion);
     }
 
@@ -8586,6 +8606,24 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     const auto &palette(option->palette);
+    if (_helper->isAurora()) {
+        // (Aurora: the veil of a field and of a slider's pill, a frost with a fine edge on a light scheme)
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        QRectF pill(option->rect);
+        if (Helper::isDark(palette)) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(255, 255, 255, 28));
+        } else {
+            pill.adjust(0.5, 0.5, -0.5, -0.5);
+            painter->setPen(QPen(_helper->alphaColor(Helper::ink(palette), 0.14), 1.0));
+            painter->setBrush(QColor(255, 255, 255, 205));
+        }
+        const qreal radius = 0.5 * qMin(pill.width(), pill.height());
+        painter->drawRoundedRect(pill, radius, radius);
+        painter->restore();
+        return true;
+    }
     const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.2));
     _helper->renderProgressBarGroove(painter, option->rect, color, palette.color(QPalette::Window));
     return true;
@@ -10515,6 +10553,99 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     // retrieve rects of sub controls
     const auto grooveRect(subControlRect(CC_Slider, sliderOption, SC_SliderGroove, widget));
     const auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
+
+    // Breeze NG Aurora, mock-up B "Pillola piena" (2026-12-04): the slider is a pill of the fields' veil, the accent fills
+    // it from its start up to the knob, and the knob is a white disc inside the pill, as the switch's. The user: a
+    // switch is a slider of two positions, "inutile avere due cose differenti per la stessa logica": the Qt Quick
+    // switch of this style (ng/qqc2-style Switch.qml) is this very slider, drawn here. At the start the accent is not
+    // there (a switch that is off, a slider at zero): it comes in over the first half of the knob's way
+    if (_helper->isAurora()) {
+        const bool dark = Helper::isDark(palette);
+        const QColor ink = Helper::ink(palette);
+        const qreal thickness = horizontal ? grooveRect.height() : grooveRect.width();
+        const qreal radius = thickness / 2.0;
+        const bool neutral = hasHighlightNeutral(widget, option, mouseOver, hasFocus);
+        // where the knob is at the start: the filled part runs from there to the knob
+        QStyleOptionSlider atStart(*sliderOption);
+        atStart.sliderPosition = sliderOption->minimum;
+        const QRectF start(subControlRect(CC_Slider, &atStart, SC_SliderHandle, widget));
+        const QRectF knobPlace(handleRect);
+        const qreal travel = horizontal ? std::abs(knobPlace.center().x() - start.center().x()) : std::abs(knobPlace.center().y() - start.center().y());
+        const qreal shown = qBound<qreal>(0.0, travel / (thickness / 2.0), 1.0);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        if (!enabled) {
+            painter->setOpacity(painter->opacity() * 0.45); // (as a check box that cannot be used)
+        }
+        if (sliderOption->subControls & SC_SliderGroove) {
+            // the pill: the veil of a field (Helper::renderAuroraPillField), a frost with a fine edge on a light scheme
+            QRectF pill(grooveRect);
+            if (dark) {
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor(255, 255, 255, 28));
+            } else {
+                pill.adjust(0.5, 0.5, -0.5, -0.5);
+                painter->setPen(QPen(_helper->alphaColor(ink, 0.14), 1.0));
+                painter->setBrush(QColor(255, 255, 255, 205));
+            }
+            painter->drawRoundedRect(pill, radius, radius);
+            if (shown > 0) {
+                // (one that cannot be used: a grey of the text, not the accent; all of it is faded above too)
+                QColor fill = !enabled ? _helper->alphaColor(ink, 0.35) : neutral ? _helper->neutralText(palette) : _helper->auroraFill(palette);
+                if (enabled && mouseOver && !neutral) {
+                    fill = fill.lighter(106);
+                }
+                fill.setAlphaF(fill.alphaF() * shown);
+                QRectF part = start.united(knobPlace);
+                if (horizontal) {
+                    part.setTop(grooveRect.top());
+                    part.setBottom(grooveRect.top() + grooveRect.height());
+                } else {
+                    part.setLeft(grooveRect.left());
+                    part.setRight(grooveRect.left() + grooveRect.width());
+                }
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(fill);
+                painter->drawRoundedRect(part, radius, radius);
+            }
+        }
+        // the ticks: dots inside the pill, where the knob's centre stops (light on the filled part)
+        if (StyleConfigData::sliderDrawTickMarks() && (sliderOption->subControls & SC_SliderTickmarks) && sliderOption->tickPosition != QSlider::NoTicks) {
+            int interval = sliderOption->tickInterval;
+            if (interval < 1) {
+                interval = sliderOption->pageStep;
+            }
+            const int span = sliderOption->maximum - sliderOption->minimum;
+            const qreal length = horizontal ? grooveRect.width() : grooveRect.height();
+            if (interval >= 1 && span > 0 && span / interval <= length / 8) {
+                painter->setPen(Qt::NoPen);
+                QStyleOptionSlider at(*sliderOption);
+                for (int current = sliderOption->minimum; current <= sliderOption->maximum; current += interval) {
+                    at.sliderPosition = current;
+                    const QPointF centre = QRectF(subControlRect(CC_Slider, &at, SC_SliderHandle, widget)).center();
+                    const bool filled = shown > 0 && current <= sliderOption->sliderPosition;
+                    painter->setBrush(filled ? QColor(255, 255, 255, 150) : _helper->alphaColor(ink, dark ? 0.40 : 0.32));
+                    painter->drawEllipse(centre, 1.6, 1.6);
+                }
+            }
+        }
+        // the knob: white in both schemes, 6 px smaller than the pill, lifted by a soft shadow
+        if (sliderOption->subControls & SC_SliderHandle) {
+            const bool sunken(state & (State_On | State_Sunken));
+            const qreal side = thickness - 6.0;
+            QRectF knob(0, 0, side, side);
+            knob.moveCenter(knobPlace.center());
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(0, 0, 0, dark ? 70 : 40));
+            painter->drawEllipse(knob.translated(0, 1).adjusted(-0.5, -0.5, 0.5, 0.5));
+            painter->setPen(QPen(QColor(0, 0, 0, dark ? 40 : 26), 0.8));
+            painter->setBrush(sunken ? QColor(232, 236, 243) : QColor(255, 255, 255));
+            painter->drawEllipse(knob);
+        }
+        painter->restore();
+        return true;
+    }
 
     // tickmarks
     if (StyleConfigData::sliderDrawTickMarks() && (sliderOption->subControls & SC_SliderTickmarks)) {
