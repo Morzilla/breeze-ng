@@ -16,11 +16,19 @@
 
 #include <QApplication>
 #include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
 #include <QHash>
 #include <QPointer>
 #include <QSettings>
+#include <QSocketNotifier>
 #include <QTimer>
 #include <QtWaylandClient/QWaylandClientExtension>
+
+#include <csignal>
+#include <unistd.h>
+
+static void bouncingIcon(bool on);
 
 class Activation : public QObject, public QtWayland::org_kde_plasma_activation
 {
@@ -88,6 +96,7 @@ public:
                 if (s_tell) {
                     qInfo("ng-launch: %s is starting", qPrintable(id));
                 }
+                bouncingIcon(false);
                 connect(activation, &Activation::over, this, [id] {
                     if (s_tell) {
                         qInfo("ng-launch: %s: the start is over", qPrintable(id));
@@ -164,6 +173,31 @@ private:
     QSettings m_places;
 };
 
+// The icon that bounces by the pointer is KWin's effect "startupfeedback": unloaded while ng-launch runs, loaded again
+// when it ends. Nothing is written to the user's settings: without ng-launch (not installed any more, an X11 session)
+// the launch feedback is what it was. (KWin loads its effects again when its settings change: asked again before each
+// pre-screen.)
+static void bouncingIcon(bool on)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"), QStringLiteral("org.kde.kwin.Effects"),
+                                                       on ? QStringLiteral("loadEffect") : QStringLiteral("unloadEffect"));
+    call << QStringLiteral("startupfeedback");
+    if (on) {
+        QDBusConnection::sessionBus().call(call, QDBus::Block, 800); // (at the end: before the connection goes)
+    } else {
+        QDBusConnection::sessionBus().asyncCall(call, 800);
+    }
+}
+
+// told to end (the session closing, a service manager stopping it): it ends as when asked to quit, so that the
+// bouncing icon is given back. The signal writes a byte to a pipe; the event loop reads it
+static int s_endPipe[2] = {-1, -1};
+static void endSignal(int)
+{
+    const char byte = 1;
+    [[maybe_unused]] const ssize_t written = ::write(s_endPipe[1], &byte, 1);
+}
+
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
@@ -171,6 +205,10 @@ int main(int argc, char **argv)
     QApplication::setApplicationVersion(QStringLiteral(NG_LAUNCH_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("ng-launch"));
     QApplication::setQuitOnLastWindowClosed(false);
+    // (started with every session of the desktop: only a Wayland one has what it needs)
+    if (QGuiApplication::platformName() != QLatin1String("wayland")) {
+        return 0;
+    }
     Launch launch;
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.registerService(QStringLiteral("org.ng.Launch"))) {
@@ -178,6 +216,18 @@ int main(int argc, char **argv)
         return 1;
     }
     bus.registerObject(QStringLiteral("/Launch"), &launch, QDBusConnection::ExportAllSlots);
+    QSocketNotifier *ending = nullptr;
+    if (::pipe(s_endPipe) == 0) {
+        ending = new QSocketNotifier(s_endPipe[0], QSocketNotifier::Read, &app);
+        QObject::connect(ending, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
+        std::signal(SIGTERM, endSignal);
+        std::signal(SIGINT, endSignal);
+        std::signal(SIGHUP, endSignal);
+    }
+    bouncingIcon(false);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [] {
+        bouncingIcon(true);
+    });
     // (told a moment later: the compositor announces its interfaces after the connection is made)
     QTimer::singleShot(1000, &launch, [&launch] {
         if (!launch.listening()) {

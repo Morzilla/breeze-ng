@@ -47,6 +47,11 @@ BuildRequires:  cmake(KF6WindowSystem)
 BuildRequires:  cmake(KDecoration3)
 BuildRequires:  cmake(Qt6Qml)
 BuildRequires:  cmake(KF6KirigamiPlatform)
+# NG Launch, the pre-screen of a starting program (ng/launch): a Wayland client
+BuildRequires:  cmake(Qt6WaylandClient)
+BuildRequires:  cmake(PlasmaWaylandProtocols)
+BuildRequires:  cmake(LayerShellQt)
+BuildRequires:  pkgconfig(wayland-client)
 # (the Aurora gradient of page titles in Kirigami applications and Plasma: without it they keep a plain colour)
 Recommends:     qt6-qt5compat
 
@@ -77,10 +82,16 @@ cmake --build build -j%{?_smp_build_ncpus}
 cmake -S ng/kirigami-platform -B build-kirigami -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=%{ngprefix} \
       -DCMAKE_INSTALL_LIBDIR=%{_lib}
 cmake --build build-kirigami -j%{?_smp_build_ncpus}
+# NG Launch: the pre-screen of a starting program, in place of the icon that bounces by the pointer (ng/launch). In the
+# system's own folders: the compositor looks for its desktop file, script and effect there
+cmake -S ng/launch -B build-launch -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=%{_prefix} \
+      -DNG_LAUNCH_AUTOSTART_DIR=%{_sysconfdir}/xdg/autostart
+cmake --build build-launch -j%{?_smp_build_ncpus}
 
 %install
 DESTDIR=%{buildroot} cmake --install build
 DESTDIR=%{buildroot} cmake --install build-kirigami
+DESTDIR=%{buildroot} cmake --install build-launch
 # the Kirigami plugin has to come before the desktop style's own in the plugin path: for the whole session, from the
 # next login (the widget style and the decoration need neither this nor a login)
 mkdir -p %{buildroot}%{_sysconfdir}/xdg/plasma-workspace/env
@@ -113,6 +124,11 @@ done
 %{ngprefix}
 %dir /opt/ng
 %{_sysconfdir}/xdg/plasma-workspace/env/breeze-ng-kirigami.sh
+%{_bindir}/ng-launch
+%{_datadir}/applications/ng-launch.desktop
+%{_sysconfdir}/xdg/autostart/ng-launch.desktop
+%{_datadir}/kwin/scripts/nglaunch
+%{_datadir}/kwin/effects/nglauncheffect
 %{_datadir}/color-schemes/BreezeNG.colors
 %{_datadir}/color-schemes/BreezeNGLight.colors
 %{_datadir}/color-schemes/BreezeNGCode.colors

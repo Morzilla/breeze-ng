@@ -340,6 +340,10 @@ Style::Style()
 //______________________________________________________________
 Style::~Style()
 {
+    // (see unpolish(QApplication *): the application's pointer to this style does not outlive it)
+    if (qApp && qApp->property("_breeze_ng_style").value<QObject *>() == this) {
+        qApp->setProperty("_breeze_ng_style", QVariant());
+    }
 }
 
 //______________________________________________________________
@@ -910,6 +914,11 @@ void Style::polish(QApplication *application)
 void Style::unpolish(QApplication *application)
 {
     _helper->removeEventFilter(application);
+    // (the application keeps a pointer to this style for the Kirigami plugin, see polish: not past this style, which Qt
+    // deletes when another is set. The plugin then asked a deleted object for the menus' colour)
+    if (application->property("_breeze_ng_style").value<QObject *>() == this) {
+        application->setProperty("_breeze_ng_style", QVariant());
+    }
 }
 
 // Kirigami's theme objects (one attached to every item that asks for colours) take custom colours through their

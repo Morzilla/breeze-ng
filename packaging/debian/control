@@ -17,14 +17,18 @@ Build-Depends: cmake (>= 3.16~),
                libkf6style-dev,
                libkf6windowsystem-dev,
                libkirigami-dev,
+               liblayershellqtinterface-dev,
+               libwayland-dev,
                libx11-dev,
                libxkbcommon-dev,
                pkgconf,
                plasma-desktoptheme,
+               plasma-wayland-protocols,
                python3,
                qt6-base-dev,
                qt6-declarative-dev,
-               qt6-svg-dev
+               qt6-svg-dev,
+               qt6-wayland-dev
 Standards-Version: 4.7.0
 Homepage: https://github.com/Morzilla/breeze-ng
 Rules-Requires-Root: no

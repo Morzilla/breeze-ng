@@ -246,11 +246,13 @@ uninstall() {
             "$share/kwin/scripts/nglaunch" "$share/kwin/effects/nglauncheffect" "$SRC/ng-launch-build"
         kwriteconfig6 --file kwinrc --group Plugins --key nglaunchEnabled --delete 2>/dev/null || true
         kwriteconfig6 --file kwinrc --group Plugins --key nglauncheffectEnabled --delete 2>/dev/null || true
-        # the bouncing icon as it was before (never set: the key goes, and KDE's default is back)
+        # (a first version switched the bouncing icon off in the settings and wrote down what it was: put back)
         local before
         before=$(cat "$HOME/.config/ng-launch/busy-cursor-before" 2>/dev/null || true)
-        if [ -n "$before" ]; then kwriteconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor "$before" 2>/dev/null || true
-        else kwriteconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor --delete 2>/dev/null || true; fi
+        if [ -f "$HOME/.config/ng-launch/busy-cursor-before" ]; then
+            if [ -n "$before" ]; then kwriteconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor "$before" 2>/dev/null || true
+            else kwriteconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor --delete 2>/dev/null || true; fi
+        fi
         rm -rf "$HOME/.config/ng-launch"
         dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
         ok "Launch screen removed (the launch feedback is as it was)"
@@ -991,12 +993,12 @@ fi
 
 # The launch screen (NG Launch, ng/launch in Breeze NG's sources): a session program in a prefix of its own in the
 # home folder, started with the session, and two small things of KWin's, a script and an effect (JavaScript, in the
-# home folder too). The bouncing icon is switched off; what it was set to is kept, for the uninstall to put back.
+# home folder too). The bouncing icon is off while ng-launch runs (it unloads KWin's effect for it; no setting changes).
 build_launch() {
     local source="$BREEZE/ng/launch"
     if [ ! -f "$source/CMakeLists.txt" ] && [ "$BREEZE" = "$SRC/breeze-ng" ]; then fetch breeze-ng ng || return 1; fi
     [ -f "$source/CMakeLists.txt" ] || { echo "the launch screen's sources are not in $BREEZE (ng/launch)"; return 1; }
-    local prefix="$HOME/.local/ng-launch" build="$SRC/ng-launch-build" share="${XDG_DATA_HOME:-$HOME/.local/share}" kept="$HOME/.config/ng-launch"
+    local prefix="$HOME/.local/ng-launch" build="$SRC/ng-launch-build" share="${XDG_DATA_HOME:-$HOME/.local/share}"
     cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" || return 1
     cmake --build "$build" -j"$JOBS" --target ng-launch || return 1
     rm -rf "$prefix.new"
@@ -1004,7 +1006,7 @@ build_launch() {
     [ -x "$prefix.new/bin/ng-launch" ] || { echo "ng-launch was not installed"; rm -rf "$prefix.new"; return 1; }
     pkill -u "$(id -u)" -x ng-launch 2>/dev/null || true # (the one that runs, if any: the new one is started below)
     rm -rf "$prefix" && mv "$prefix.new" "$prefix" || return 1
-    mkdir -p "$share/applications" "$share/kwin/scripts" "$share/kwin/effects" "$HOME/.config/autostart" "$kept" || return 1
+    mkdir -p "$share/applications" "$share/kwin/scripts" "$share/kwin/effects" "$HOME/.config/autostart" || return 1
     # (the compositor tells which programs start only to a program whose desktop file asks for it, by its path)
     sed "s|^Exec=.*|Exec=$prefix/bin/ng-launch|" "$prefix/share/applications/ng-launch.desktop" > "$share/applications/ng-launch.desktop" || return 1
     cp "$share/applications/ng-launch.desktop" "$HOME/.config/autostart/ng-launch.desktop" || return 1
@@ -1012,9 +1014,7 @@ build_launch() {
     cp -r "$prefix/share/kwin/scripts/nglaunch" "$share/kwin/scripts/nglaunch" && cp -r "$prefix/share/kwin/effects/nglauncheffect" "$share/kwin/effects/nglauncheffect" || return 1
     kwriteconfig6 --file kwinrc --group Plugins --key nglaunchEnabled true || return 1
     kwriteconfig6 --file kwinrc --group Plugins --key nglauncheffectEnabled true || return 1
-    # the icon that bounces by the pointer: off. What it was set to is written down once (empty: never set)
-    [ -f "$kept/busy-cursor-before" ] || kreadconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor > "$kept/busy-cursor-before" 2>/dev/null || true
-    kwriteconfig6 --file klaunchrc --group FeedbackStyle --key BusyCursor false || return 1
+    # (the icon that bounces by the pointer: ng-launch unloads KWin's effect for it while it runs, no setting is changed)
     dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
     # started now, for this session (from the next login it starts by itself)
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then (setsid "$prefix/bin/ng-launch" >/dev/null 2>&1 </dev/null &); fi
@@ -1025,7 +1025,7 @@ if want launch; then
     if ready "Launch screen" ng-launch PlasmaWaylandProtocols LayerShellQt Qt6WaylandClient KF6WindowSystem && part "Launch screen" ng-launch build_launch; then
         ok "Launch screen installed"
         DONE+=("Launch screen  a starting program shows the shape of its window at once; the bouncing icon is off")
-        DONE+=("               the bouncing icon back: System Settings > Cursors > Launch feedback (or uninstall)")
+        DONE+=("               the bouncing icon is back when the launch screen is removed (or not running)")
     fi
 fi
 
