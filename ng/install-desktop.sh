@@ -34,6 +34,7 @@
 #   --src DIR              keep the sources in DIR instead of ~/.local/src
 #   --jobs N               parallel compile jobs (default: half of the processors)
 #   --preset NAME          Dolphin NG settings preset: classic, soft, glass or aurora
+#   --uninstall            remove everything and go back to Breeze; with --only LIST, those parts alone
 #   --setup                nothing is downloaded or built: the desktop is switched (--apply, --icons, --preset) to what
 #                          the packages installed (this is what the package desktop-ng's setup window runs)
 #   --deps-only            only install the build dependencies (this is what the graphical installer runs as root)
@@ -221,9 +222,12 @@ as_root() {
 }
 
 # ---- uninstall: everything the parts put in the home folder, and the desktop back to Breeze
+# With --only LIST the uninstall takes away those parts alone (--uninstall --only launch); without it, everything.
+gone() { [ -z "$ONLY" ] && return 0; case ",$ONLY," in *",$1,"*) return 0 ;; esac; return 1; }
 uninstall() {
-    say "Uninstalling the NG desktop"
+    if [ -z "$ONLY" ]; then say "Uninstalling the NG desktop"; else say "Uninstalling: $ONLY"; fi
     local laf scheme base
+    if gone breeze; then
     # 1. the look first, while the NG pieces are still there to switch away from
     laf=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
     scheme=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)
@@ -247,34 +251,44 @@ uninstall() {
             kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$([ "$base" = org.kde.breeze.desktop ] && echo BreezeLight || echo BreezeDark)"
         fi
     fi
-    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == @(NeoLine*|Aurora-Filo|Aurora-Vetro|Aurora-Gemma|Aurora-Pieno|Aurora-Velo) ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
-    [[ "$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)" == breeze-ng* ]] && kwriteconfig6 --file plasmarc --group Theme --key name --delete
+    fi
+    gone icons && [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)" == @(NeoLine*|Aurora-Filo|Aurora-Vetro|Aurora-Gemma|Aurora-Pieno|Aurora-Velo) ]] && kwriteconfig6 --file kdeglobals --group Icons --key Theme --delete
+    gone breeze && [[ "$(kreadconfig6 --file plasmarc --group Theme --key name 2>/dev/null)" == breeze-ng* ]] && kwriteconfig6 --file plasmarc --group Theme --key name --delete
     dbus-send --session --type=signal /KWin org.kde.KWin.reloadConfig 2>/dev/null || true
     dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 2>/dev/null || true
-    ok "style, window decoration, colours and icons: Breeze"
+    if [ -z "$ONLY" ]; then ok "style, window decoration, colours and icons: Breeze"
+    else { gone breeze && ok "style, window decoration and colours: Breeze"; gone icons && ok "icons: the desktop's default"; } || true; fi
 
     # 2. the parts
     local share="$HOME/.local/share"
+    if gone dolphin; then
     rm -rf "$HOME/.local/dolphin-ng" "$share/applications/dolphin-ng.desktop" "$HOME/.local/bin/dolphin-ng" \
         "$HOME/.local/bin/ng-transcribe" "$HOME/.local/bin/ng-job" "$share/icons/hicolor/scalable/apps/dolphin-ng.svg" "$share/icons/hicolor/scalable/apps/dolphinng.svg"
     # Dolphin NG's toolbar file: the stock Dolphin would go on using it (it is a newer version than its own)
     grep -qs '<gui name="dolphin" version="51"' "$share/kxmlgui5/dolphin/dolphinui.rc" && rm -f "$share/kxmlgui5/dolphin/dolphinui.rc"
     ok "Dolphin NG removed"
+    fi
+    if gone breeze; then
     rm -rf "$HOME/.local/breeze-ng" "$HOME/.config/plasma-workspace/env/breeze-ng.sh" "$share/kstyle/themes/breezeng.themerc" \
         "$share"/color-schemes/BreezeNG*.colors "$share"/plasma/look-and-feel/org.morzilla.breezeng.* "$share"/plasma/desktoptheme/breeze-ng-*
     ok "Breeze NG removed"
+    fi
+    if gone icons; then
     rm -rf "$share"/icons/NeoLine* "$share/icons/Aurora-Filo" "$share/icons/Aurora-Vetro" "$share/icons/Aurora-Gemma" "$share/icons/Aurora-Pieno" "$share/icons/Aurora-Velo"
     ok "NeoLine and Aurora icons removed"
+    fi
+    if gone dialog; then
     rm -rf "$HOME/.local/dialog-ng" "$HOME/.config/plasma-workspace/env/dialog-ng.sh"
     ok "Dialog NG removed (the stock file dialog is back from the next login)"
-    if [ -d "$HOME/.local/ng-recent" ]; then
+    fi
+    if gone recent && [ -d "$HOME/.local/ng-recent" ]; then
         rm -rf "$HOME/.local/ng-recent" "$HOME/.config/plasma-workspace/env/ng-recent.sh" "$share/dbus-1/services/org.ng.Recent1.service" \
             "$share/icons/hicolor/scalable/apps/ngfsevents.svg" "$share/icons/hicolor/scalable/apps/ngfseventserror.svg" \
             "$share/icons/hicolor/scalable/apps/ngfseventswarning.svg" \
             "$HOME/.config/autostart/ng-recent-status.desktop"
         ok "Recent Files removed (KDE's own list is back from the next login)"
     fi
-    if [ -d "$HOME/.local/ng-launch" ]; then
+    if gone launch && [ -d "$HOME/.local/ng-launch" ]; then
         pkill -u "$(id -u)" -x ng-launch 2>/dev/null || true
         rm -rf "$HOME/.local/ng-launch" "$share/applications/ng-launch.desktop" "$HOME/.config/autostart/ng-launch.desktop" \
             "$share/kwin/scripts/nglaunch" "$share/kwin/effects/nglauncheffect" "$SRC/ng-launch-build"
@@ -293,7 +307,7 @@ uninstall() {
     fi
     # the file change service is the one thing of ours outside the home folder: removed as root, with its journal
     # (a file that could not be removed makes the whole step fail: then the sources stay for the command below)
-    if [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; then
+    if gone fsevents && { [ -e /usr/local/libexec/ng-fseventsd ] || [ -e /etc/systemd/system/ng-fsevents.service ]; }; then
         if as_root sh -c 'left=0; systemctl disable --now ng-fsevents 2>/dev/null; if systemctl is-active --quiet ng-fsevents 2>/dev/null; then echo "the service ng-fsevents could not be stopped: nothing of it was removed" >&2; exit 3; fi; rm -f /usr/local/libexec/ng-fseventsd /etc/systemd/system/ng-fsevents.service /etc/dbus-1/system.d/org.ng.FsEvents1.conf || left=1; rm -rf /var/lib/ng-fsevents /etc/ng-fsevents || left=1; systemctl daemon-reload; exit $left'; then
             ok "file change service removed, with its journal"
         else
@@ -301,32 +315,52 @@ uninstall() {
             keep_fsevents=1 # (its sources stay, or that command would have nothing to run)
         fi
     fi
-    if [ -d "$SRC/whisper.cpp" ] || [ -d "$share/ng-transcribe" ]; then
+    if gone transcribe && { [ -d "$SRC/whisper.cpp" ] || [ -d "$share/ng-transcribe" ]; }; then
         rm -rf "$SRC/whisper.cpp" "$share/ng-transcribe"
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
-    rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/logs"
-    [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
-    rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
-    ok "sources and logs removed"
+    if [ -z "$ONLY" ]; then
+        rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/logs"
+        [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
+        rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
+        ok "sources and logs removed"
+    else
+        # (a part's own sources; Breeze NG's stay while the launch screen, built from them, is installed)
+        gone dolphin && rm -rf "$SRC/dolphin-ng"
+        gone icons && rm -rf "$SRC/neoline-icons"
+        gone dialog && rm -rf "$SRC/dialog-ng" "$SRC/dialog-ng-src"
+        gone recent && rm -rf "$SRC/ng-recent"
+        gone fsevents && [ "${keep_fsevents:-0}" != 1 ] && rm -rf "$SRC/ng-fsevents"
+        gone breeze && [ ! -d "$HOME/.local/ng-launch" ] && rm -rf "$SRC/breeze-ng"
+        gone recent && [ -e /usr/local/libexec/ng-fseventsd ] && ! gone fsevents && warn "the file change service is still installed and has no use without Recent Files: --uninstall --only fsevents removes it"
+        true
+    fi
 
     # 3. what is not in the home folder
     local manifests=() m
     for m in "$SRC"/external/*/build/install_manifest.txt; do [ -f "$m" ] && manifests+=("$m"); done
-    if [ ${#manifests[@]} -gt 0 ]; then
+    if [ ${#manifests[@]} -gt 0 ] && gone effects; then
         warn "The KWin effects built here (Better Blur DX; KDE Rounded Corners from an earlier run) are system files and stay installed; to remove them:"
         for m in "${manifests[@]}"; do printf '      sudo xargs rm -f < %s\n' "$m"; done
     fi
-    printf '\n  Your settings (dolphinrc, breezengrc) are kept. Log out and in once to finish.\n'
+    if [ -z "$ONLY" ]; then printf '\n  Your settings (dolphinrc, breezengrc) are kept. Log out and in once to finish.\n'
+    else printf '\n  The other parts stay as they are. Log out and in once to finish.\n'; fi
 }
 if [ "$UNINSTALL" = 1 ]; then
+    if [ -n "$ONLY" ]; then
+        IFS=',' read -ra asked <<<"$ONLY"
+        for w in "${asked[@]}"; do
+            case "$w" in dolphin|breeze|icons|dialog|recent|launch|fsevents|effects|transcribe) ;; *) die "unknown part: $w (dolphin, breeze, icons, dialog, recent, launch, fsevents, effects, transcribe)" ;; esac
+        done
+    fi
     if [ "$YES" != 1 ]; then
         # (asked on the terminal even when the input is a pipe; with no terminal at all nothing is removed unasked)
         if [ -t 0 ]; then exec 4<&0; elif ! { exec 4</dev/tty; } 2>/dev/null; then
             echo "Nothing removed: there is no terminal to ask on. To remove without being asked: --uninstall --yes"
             exit 1
         fi
-        printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"
+        if [ -n "$ONLY" ]; then printf '%sRemove these parts of the NG desktop: %s? [y/N]%s ' "$B" "$ONLY" "$R"
+        else printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"; fi
         read -r -u 4 answer || answer=""
         exec 4<&-
         case "$answer" in y|Y|yes|s|S|si|sì) ;; *) echo "Nothing removed."; exit 0 ;; esac

@@ -226,7 +226,7 @@ every detail can be changed later from the settings. The desktop is switched to 
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
 
-To remove it all, press **Uninstall** on the wizard's first page, or run the terminal installer with `--uninstall`.
+To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only launch,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `launch`, `fsevents`, `transcribe`).
 It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, Recent Files, sources
 and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
 root, with its journal. The two KWin effects are system files: it prints the command that removes them.

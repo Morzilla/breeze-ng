@@ -16,12 +16,12 @@ import urllib.request
 try:
     from PyQt6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal as Signal
     from PyQt6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                  QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 except ImportError:
     from PySide6.QtCore import QPointF, QProcess, QProcessEnvironment, QRectF, QSize, Qt, QTimer, QUrl, Signal
     from PySide6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTextCursor
-    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QScrollArea,
                                    QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,9 +196,16 @@ TEXT = {
                     "Ogni segnalazione aiuta il progetto a crescere e migliorare. Il modulo si apre già compilato con le versioni e la fine "
                     "del log (senza la tua cartella home né il nome utente): rileggilo, aggiungi una riga se vuoi, e invialo."),
     "failed_text": ("The details below show where it stopped. Nothing of your system was replaced.", "I dettagli qui sotto mostrano dove si è fermato. Nulla del sistema è stato sostituito."),
-    "launch": ("Start Dolphin NG", "Avvia Dolphin NG"),
+    "launch_dolphin": ("Start Dolphin NG", "Avvia Dolphin NG"),
     "nothing": ("Select at least one part.", "Seleziona almeno una parte."),
     "uninstall": ("Uninstall", "Disinstalla"),
+    "removed_some_text": ("The parts you chose were removed; the others are as they were. Log out and in once to finish.",
+                          "Le parti scelte sono state rimosse; le altre sono rimaste com'erano. Esci e rientra una volta per completare."),
+    "uninstall_pick": ("What to remove", "Cosa rimuovere"),
+    "uninstall_pick_text": ("Everything that is installed is ticked. Untick what you want to keep.",
+                            "È spuntato tutto ciò che è installato. Togli la spunta a ciò che vuoi tenere."),
+    "uninstall_some": ("Remove the ticked parts? The others stay as they are.", "Rimuovere le parti spuntate? Le altre restano come sono."),
+    "uninstall_go": ("Remove", "Rimuovi"),
     "uninstall_ask": ("Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources from your home folder, "
                       "and go back to Breeze?\n\nYour settings files are kept.",
                       "Rimuovere Dolphin NG, Breeze NG, le icone NeoLine, Dialog NG, i File Recenti e i loro sorgenti dalla cartella home, "
@@ -756,7 +763,7 @@ def label(text, name=None, wrap=True):
 def installed():
     """Something of the NG desktop in the home folder (what --uninstall removes)."""
     home = os.path.expanduser("~")
-    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/ng-recent", ".local/share/icons/NeoLine")) \
+    return any(os.path.exists(os.path.join(home, p)) for p in (".local/breeze-ng", ".local/dolphin-ng", ".local/dialog-ng", ".local/ng-recent", ".local/ng-launch", ".local/share/icons/NeoLine")) \
         or os.path.exists("/usr/local/libexec/ng-fseventsd")
 
 
@@ -1059,7 +1066,7 @@ class Installer(QWidget):
         v.addWidget(self.log, 1)
         self.filler = QWidget(); v.addWidget(self.filler, 1)
         self.toggle.toggled.connect(lambda on: self.filler.setVisible(not on))
-        self.launch = QPushButton(t("launch")); self.launch.hide(); self.launch.clicked.connect(self.start_dolphin)
+        self.launch = QPushButton(t("launch_dolphin")); self.launch.hide(); self.launch.clicked.connect(self.start_dolphin)
         v.addWidget(self.launch, 0, Qt.AlignmentFlag.AlignLeft)
         # KWin shows a new or rebuilt decoration only after a new login: the installer says so with the line NG-RELOGIN
         self.relogin_note = label(t("relogin"), "warn"); self.relogin_note.setWordWrap(True); self.relogin_note.hide()
@@ -1164,10 +1171,47 @@ class Installer(QWidget):
             self.next.setObjectName(""); self.next.style().unpolish(self.next); self.next.style().polish(self.next)
 
     # ---- the work
+    def installed_parts(self):
+        """The parts that are installed, by what each leaves on the disk (the keys of install-desktop.sh --only)."""
+        home = os.path.expanduser("~")
+        there = lambda *paths: any(os.path.exists(p if p.startswith("/") else os.path.join(home, p)) for p in paths)
+        found = []
+        for key, paths in (("dolphin", (".local/dolphin-ng",)), ("breeze", (".local/breeze-ng",)), ("icons", (".local/share/icons/NeoLine", ".local/share/icons/Aurora-Pieno")),
+                           ("dialog", (".local/dialog-ng",)), ("recent", (".local/ng-recent",)), ("launch", (".local/ng-launch",)),
+                           ("fsevents", ("/usr/local/libexec/ng-fseventsd", "/etc/systemd/system/ng-fsevents.service")),
+                           ("transcribe", (".local/share/ng-transcribe", ".local/src/whisper.cpp"))):
+            if there(*paths):
+                found.append(key)
+        return found
+
     def ask_uninstall(self):
+        # which parts: every installed one ticked, to take the ticks off what is to stay (2026-12-09, asked for on the
+        # store's page: "what do I do to uninstall one modification, like the launch screen?")
+        parts = self.installed_parts()
+        ask = QDialog(self)
+        ask.setWindowTitle(t("uninstall"))
+        v = QVBoxLayout(ask); v.setSpacing(10); v.setContentsMargins(22, 20, 22, 18)
+        v.addWidget(label(t("uninstall_pick"), "h2", False))
+        v.addWidget(label(t("uninstall_pick_text"), "dim"))
+        ticks = {}
+        for key in parts:
+            tick = Check(t(key)); tick.setChecked(True)
+            v.addWidget(tick)
+            ticks[key] = tick
+        row = QHBoxLayout(); row.addStretch(1)
+        cancel = QPushButton(t("n_cancel")); cancel.clicked.connect(ask.reject)
+        go = QPushButton(t("uninstall_go")); go.setObjectName("primary"); go.clicked.connect(ask.accept)
+        row.addWidget(cancel); row.addWidget(go); v.addLayout(row)
+        for tick in ticks.values():
+            tick.toggled.connect(lambda _on: go.setEnabled(any(b.isChecked() for b in ticks.values())))
+        if parts and ask.exec() != QDialog.DialogCode.Accepted:
+            return
+        chosen = [k for k in parts if ticks[k].isChecked()]
+        everything = not parts or len(chosen) == len(parts)
         # (what is outside the home folder is named before it is removed)
-        service = os.path.exists("/usr/local/libexec/ng-fseventsd") or os.path.exists("/etc/systemd/system/ng-fsevents.service")
-        if QMessageBox.question(self, t("uninstall"), t("uninstall_ask") + (t("uninstall_service") if service else "")) != QMessageBox.StandardButton.Yes:
+        service = "fsevents" in chosen or (everything and (os.path.exists("/usr/local/libexec/ng-fseventsd") or os.path.exists("/etc/systemd/system/ng-fsevents.service")))
+        question = (t("uninstall_ask") if everything else t("uninstall_some")) + (t("uninstall_service") if service else "")
+        if QMessageBox.question(self, t("uninstall"), question) != QMessageBox.StandardButton.Yes:
             return
         try:
             script = self.script()
@@ -1178,7 +1222,8 @@ class Installer(QWidget):
         self.run_title.setText(t("removing"))
         self.pages.setCurrentIndex(3)
         self.update_nav()
-        self.queue = [(None, ["bash", script, "--uninstall", "--yes"])]
+        self.removed_all = everything
+        self.queue = [(None, ["bash", script, "--uninstall", "--yes"] + ([] if everything else ["--only", ",".join(chosen)]))]
         self.steps_total, self.steps_done = 8, 0
         self.bar.setRange(0, 0)
         self.run_next()
@@ -1270,7 +1315,7 @@ class Installer(QWidget):
     def finish(self, good, message=""):
         self.bar.setRange(0, 10); self.bar.setValue(10 if good else 0)
         self.run_title.setText((t("removed") if self.removing else t("setup_done") if SETUP else t("done")) if good else t("failed"))
-        self.run_step.setText((t("removed_text") if self.removing else t("setup_done_text") if SETUP else t("done_text")) if good else (message or t("failed_text")))
+        self.run_step.setText(((t("removed_text") if getattr(self, "removed_all", True) else t("removed_some_text")) if self.removing else t("setup_done_text") if SETUP else t("done_text")) if good else (message or t("failed_text")))
         self.next.setText(t("close"))
         if good and self.removing:
             self.logout.setVisible(True)
