@@ -131,15 +131,16 @@ public:
                     // that the program's window is there (arrived); the start told over only starts a last wait, for
                     // a start that brings no new window.
                     connect(activation, &QObject::destroyed, screen, [this, screen] {
-                        if (!screen) {
+                        Start *start = startOf(screen);
+                        if (!start) {
                             return;
                         }
-                        if (screen != m_latest || m_arrived) {
+                        if (start->arrived) {
                             screen->closeWhenFree();
                             return;
                         }
-                        m_over = true;
-                        tell(QStringLiteral("%1: its window has not been told there, the pre-screen waits 2.5 s more").arg(m_program));
+                        start->over = true;
+                        tell(QStringLiteral("%1: its window has not been told there, the pre-screen waits 2.5 s more").arg(start->program));
                         QTimer::singleShot(2500, screen, &Skeleton::closeWhenFree);
                     });
                 });
@@ -149,6 +150,13 @@ public:
             // (a start that is never told over: not for ever)
             QTimer::singleShot(15000, activation, &QObject::deleteLater);
         });
+    }
+
+    ~Launch() override
+    {
+        // The starts still open end here, while what their endings touch is still there: left to QObject's own
+        // destructor they would be deleted after the members
+        qDeleteAll(findChildren<Activation *>(QString(), Qt::FindDirectChildrenOnly));
     }
 
     bool listening() const
@@ -165,14 +173,28 @@ public Q_SLOTS:
         }
         m_places.setValue(program, QRect(x, y, width, height));
     }
-    /** Where the pre-screen that is up stands, "x,y,width,height" on the desktop (it may have been dragged); empty:
-     *  none is up. The compositor's script asks, to put the program's window there. */
-    QString place() const
+    /** Where the pre-screen of @p program stands, "x,y,width,height" on the desktop (it may have been dragged); empty:
+     *  none of its own is up. The compositor's script asks, to put the program's window there: for each new window,
+     *  and again while the window follows a pre-screen that is being dragged. A window of another program is told
+     *  nothing: it was put where the pre-screen of the one starting stood (a review's finding, 2026-12-09). */
+    QString place(const QString &program)
     {
-        if (!m_latest) {
+        // (also after its window was told there: while the pre-screen is held by the pointer the window follows it)
+        Start *start = find(program, true);
+        if (!start) {
             return {};
         }
-        const QRect r = m_latest->place();
+        const QRect r = start->screen->place();
+        return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+    }
+    /** (as the compositor's script asked before it told the program: one that is still loaded after an update) */
+    QString place()
+    {
+        prune();
+        if (m_starts.isEmpty()) {
+            return {};
+        }
+        const QRect r = m_starts.constLast().screen->place();
         return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
     }
     /** A line for the debugging output (NG_LAUNCH_DEBUG): the compositor's script and effect say what they see through
@@ -186,25 +208,29 @@ public Q_SLOTS:
     /** A window of @p program has just opened and is in its place (told by the compositor's script). */
     void arrived(const QString &program)
     {
-        if (!m_latest) {
+        Start *start = find(program, false);
+        if (!start) {
+            prune();
+            if (!m_starts.isEmpty()) {
+                tell(QStringLiteral("a window of \"%1\" came, not taken for the one of a program that is starting").arg(program.left(100)));
+            }
             return;
         }
-        // (the same program as the pre-screen's, or any window once the start was told over: a program's window
-        // does not always carry the name it was started by)
-        if (known(program) || m_over) {
-            tell(QStringLiteral("%1: a window of \"%2\" is there, the pre-screen goes").arg(m_program, program.left(100)));
-            m_latest->closeWhenFree();
-        } else {
-            tell(QStringLiteral("%1: a window of \"%2\" came, not taken for its own").arg(m_program, program.left(100)));
-            return;
+        tell(QStringLiteral("%1: a window of \"%2\" is there, the pre-screen goes").arg(start->program, program.left(100)));
+        start->arrived = true;
+        if (!known(*start, program)) {
+            start->names.append(program); // (taken for its own without the name: known by it from now)
         }
-        m_arrived = true;
+        start->screen->closeWhenFree();
     }
     /** A window of @p program was brought forward (a start that opens no new window: the one already there). */
     void activated(const QString &program)
     {
-        if (m_latest && m_over && known(program)) {
-            m_latest->closeWhenFree();
+        prune();
+        for (Start &start : m_starts) {
+            if (start.over && known(start, program)) {
+                start.screen->closeWhenFree();
+            }
         }
     }
     /** The screen the user is working on, by its name (told by the compositor's script when a window is activated). */
@@ -226,14 +252,25 @@ public Q_SLOTS:
     }
 
 private:
+    // A start whose pre-screen is up. Each has its own names and state: with one state for the latest only, the
+    // window of a program whose pre-screen had been followed by another's was not taken for its own
+    struct Start {
+        QPointer<Skeleton> screen;
+        QString program; // as the start was told
+        QStringList names; // all the names its windows may carry
+        bool over = false, arrived = false; // its start was told over; its window was told there
+    };
+
     Skeleton *show(const QString &program)
     {
         // The place its window had: remembered under the name the compositor's script knows the window by, which is
         // not always the one the start is told by
-        m_names = QStringList(program) + Skeleton::alsoKnownAs(program);
+        Start start;
+        start.program = program;
+        start.names = QStringList(program) + Skeleton::alsoKnownAs(program);
         QRect place;
         const QStringList keys = m_places.childKeys();
-        for (const QString &name : std::as_const(m_names)) {
+        for (const QString &name : std::as_const(start.names)) {
             for (const QString &key : keys) {
                 if (!place.isValid() && same(key, name)) {
                     place = m_places.value(key).toRect();
@@ -241,7 +278,7 @@ private:
             }
         }
         tell(QStringLiteral("%1 (also %2): pre-screen, place %3")
-                 .arg(program, m_names.mid(1).join(QLatin1Char(' ')),
+                 .arg(program, start.names.mid(1).join(QLatin1Char(' ')),
                       place.isValid() ? QStringLiteral("%1,%2 %3x%4").arg(place.x()).arg(place.y()).arg(place.width()).arg(place.height())
                                       : QStringLiteral("not remembered")));
         auto *screen = new Skeleton(program, place, m_screen);
@@ -249,30 +286,70 @@ private:
             logLine(QStringLiteral("the pre-screen of %1 went after %2 s: %3").arg(program).arg(seconds, 0, 'f', 1).arg(why));
         });
         screen->show();
-        m_latest = screen;
-        m_program = program;
-        m_over = false;
-        m_arrived = false;
+        start.screen = screen;
+        prune();
+        m_starts.append(start);
         return screen;
     }
 
-    // "org.kde.dolphin" and "dolphin", in any case, are one program
-    static bool same(const QString &a, const QString &b)
+    // (the starts whose pre-screen is gone are forgotten)
+    void prune()
     {
-        const QString x = a.toLower(), y = b.toLower();
-        return !x.isEmpty() && (x == y || x.section(QLatin1Char('.'), -1) == y.section(QLatin1Char('.'), -1));
+        m_starts.removeIf([](const Start &start) {
+            return !start.screen;
+        });
     }
-
-    // one of the names of the program whose pre-screen is up
-    bool known(const QString &program) const
+    Start *startOf(Skeleton *screen)
     {
-        for (const QString &name : m_names) {
+        prune();
+        for (Start &start : m_starts) {
+            if (screen && start.screen == screen) {
+                return &start;
+            }
+        }
+        return nullptr;
+    }
+    // The start a window of @p program belongs to: the latest whose program it is; or, a program's window not always
+    // carrying a name the start is known by, the oldest one that was told over and still waits for its window
+    Start *find(const QString &program, bool alsoArrived)
+    {
+        prune();
+        for (auto it = m_starts.rbegin(); it != m_starts.rend(); ++it) {
+            if ((alsoArrived || !it->arrived) && known(*it, program)) {
+                return &*it;
+            }
+        }
+        for (Start &start : m_starts) {
+            if (start.over && !start.arrived) {
+                return &start;
+            }
+        }
+        return nullptr;
+    }
+    static bool known(const Start &start, const QString &program)
+    {
+        for (const QString &name : start.names) {
             if (same(program, name)) {
                 return true;
             }
         }
         return false;
     }
+
+    // "org.kde.dolphin" and "dolphin", in any case, are one program
+    static bool same(const QString &a, const QString &b)
+    {
+        const QString x = a.toLower(), y = b.toLower();
+        if (x.isEmpty() || x == y) {
+            return !x.isEmpty();
+        }
+        // (two full names that differ are two programs: "org.alpha.editor" is not "org.beta.editor")
+        if (x.contains(QLatin1Char('.')) && y.contains(QLatin1Char('.'))) {
+            return false;
+        }
+        return x.section(QLatin1Char('.'), -1) == y.section(QLatin1Char('.'), -1);
+    }
+
     // what happens to each pre-screen, in the log (a few lines a start)
     static void tell(const QString &text)
     {
@@ -285,11 +362,8 @@ private:
     static constexpr int s_delay = 150;
     static inline const bool s_tell = qEnvironmentVariableIsSet("NG_LAUNCH_DEBUG"); // (what the compositor tells, on stderr)
     Feedback m_feedback;
-    QPointer<Skeleton> m_latest;
+    QList<Start> m_starts;
     QString m_screen;
-    QString m_program; // the latest pre-screen's
-    QStringList m_names; // and all the names its windows may carry
-    bool m_over = false, m_arrived = false; // its start was told over; its window was told there
     QSettings m_places;
 };
 
