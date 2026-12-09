@@ -26,6 +26,12 @@ public:
     /** what a program's window looks like, from its desktop file (its name, then its categories) */
     static Shape shapeOf(const QString &program, const QStringList &categories);
 
+    /** The other names a program's windows may carry, from its desktop file: its StartupWMClass and the name of the
+     *  file it runs. A start is told by the desktop file's name ("com.brave.Browser"), while the compositor's script
+     *  knows the window by its own ("brave-browser"): the place remembered under one was not found under the other,
+     *  and the window was not known for the program's when it came (2026-12-09). */
+    static QStringList alsoKnownAs(const QString &program);
+
     /** where the pre-screen stands now, on the desktop (it may have been dragged) */
     QRect place() const;
     /** the program's window is there: the pre-screen goes, once it is not being dragged (then when it is let go) */

@@ -28,7 +28,7 @@ constexpr qreal s_radius = 14.0;
 
 // Name, Icon and Categories of a program's desktop file (the [Desktop Entry] group; the name in the user's language)
 struct Entry {
-    QString name, icon;
+    QString name, icon, windowClass, runs;
     QStringList categories;
 };
 
@@ -64,6 +64,11 @@ Entry readEntry(const QString &program)
             localName = value;
         } else if (key == QLatin1String("Icon")) {
             entry.icon = value;
+        } else if (key == QLatin1String("StartupWMClass")) {
+            entry.windowClass = value;
+        } else if (key == QLatin1String("Exec")) {
+            // (the file it runs, without its folder: "/usr/bin/brave-browser-stable %U" is "brave-browser-stable")
+            entry.runs = value.section(QLatin1Char(' '), 0, 0).remove(QLatin1Char('"')).section(QLatin1Char('/'), -1);
         } else if (key == QLatin1String("Categories")) {
             entry.categories = value.split(QLatin1Char(';'), Qt::SkipEmptyParts);
         }
@@ -73,6 +78,18 @@ Entry readEntry(const QString &program)
     }
     return entry;
 }
+}
+
+QStringList Skeleton::alsoKnownAs(const QString &program)
+{
+    const Entry entry = readEntry(program);
+    QStringList names;
+    for (const QString &name : {entry.windowClass, entry.runs}) {
+        if (!name.isEmpty() && name != program && name != QLatin1String("env") && name != QLatin1String("flatpak") && !names.contains(name)) {
+            names.append(name);
+        }
+    }
+    return names;
 }
 
 Skeleton::Shape Skeleton::shapeOf(const QString &program, const QStringList &categories)
