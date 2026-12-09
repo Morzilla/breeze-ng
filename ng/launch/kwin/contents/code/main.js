@@ -8,12 +8,20 @@ function keyOf(w) {
     return String(w.desktopFileName || w.resourceClass || "");
 }
 
+// A maximized window (wholly, or along one side): its place is the compositor's, not to be set by hand. A window that
+// was told a place while it was maximized stayed small with the maximized state on, and jumped to the full screen at
+// the first move (Brave, 2026-12-09)
+function maximized(w) {
+    return Number(w.maximizeMode || 0) != 0;
+}
+
 function remember(w) {
     if (!w || !w.normalWindow || w.resourceClass == OWN || w.fullScreen || w.minimized) {
         return;
     }
     const key = keyOf(w);
-    const g = w.frameGeometry;
+    // (maximized: what is remembered is the room it fills, so that its next pre-screen fills it too)
+    const g = Number(w.maximizeMode || 0) == 3 ? workspace.clientArea(KWin.MaximizeArea, w) : w.frameGeometry;
     if (!key || g.width < 200 || g.height < 150) {
         return;
     }
@@ -23,6 +31,7 @@ function remember(w) {
 function watch(w) {
     w.closed.connect(function () { remember(w); });
     w.interactiveMoveResizeFinished.connect(function () { remember(w); });
+    w.maximizedChanged.connect(function () { remember(w); });
 }
 
 // the pre-screen that is up (the latest, if there are more): a layer surface has no caption to tell which program it
@@ -42,10 +51,10 @@ function added(w) {
         // the program's window takes the place of its pre-screen, exactly: where the compositor would put a new
         // window is not where the last one was, and the pre-screen may have been dragged meanwhile
         // (asked of ng-launch: the pre-screen's surface is as large as the screen, only ng-launch knows where its sheet is)
-        if (preScreen() && !w.fullScreen) {
+        if (preScreen() && !w.fullScreen && !maximized(w)) {
             callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (where) {
                 const p = String(where).split(",");
-                if (p.length != 4 || !(Number(p[2]) > 0 && Number(p[3]) > 0)) {
+                if (p.length != 4 || !(Number(p[2]) > 0 && Number(p[3]) > 0) || maximized(w) || w.fullScreen) {
                     return;
                 }
                 const want = {x: Number(p[0]), y: Number(p[1]), width: Number(p[2]), height: Number(p[3])};
@@ -56,7 +65,7 @@ function added(w) {
                 const since = Date.now();
                 let tries = 0;
                 const hold = function () {
-                    if (Date.now() - since > 700 || tries >= 6 || w.fullScreen || w.move || w.resize) {
+                    if (Date.now() - since > 700 || tries >= 6 || w.fullScreen || maximized(w) || w.move || w.resize) {
                         return;
                     }
                     const g = w.frameGeometry;
@@ -78,7 +87,7 @@ function added(w) {
                 follow.timeout.connect(function () {
                     callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (now) {
                         const q = String(now).split(",");
-                        if (q.length != 4 || w.fullScreen) {
+                        if (q.length != 4 || w.fullScreen || maximized(w)) {
                             follow.stop();
                             return;
                         }
