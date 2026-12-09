@@ -52,7 +52,8 @@ function added(w) {
         // window is not where the last one was, and the pre-screen may have been dragged meanwhile
         // (asked of ng-launch: the pre-screen's surface is as large as the screen, only ng-launch knows where its sheet is)
         if (preScreen() && !w.fullScreen && !maximized(w)) {
-            callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (where) {
+            // (told whose window it is: ng-launch answers only for the pre-screen of that program)
+            callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", keyOf(w), function (where) {
                 const p = String(where).split(",");
                 if (p.length != 4 || !(Number(p[2]) > 0 && Number(p[3]) > 0) || maximized(w) || w.fullScreen) {
                     return;
@@ -85,7 +86,7 @@ function added(w) {
                 const follow = new QTimer();
                 follow.interval = 100;
                 follow.timeout.connect(function () {
-                    callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (now) {
+                    callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", keyOf(w), function (now) {
                         const q = String(now).split(",");
                         if (q.length != 4 || w.fullScreen || maximized(w)) {
                             follow.stop();
@@ -100,6 +101,14 @@ function added(w) {
                     });
                 });
                 follow.start();
+                // (remembered where it was put, not where it first showed: for a start that comes before it is
+                // moved or closed)
+                const settled = new QTimer();
+                settled.singleShot = true;
+                settled.interval = 800;
+                settled.timeout.connect(function () { remember(w); });
+                settled.start();
+                w.closed.connect(function () { settled.stop(); });
                 w.closed.connect(function () { follow.stop(); });
             });
         }
