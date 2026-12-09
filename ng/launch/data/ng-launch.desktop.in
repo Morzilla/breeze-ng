@@ -7,4 +7,5 @@ Exec=@CMAKE_INSTALL_FULL_BINDIR@/ng-launch
 Icon=preferences-desktop-launch-feedback
 NoDisplay=true
 OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
 X-KDE-Wayland-Interfaces=org_kde_plasma_activation_feedback

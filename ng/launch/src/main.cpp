@@ -19,6 +19,9 @@
 #include <QDateTime>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
 #include <QHash>
 #include <QPointer>
 #include <QSettings>
@@ -30,6 +33,21 @@
 #include <unistd.h>
 
 static void bouncingIcon(bool on);
+
+// A line in ~/.cache/ng-launch.log: when it started, on what, and why it ended. It is started with the session, with
+// nobody to see what it prints: on one computer it was not running after a login and nothing told why (2026-12-09).
+static void logLine(const QString &text)
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation);
+    QDir().mkpath(folder);
+    QFile file(folder + QStringLiteral("/ng-launch.log"));
+    if (file.size() > 64 * 1024) {
+        file.remove(); // (a few lines a session: started anew now and then)
+    }
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        file.write((QDateTime::currentDateTime().toString(Qt::ISODate) + QLatin1Char(' ') + text + QLatin1Char('\n')).toUtf8());
+    }
+}
 
 class Activation : public QObject, public QtWayland::org_kde_plasma_activation
 {
@@ -268,13 +286,18 @@ int main(int argc, char **argv)
     QGuiApplication::setDesktopFileName(QStringLiteral("ng-launch"));
     QApplication::setQuitOnLastWindowClosed(false);
     // (started with every session of the desktop: only a Wayland one has what it needs)
+    logLine(QStringLiteral("started: version %1, platform %2, WAYLAND_DISPLAY=%3, pid %4")
+                .arg(QStringLiteral(NG_LAUNCH_VERSION), QGuiApplication::platformName(), qEnvironmentVariable("WAYLAND_DISPLAY"))
+                .arg(QCoreApplication::applicationPid()));
     if (QGuiApplication::platformName() != QLatin1String("wayland")) {
+        logLine(QStringLiteral("ended: not a Wayland session"));
         return 0;
     }
     Launch launch;
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.registerService(QStringLiteral("org.ng.Launch"))) {
         qWarning("ng-launch: already running");
+        logLine(QStringLiteral("ended: already running (org.ng.Launch is taken)"));
         return 1;
     }
     bus.registerObject(QStringLiteral("/Launch"), &launch, QDBusConnection::ExportAllSlots);
@@ -284,14 +307,18 @@ int main(int argc, char **argv)
         QObject::connect(ending, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
         std::signal(SIGTERM, endSignal);
         std::signal(SIGINT, endSignal);
-        std::signal(SIGHUP, endSignal);
+        // (the one who started it going away is not a reason to end: started with the session, it may get this
+        // signal when the launcher of the session's programs has done its work)
+        std::signal(SIGHUP, SIG_IGN);
     }
     bouncingIcon(false);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [] {
+        logLine(QStringLiteral("ended: asked to quit"));
         bouncingIcon(true);
     });
     // (told a moment later: the compositor announces its interfaces after the connection is made)
     QTimer::singleShot(1000, &launch, [&launch] {
+        logLine(launch.listening() ? QStringLiteral("listening to the compositor") : QStringLiteral("the compositor does not tell which programs start"));
         if (!launch.listening()) {
             qWarning("ng-launch: the compositor does not tell which programs start (org_kde_plasma_activation_feedback: is the desktop file installed?)");
         }
