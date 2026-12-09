@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NG Launch
+Comment=The pre-screen of a starting program
+Comment[it]=La pre-schermata di un programma in avvio
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/ng-launch
+Icon=preferences-desktop-launch-feedback
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-Wayland-Interfaces=org_kde_plasma_activation_feedback
