@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Name": "NG Launch",
+        "Description": "Places the pre-screen of a starting program where its window was last, and remembers where windows are",
+        "Id": "nglaunch",
+        "Version": "0.1",
+        "EnabledByDefault": true,
+        "License": "LGPL-2.1-or-later",
+        "Authors": [{"Name": "Morzilla"}]
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}
