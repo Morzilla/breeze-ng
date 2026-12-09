@@ -149,6 +149,16 @@ Skeleton::Skeleton(const QString &program, const QRect &geometry, const QString 
         layer->setScreen(screen);
     }
     m_started = QDateTime::currentMSecsSinceEpoch();
+    // Its own last word. What sends it away comes from outside (the compositor's script telling the window there, the
+    // start told over): on a tester's system a pre-screen stood over the program's window for minutes (2026-12-09),
+    // for a reason not found. Whatever is not told, and even while it is held by the pointer, it goes after this long.
+    QTimer::singleShot(s_longest, this, [this] {
+        if (!m_leaving) {
+            Q_EMIT gaveUp(QStringLiteral("nothing sent it away"), (QDateTime::currentMSecsSinceEpoch() - m_started) / 1000.0);
+            m_dragging = false;
+            fadeOut();
+        }
+    });
     m_sweep.setInterval(33);
     connect(&m_sweep, &QTimer::timeout, this, [this] {
         update(m_sheet);
@@ -222,12 +232,23 @@ void Skeleton::mousePressEvent(QMouseEvent *event)
 {
     m_pressed = event->position().toPoint();
     m_dragging = event->button() == Qt::LeftButton;
+    m_moved = false;
 }
 
-void Skeleton::mouseReleaseEvent(QMouseEvent *)
+void Skeleton::mouseReleaseEvent(QMouseEvent *event)
 {
+    const bool click = !m_moved && (m_dragging || event->button() != Qt::LeftButton);
     m_dragging = false;
-    if (m_closeDue) {
+    if (click && !m_leaving) {
+        // A click on it (not a drag) sends it away at once: it is in the way of whoever clicks it, and nothing else
+        // could be done about one that stayed (2026-12-09: "unskippable")
+        Q_EMIT gaveUp(QStringLiteral("clicked"), (QDateTime::currentMSecsSinceEpoch() - m_started) / 1000.0);
+        m_leaving = true;
+        if (windowHandle()) {
+            KWindowEffects::enableBlurBehind(windowHandle(), false);
+        }
+        fadeTo(0.0, 120, true);
+    } else if (m_closeDue) {
         fadeOut();
     }
 }
@@ -291,6 +312,10 @@ void Skeleton::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     const QPoint at = event->position().toPoint();
+    if (!m_moved && (at - m_pressed).manhattanLength() < 5) {
+        return; // (a hand that trembles on a click)
+    }
+    m_moved = true;
     const QRect before = m_sheet;
     m_sheet.translate(at - m_pressed);
     m_pressed = at;

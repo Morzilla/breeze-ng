@@ -228,6 +228,9 @@ private:
     Skeleton *show(const QString &program)
     {
         auto *screen = new Skeleton(program, m_places.value(program).toRect(), m_screen);
+        connect(screen, &Skeleton::gaveUp, this, [program](const QString &why, qreal seconds) {
+            logLine(QStringLiteral("the pre-screen of %1 went after %2 s: %3").arg(program).arg(seconds, 0, 'f', 1).arg(why));
+        });
         screen->show();
         m_latest = screen;
         m_program = program;

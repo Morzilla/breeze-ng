@@ -31,6 +31,10 @@ public:
     /** the program's window is there: the pre-screen goes, once it is not being dragged (then when it is let go) */
     void closeWhenFree();
 
+Q_SIGNALS:
+    /** it went by itself, not because the program's window came: after @p seconds, for the reason told */
+    void gaveUp(const QString &why, qreal seconds);
+
 protected:
     void paintEvent(QPaintEvent *event) override;
     void showEvent(QShowEvent *event) override;
@@ -53,6 +57,9 @@ private:
     QPoint m_origin; // the screen's corner on the desktop
     QPoint m_pressed;
     bool m_dragging = false, m_closeDue = false;
+    bool m_moved = false; // since the button went down: a press let go where it was is a click, and sends it away
+    // However the start goes, a pre-screen is never up for longer than this (see the constructor)
+    static constexpr int s_longest = 10000;
     // The pre-screen fades itself in and out (see fadeOut): how much of it shows, 0 to 1
     void fadeOut();
     void fadeTo(qreal target, int milliseconds, bool thenClose);
