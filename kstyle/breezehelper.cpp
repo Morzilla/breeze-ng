@@ -728,9 +728,21 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     const bool same = wanted.helper == this && wanted.key == key;
     const bool busy = !same && sinceAsked.isValid() && sinceAsked.elapsed() < 300;
     sinceAsked.start();
+    // (the first step of a resize is not a window just opened: the same window as the last time, in another size.
+    // Its picture was made at once, between the first step and the second: the fine picture of a large window takes
+    // a tenth of a second and more, measured, and every resize began with that halt, and had another whenever the
+    // pointer rested for a moment, 2026-12-10. It waits for the size to stay, a third of a second)
+    static QPointer<const QWidget> lastWindow;
+    static QSize lastPixels;
+    const QWidget *window = painter->device() && painter->device()->devType() == QInternal::Widget ? static_cast<const QWidget *>(painter->device())->window() : nullptr;
+    const bool resized = window && window == lastWindow && pixels != lastPixels;
+    if (!same) {
+        lastWindow = window;
+        lastPixels = pixels;
+    }
     wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under};
     if (!same || !settle->isActive()) {
-        settle->start(busy ? 120 : 0);
+        settle->start(resized ? 330 : busy ? 120 : 0);
     }
 }
 
