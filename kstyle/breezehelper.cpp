@@ -782,15 +782,38 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         BreezeNg::paintAuroraLights(painter, windowRect, under, washes, lights, qBound(0, StyleConfigData::auroraGrain(), 100));
         return;
     }
+    // The quick way, for the paints that cannot wait (a window being resized has another size at every step, and no
+    // kept picture fits it). Each light is a quarter of a disc in a corner of the window: kept as a small picture of
+    // its own, which depends on its radius and colour and not on the window's size, and copied into its corner.
+    // Computed anew as a gradient over the whole window at every step, the three lights took three quarters of the
+    // time of a resize: a large window followed the pointer at a dozen frames a second (2026-12-10). The radius is
+    // the same for every window wider than some 1130 pixels; a narrower one being resized makes new ones as it goes.
+    const qreal lightsDpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
     auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
-        QRadialGradient gradient(centre, r);
-        colour.setAlphaF(qMin(1.0, alpha * strength));
-        gradient.setColorAt(0.0, colour);
-        colour.setAlphaF(qMin(1.0, alpha * strength * 0.46));
-        gradient.setColorAt(0.45, colour);
-        colour.setAlphaF(0.0);
-        gradient.setColorAt(1.0, colour);
-        painter->fillRect(windowRect, gradient);
+        const int side = qMax(1, qCeil(r * lightsDpr));
+        const bool left = centre.x() <= windowRect.center().x(), top = centre.y() <= windowRect.center().y();
+        const qreal full = qMin(1.0, alpha * strength), half = qMin(1.0, alpha * strength * 0.46);
+        static QCache<QString, QPixmap> quarters(32 * 1024); // (in KiB)
+        const QString key = QStringLiteral("%1 %2 %3 %4 %5 %6").arg(side).arg(colour.rgb(), 0, 16).arg(full).arg(half).arg(left ? 1 : 0).arg(top ? 1 : 0);
+        QPixmap *quarter = quarters.object(key);
+        if (!quarter) {
+            quarter = new QPixmap(side, side);
+            quarter->fill(Qt::transparent);
+            QRadialGradient gradient(QPointF(left ? 0 : side, top ? 0 : side), side);
+            colour.setAlphaF(full);
+            gradient.setColorAt(0.0, colour);
+            colour.setAlphaF(half);
+            gradient.setColorAt(0.45, colour);
+            colour.setAlphaF(0.0);
+            gradient.setColorAt(1.0, colour);
+            QPainter own(quarter);
+            own.fillRect(quarter->rect(), gradient);
+            own.end();
+            if (!quarters.insert(key, quarter, qMax(1, side * side * 4 / 1024))) {
+                return; // (larger than everything that is kept: not drawn this once, the kept picture follows)
+            }
+        }
+        painter->drawPixmap(QRectF(left ? centre.x() : centre.x() - r, top ? centre.y() : centre.y() - r, r, r), *quarter, QRectF(quarter->rect()));
     };
     // light schemes: a wash of the accent over the whole sheet, barely there, under the lights (the sheet itself is
     // denser there too: what lies behind the window greyed it)
