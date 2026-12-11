@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      d46d072f0365451f62a1364879c9300a61750d95
+%global commit      ff07897f0ab9653ac654fdd92fccf00c30fbf1f3
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612091502
+%global snapdate    202612111342
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
