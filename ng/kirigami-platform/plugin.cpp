@@ -58,6 +58,7 @@
 #include <QPixmap>
 #include <QQuickItem>
 #include <QQuickPaintedItem>
+#include <atomic>
 #include <QQuickWindow>
 #include <QRadialGradient>
 #include <cmath>
@@ -483,7 +484,7 @@ const QPixmap &auroraGrainTile(int grain)
 
 // The lights of Aurora (and the window's sheet, when asked) over a rectangle: AuroraBackdrop behind a Qt Quick
 // window, PlasmaLights over the sheet of a Plasma popup
-void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool active, bool sheet)
+void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool active, bool sheet, bool quick = false)
 {
     colours(m_look); // (with the palette of now)
     if (sheet) {
@@ -518,6 +519,20 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
             lights.append({m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength * strength});
         }
     }
+    if (quick) {
+        // (a window being resized: the lights as gradients, each copied from a small picture of its own. The fine way
+        // computes every pixel of the window, a tenth of a second and more for a large one, at every step)
+        for (const QColor &wash : std::as_const(washes)) {
+            painter->fillRect(rect, wash);
+        }
+        for (const BreezeNg::AuroraLight &light : std::as_const(lights)) {
+            BreezeNg::paintAuroraLightQuick(painter, rect, light.centre, light.radius, light.colour, light.alpha);
+        }
+        if (m_look.grain > 0) {
+            painter->fillRect(rect, QBrush(BreezeNg::auroraGrainImage(m_look.grain))); // (the tile from rect's own corner, which is the painter's origin here)
+        }
+        return;
+    }
     // (over the sheet just painted when there is one; over a Plasma popup's own background, which is not ours to know)
     BreezeNg::paintAuroraLights(painter, rect, sheet ? m_look.sheet : QColor(), washes, lights, m_look.grain);
 }
@@ -540,8 +555,22 @@ public:
             setSize(QSizeF(m_window->width(), m_window->height()));
             update();
         };
-        connect(window, &QWindow::widthChanged, this, fit);
-        connect(window, &QWindow::heightChanged, this, fit);
+        // A window being resized: painted the quick way at every step, and the fine way once the size has stayed for
+        // a third of a second. The fine way computes every pixel of the window: at every step of a resize, a Qt
+        // Quick window (Discover, System Settings) followed the pointer at a few frames a second (2026-12-10)
+        m_settle.setSingleShot(true);
+        m_settle.setInterval(330);
+        connect(&m_settle, &QTimer::timeout, this, [this] {
+            m_quick = false;
+            update();
+        });
+        auto resized = [this, fit] {
+            m_quick = true;
+            m_settle.start();
+            fit();
+        };
+        connect(window, &QWindow::widthChanged, this, resized);
+        connect(window, &QWindow::heightChanged, this, resized);
         connect(window, &QWindow::activeChanged, this, [this] {
             update();
         });
@@ -550,12 +579,14 @@ public:
 
     void paint(QPainter *painter) override
     {
-        paintAuroraLights(painter, QRectF(0, 0, width(), height()), *m_look, m_window->isActive(), true);
+        paintAuroraLights(painter, QRectF(0, 0, width(), height()), *m_look, m_window->isActive(), true, m_quick);
     }
 
 private:
     QQuickWindow *m_window;
     Look *m_look; // (the plugin's own: a change of the settings reaches what is already shown)
+    QTimer m_settle;
+    std::atomic<bool> m_quick = false; // (read where the item is painted, which may be the thread that renders)
 };
 
 // What the plugin lays into other people's scenes (lights, cards, sheets): taken out again before the application

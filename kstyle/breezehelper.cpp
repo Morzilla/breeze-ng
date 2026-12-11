@@ -665,8 +665,12 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     // event (a window-sized picture is not to be allocated in a drawing callback), once the size has settled: a
     // window being resized asks for a new size at every step, and only the last one is worth keeping. A picture
     // larger than the whole cache is never made
-    renderAuroraLightsNow(painter, windowRect, palette, active);
+    // (the quick way without the grain when the picture follows: laid over the whole window at every paint, as a
+    // tile blended pixel by pixel, the grain was a third of the time of a resize step in a window of many parts,
+    // Dolphin NG's, measured 2026-12-11; a few levels of alpha, it is not missed while the window moves, and the
+    // picture brings it. A window too large for any picture to be kept has it, as before)
     const int cost = qMax(1, int(qint64(pixels.width()) * pixels.height() * 4 / 1024));
+    renderAuroraLightsNow(painter, windowRect, palette, active, QColor(), false, cost > cache.maxCost());
     if (cost > cache.maxCost()) {
         return;
     }
@@ -746,7 +750,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     }
 }
 
-void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under, bool fine) const
+void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under, bool fine, bool withGrain) const
 {
     // three soft lights: the accent from the top left corner, a neighbouring hue from the top right, the accent again
     // from the bottom right. The window decoration draws the same two top ones in the title bar, from the same
@@ -795,37 +799,12 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         return;
     }
     // The quick way, for the paints that cannot wait (a window being resized has another size at every step, and no
-    // kept picture fits it). Each light is a quarter of a disc in a corner of the window: kept as a small picture of
-    // its own, which depends on its radius and colour and not on the window's size, and copied into its corner.
-    // Computed anew as a gradient over the whole window at every step, the three lights took three quarters of the
-    // time of a resize: a large window followed the pointer at a dozen frames a second (2026-12-10). The radius is
-    // the same for every window wider than some 1130 pixels; a narrower one being resized makes new ones as it goes.
-    const qreal lightsDpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
-    auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
-        const int side = qMax(1, qCeil(r * lightsDpr));
-        const bool left = centre.x() <= windowRect.center().x(), top = centre.y() <= windowRect.center().y();
-        const qreal full = qMin(1.0, alpha * strength), half = qMin(1.0, alpha * strength * 0.46);
-        static QCache<QString, QPixmap> quarters(32 * 1024); // (in KiB)
-        const QString key = QStringLiteral("%1 %2 %3 %4 %5 %6").arg(side).arg(colour.rgb(), 0, 16).arg(full).arg(half).arg(left ? 1 : 0).arg(top ? 1 : 0);
-        QPixmap *quarter = quarters.object(key);
-        if (!quarter) {
-            quarter = new QPixmap(side, side);
-            quarter->fill(Qt::transparent);
-            QRadialGradient gradient(QPointF(left ? 0 : side, top ? 0 : side), side);
-            colour.setAlphaF(full);
-            gradient.setColorAt(0.0, colour);
-            colour.setAlphaF(half);
-            gradient.setColorAt(0.45, colour);
-            colour.setAlphaF(0.0);
-            gradient.setColorAt(1.0, colour);
-            QPainter own(quarter);
-            own.fillRect(quarter->rect(), gradient);
-            own.end();
-            if (!quarters.insert(key, quarter, qMax(1, side * side * 4 / 1024))) {
-                return; // (larger than everything that is kept: not drawn this once, the kept picture follows)
-            }
-        }
-        painter->drawPixmap(QRectF(left ? centre.x() : centre.x() - r, top ? centre.y() : centre.y() - r, r, r), *quarter, QRectF(quarter->rect()));
+    // kept picture fits it): each light copied into its corner from a small picture of its own, see
+    // BreezeNg::paintAuroraLightQuick. Computed anew as a gradient over the whole window at every step, the three
+    // lights took three quarters of the time of a resize: a large window followed the pointer at a dozen frames a
+    // second (2026-12-10)
+    auto light = [&](const QPointF &centre, qreal r, const QColor &colour, qreal alpha) {
+        BreezeNg::paintAuroraLightQuick(painter, windowRect, centre, r, colour, alpha * strength);
     };
     // light schemes: a wash of the accent over the whole sheet, barely there, under the lights (the sheet itself is
     // denser there too: what lies behind the window greyed it)
@@ -842,7 +821,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
     // left, the bloom at the bottom on the left)
     const bool accentRight = StyleConfigData::auroraAccentRight();
     if (!StyleConfigData::auroraCornerLights()) { // (the corners' lights off: the sheet and its grain only)
-        if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0) {
+        if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0 && withGrain) {
             painter->drawTiledPixmap(windowRect, ngGrainTile(grain), windowRect.topLeft());
         }
         return;
@@ -853,7 +832,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
     light(accentRight ? windowRect.topRight() : windowRect.topLeft(), radius, accent, 0.52 * ofAccent);
     light(accentRight ? windowRect.topLeft() : windowRect.topRight(), radius * 0.8, second, 0.36 * ofSecond);
     light(accentRight ? windowRect.bottomLeft() : windowRect.bottomRight(), radius * 0.9, accent, 0.32 * ofAccent);
-    if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0) {
+    if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0 && withGrain) {
         painter->drawTiledPixmap(windowRect, ngGrainTile(grain), windowRect.topLeft());
     } // (the same grain at the same place at every repaint)
 }

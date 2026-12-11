@@ -14,11 +14,15 @@
 // (the sheet), what is drawn is exactly what, laid over it by the painter, gives that dithered result.
 #pragma once
 
+#include <QCache>
 #include <QColor>
 #include <QImage>
 #include <QList>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPaintDevice>
 #include <QPainter>
+#include <QRadialGradient>
 #include <QRgba64>
 #include <algorithm>
 #include <cmath>
@@ -53,6 +57,77 @@ inline const qint8 *auroraGrainValues(int grain)
         }
     }
     return values.data();
+}
+
+// The quick way to paint one light, for the paints that cannot wait for the fine picture below: a window being
+// resized has another size at every step. A light is a quarter of a disc in a corner of rect: kept as a small picture
+// of its own, which depends on its radius and colour and not on the window's size, and copied into its corner. Filled
+// as a gradient over the whole window at every step, the lights took most of the time of a resize (2026-12-10). It
+// has the rings the fine way is there to avoid: for the moments of a resize only.
+// alpha is the light's strength at its centre, as AuroraLight's. Pictures of images, and a lock: a Qt Quick item is
+// painted on the thread that renders.
+inline void paintAuroraLightQuick(QPainter *painter, const QRectF &rect, const QPointF &centre, qreal radius, QColor colour, qreal alpha)
+{
+    if (radius <= 0 || alpha <= 0) {
+        return;
+    }
+    const qreal scale = (painter->device() ? painter->device()->devicePixelRatioF() : 1.0) * qMax(0.01, std::abs(painter->worldTransform().m11()));
+    const int side = qBound(1, int(std::ceil(radius * scale)), 4096);
+    const bool left = centre.x() <= rect.center().x(), top = centre.y() <= rect.center().y();
+    const qreal full = qMin(1.0, alpha), half = qMin(1.0, alpha * 0.46);
+    const QString key = QStringLiteral("%1 %2 %3 %4 %5 %6").arg(side).arg(colour.rgb(), 0, 16).arg(full).arg(half).arg(left ? 1 : 0).arg(top ? 1 : 0);
+    static QMutex lock;
+    static QCache<QString, QImage> quarters(64 * 1024); // (in KiB: the three lights of a window at three pixels to a point take 33 MiB together; with less they threw each other out at every paint, a review's finding)
+    QImage quarter;
+    {
+        QMutexLocker locker(&lock);
+        if (const QImage *kept = quarters.object(key)) {
+            quarter = *kept; // (shares the pixels)
+        }
+    }
+    if (quarter.isNull()) {
+        quarter = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+        quarter.fill(Qt::transparent);
+        QRadialGradient gradient(QPointF(left ? 0 : side, top ? 0 : side), side);
+        colour.setAlphaF(full);
+        gradient.setColorAt(0.0, colour);
+        colour.setAlphaF(half);
+        gradient.setColorAt(0.45, colour);
+        colour.setAlphaF(0.0);
+        gradient.setColorAt(1.0, colour);
+        QPainter own(&quarter);
+        own.fillRect(quarter.rect(), gradient);
+        own.end();
+        QMutexLocker locker(&lock);
+        quarters.insert(key, new QImage(quarter), qMax(1, side * side * 4 / 1024)); // (too large to keep: drawn all the same)
+    }
+    painter->drawImage(QRectF(left ? centre.x() : centre.x() - radius, top ? centre.y() : centre.y() - radius, radius, radius), quarter, QRectF(quarter.rect()));
+}
+
+// The grain as a tile to lay over a rectangle, for the quick way (the fine way computes it with the rest)
+inline QImage auroraGrainImage(int grain)
+{
+    static QMutex lock;
+    static QImage tile;
+    static int tileGrain = -1;
+    QMutexLocker locker(&lock);
+    if (tile.isNull() || tileGrain != grain) {
+        tileGrain = grain;
+        const int reach = 2 + grain / 10;
+        tile = QImage(128, 128, QImage::Format_ARGB32_Premultiplied);
+        quint32 seed = 0x9e3779b9u; // (the sequence of auroraGrainValues)
+        for (int y = 0; y < tile.height(); ++y) {
+            QRgb *line = reinterpret_cast<QRgb *>(tile.scanLine(y));
+            for (int x = 0; x < tile.width(); ++x) {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                const int value = int(seed % quint32(2 * reach + 1)) - reach;
+                line[x] = value >= 0 ? qPremultiply(qRgba(255, 255, 255, value)) : qPremultiply(qRgba(0, 0, 0, -value));
+            }
+        }
+    }
+    return tile;
 }
 
 // Over rect, in the painter's coordinates: the washes (flat colours with their alpha, the first at the bottom), the
