@@ -685,41 +685,51 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         int cost = 0;
         QColor under;
     };
-    static Wanted wanted;
+    // (one picture awaited for each window: with one for all, a second window asking before the first one's picture
+    // was made took its place, and the first stayed as the quick way had painted it, rings and no grain, until
+    // something else repainted it; a review's finding. A window asking again in another size, being resized, takes
+    // the place of its own request only)
+    static QHash<quintptr, Wanted> awaited;
     static QTimer *settle = nullptr;
     if (!settle) {
         settle = new QTimer(qApp);
         settle->setSingleShot(true);
         settle->setInterval(120);
         QObject::connect(settle, &QTimer::timeout, qApp, [] {
-            if (!wanted.helper || !s_auroraHelpers.contains(wanted.helper) || cache.contains(wanted.key)) {
-                return; // (the style was replaced meanwhile, or the picture is there)
-            }
-            // (the settings may have changed while this waited: the picture would be made with the new ones and kept
-            // under the key of the old, and come back, wrong, when they are set again. The next paint asks anew)
-            if (ngLightsKey(wanted.pixels, wanted.dpr, wanted.palette, wanted.helper->isDark(wanted.palette), wanted.active, wanted.under) != wanted.key
-                || StyleConfigData::auroraLights() <= 0) {
-                return;
-            }
-            auto *picture = new QPixmap(wanted.pixels);
-            picture->setDevicePixelRatio(wanted.dpr);
-            picture->fill(Qt::transparent);
-            {
-                QPainter own(picture);
-                // (the kept picture is the fine one, computed pixel by pixel and dithered: see ng/auroralights.h)
-                wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active, wanted.under, true);
-            }
-            cache.insert(wanted.key, picture, wanted.cost);
-            // the windows painted meanwhile were painted the quick way, with its rings: once more, from the picture
-            // (2026-12-03: nothing asked, and a window just opened kept the rings until something else repainted
-            // it, a second or two later)
-            const auto windows = QApplication::topLevelWidgets();
-            for (QWidget *window : windows) {
-                // (only the windows this picture is for, by their size: a repaint of every glass window made one
-                // whose picture had just been dropped from the cache ask for it again, whose arrival dropped this
-                // one: two windows too large for the cache together would have gone on repainting each other)
-                if (window->isVisible() && window->property("_breeze_ng_glass").toBool() && (QSizeF(window->size()) * wanted.dpr).toSize() == wanted.pixels) {
-                    window->update();
+            const QList<Wanted> all = awaited.values();
+            awaited.clear();
+            for (const Wanted &wanted : all) {
+                if (!wanted.helper || !s_auroraHelpers.contains(wanted.helper) || cache.contains(wanted.key)) {
+                    continue; // (the style was replaced meanwhile, or the picture is there)
+                }
+                // (the settings may have changed while this waited: the picture would be made with the new ones and
+                // kept under the key of the old, and come back, wrong, when they are set again. The next paint asks
+                // anew)
+                if (ngLightsKey(wanted.pixels, wanted.dpr, wanted.palette, wanted.helper->isDark(wanted.palette), wanted.active, wanted.under) != wanted.key
+                    || StyleConfigData::auroraLights() <= 0) {
+                    continue;
+                }
+                auto *picture = new QPixmap(wanted.pixels);
+                picture->setDevicePixelRatio(wanted.dpr);
+                picture->fill(Qt::transparent);
+                {
+                    QPainter own(picture);
+                    // (the kept picture is the fine one, computed pixel by pixel and dithered: see ng/auroralights.h)
+                    wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active, wanted.under, true);
+                }
+                cache.insert(wanted.key, picture, wanted.cost);
+                // the windows painted meanwhile were painted the quick way, with its rings: once more, from the
+                // picture (2026-12-03: nothing asked, and a window just opened kept the rings until something else
+                // repainted it, a second or two later)
+                const auto windows = QApplication::topLevelWidgets();
+                for (QWidget *window : windows) {
+                    // (only the windows this picture is for, by their size: a repaint of every glass window made one
+                    // whose picture had just been dropped from the cache ask for it again, whose arrival dropped
+                    // this one: two windows too large for the cache together would have gone on repainting each
+                    // other)
+                    if (window->isVisible() && window->property("_breeze_ng_glass").toBool() && (QSizeF(window->size()) * wanted.dpr).toSize() == wanted.pixels) {
+                        window->update();
+                    }
                 }
             }
         });
@@ -729,7 +739,9 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     // one that turned active, asks for one picture, as many times as it has parts to paint: that one at once, after
     // this paint)
     static QElapsedTimer sinceAsked;
-    const bool same = wanted.helper == this && wanted.key == key;
+    const QWidget *window = painter->device() && painter->device()->devType() == QInternal::Widget ? static_cast<const QWidget *>(painter->device())->window() : nullptr;
+    const auto before = awaited.constFind(quintptr(window)); // (the address as a name only: never followed)
+    const bool same = before != awaited.constEnd() && before->helper == this && before->key == key;
     const bool busy = !same && sinceAsked.isValid() && sinceAsked.elapsed() < 300;
     sinceAsked.start();
     // (the first step of a resize is not a window just opened: the same window as the last time, in another size.
@@ -738,13 +750,12 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
     // pointer rested for a moment, 2026-12-10. It waits for the size to stay, a third of a second)
     static QPointer<const QWidget> lastWindow;
     static QSize lastPixels;
-    const QWidget *window = painter->device() && painter->device()->devType() == QInternal::Widget ? static_cast<const QWidget *>(painter->device())->window() : nullptr;
     const bool resized = window && window == lastWindow && pixels != lastPixels;
     if (!same) {
         lastWindow = window;
         lastPixels = pixels;
     }
-    wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under};
+    awaited.insert(quintptr(window), Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under});
     if (!same || !settle->isActive()) {
         settle->start(resized ? 330 : busy ? 120 : 0);
     }

@@ -72,12 +72,15 @@ inline void paintAuroraLightQuick(QPainter *painter, const QRectF &rect, const Q
         return;
     }
     const qreal scale = (painter->device() ? painter->device()->devicePixelRatioF() : 1.0) * qMax(0.01, std::abs(painter->worldTransform().m11()));
-    const int side = qBound(1, int(std::ceil(radius * scale)), 4096);
+    // (1536 at most, 9 MiB: a larger light is the same picture enlarged, and a gradient this soft does not show it.
+    // Without the limit the three lights of one window outgrew the cache below on a very dense screen and threw each
+    // other out at every paint, a review's finding)
+    const int side = qBound(1, int(std::ceil(radius * scale)), 1536);
     const bool left = centre.x() <= rect.center().x(), top = centre.y() <= rect.center().y();
     const qreal full = qMin(1.0, alpha), half = qMin(1.0, alpha * 0.46);
     const QString key = QStringLiteral("%1 %2 %3 %4 %5 %6").arg(side).arg(colour.rgb(), 0, 16).arg(full).arg(half).arg(left ? 1 : 0).arg(top ? 1 : 0);
     static QMutex lock;
-    static QCache<QString, QImage> quarters(64 * 1024); // (in KiB: the three lights of a window at three pixels to a point take 33 MiB together; with less they threw each other out at every paint, a review's finding)
+    static QCache<QString, QImage> quarters(64 * 1024); // (in KiB: the lights of two windows at the largest size, active and not)
     QImage quarter;
     {
         QMutexLocker locker(&lock);
