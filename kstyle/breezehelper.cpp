@@ -6,6 +6,7 @@
 
 #include "breezehelper.h"
 #include "../ng/auroralights.h"
+#include <QDateTime>
 #include <QHash>
 #include <QElapsedTimer>
 #include <QTimer>
@@ -684,6 +685,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         bool active = false;
         int cost = 0;
         QColor under;
+        qint64 due = 0; // (when its picture is to be made: each window waits its own time, see below)
     };
     // (one picture awaited for each window: with one for all, a second window asking before the first one's picture
     // was made took its place, and the first stayed as the quick way had painted it, rings and no grain, until
@@ -696,9 +698,24 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         settle->setSingleShot(true);
         settle->setInterval(120);
         QObject::connect(settle, &QTimer::timeout, qApp, [] {
-            const QList<Wanted> all = awaited.values();
-            awaited.clear();
-            for (const Wanted &wanted : all) {
+            // (those whose time has come: a window still being resized keeps waiting while another one's picture
+            // is made, a review's finding)
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            QList<Wanted> all;
+            qint64 next = -1;
+            for (auto it = awaited.begin(); it != awaited.end();) {
+                if (it->due <= now) {
+                    all.append(*it);
+                    it = awaited.erase(it);
+                } else {
+                    next = next < 0 ? it->due : qMin(next, it->due);
+                    ++it;
+                }
+            }
+            if (next >= 0) {
+                settle->start(int(qMax<qint64>(1, next - now)));
+            }
+            for (const Wanted &wanted : std::as_const(all)) {
                 if (!wanted.helper || !s_auroraHelpers.contains(wanted.helper) || cache.contains(wanted.key)) {
                     continue; // (the style was replaced meanwhile, or the picture is there)
                 }
@@ -755,9 +772,16 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         lastWindow = window;
         lastPixels = pixels;
     }
-    awaited.insert(quintptr(window), Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under});
-    if (!same || !settle->isActive()) {
-        settle->start(resized ? 330 : busy ? 120 : 0);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    // (asked again for the same picture, by another part of the window: its time stays)
+    const qint64 due = same ? before->due : now + (resized ? 330 : busy ? 120 : 0);
+    awaited.insert(quintptr(window), Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under, due});
+    qint64 first = due;
+    for (const Wanted &other : std::as_const(awaited)) {
+        first = qMin(first, other.due);
+    }
+    if (!settle->isActive() || now + settle->remainingTime() > first || !same) {
+        settle->start(int(qMax<qint64>(0, first - now)));
     }
 }
 
