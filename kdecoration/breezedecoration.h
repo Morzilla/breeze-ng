@@ -123,6 +123,7 @@ private:
     bool m_ngAuroraLight = false;
     qreal m_ngAuroraLights = 1.0;
     int m_ngAuroraGrain = 30;
+    int m_ngAuroraThickness = 0; // (AuroraThickness: the thickness of the glass, see ng/auroralights.h)
     QColor m_ngIconInk;
     bool m_ngAuroraDim = true;
     //* Breeze NG Aurora with "dim windows in the background" off: the frame looks the same in front and behind.

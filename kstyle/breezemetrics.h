@@ -42,7 +42,7 @@ struct Metrics {
     static constexpr int Frame_FrameRadius = 9; // Breeze NG
 
     // layout
-    static constexpr int Layout_TopLevelMarginWidth = 10;
+    static constexpr int Layout_TopLevelMarginWidth = 14; // (Breeze NG: 10 in Breeze; with round corners and pills the text came too near the edges)
     static constexpr int Layout_ChildMarginWidth = 6;
     static constexpr int Layout_DefaultSpacing = 6;
 

@@ -20,6 +20,7 @@
 #include <QEvent>
 #include <QMenu>
 #include <QPainter>
+#include <QtMath>
 #include <QPixmap>
 #include <QPlatformSurfaceEvent>
 #include <QTextStream>
@@ -41,6 +42,16 @@ const CompositeShadowParams s_shadowParams[] = {
     CompositeShadowParams(QPoint(0, 5), ShadowParams(QPoint(0, 0), 20, 0.22), ShadowParams(QPoint(0, -3), 10, 0.12)),
     // Very Large
     CompositeShadowParams(QPoint(0, 6), ShadowParams(QPoint(0, 0), 24, 0.2), ShadowParams(QPoint(0, -3), 12, 0.1))};
+
+// Breeze NG: the shadow of a window that draws its own frame (Dolphin NG), the same as the decoration gives every other
+// window (kdecoration/breezedecoration.cpp, s_shadowParams): with the menus' one above it was a short dark band at
+// its foot (2026-12-18)
+const CompositeShadowParams s_ngWindowShadowParams[] = {
+    CompositeShadowParams(),
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 28, 0.68), ShadowParams(QPoint(0, 0), 10, 0.26)),
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 48, 0.60), ShadowParams(QPoint(0, 0), 18, 0.19)),
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 68, 0.55), ShadowParams(QPoint(0, 0), 24, 0.15)),
+    CompositeShadowParams(QPoint(0, 2), ShadowParams(QPoint(0, 0), 86, 0.50), ShadowParams(QPoint(0, 0), 30, 0.13))};
 }
 
 namespace Breeze
@@ -86,6 +97,7 @@ void ShadowHelper::reset()
     _shadowTiles = TileSet();
     _ngRadiusTiles.clear();
     _ngRadiusTileSets.clear();
+    _ngCornerShades.clear();
 }
 
 //_______________________________________________________
@@ -188,6 +200,9 @@ bool ShadowHelper::eventFilter(QObject *object, QEvent *event)
 TileSet ShadowHelper::shadowTiles(QWidget *widget)
 {
     CompositeShadowParams params = lookupShadowParams(StyleConfigData::shadowSize());
+    if (ngOwnRadius(widget) > 0 && !params.isNone()) {
+        params = s_ngWindowShadowParams[qBound(0, int(StyleConfigData::shadowSize()), 4)];
+    }
 
     if (params.isNone()) {
         return TileSet();
@@ -214,7 +229,15 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
         return c;
     };
 
-    const QColor color = StyleConfigData::shadowColor();
+    // Breeze NG: a window's shadow (one that draws its own frame) in the accent's deep tone, as the decoration gives the
+    // others (Decoration::ngShadowColor); menus and tooltips keep the chosen colour
+    QColor color = StyleConfigData::shadowColor();
+    if (ownRadius > 0 && color == QColor(Qt::black)) {
+        const QColor highlight = QApplication::palette().color(QPalette::Active, QPalette::Highlight);
+        if (highlight.hslSaturationF() >= 0.15) {
+            color = QColor::fromHslF(highlight.hslHueF(), qMin(0.85, highlight.hslSaturationF() * 1.15), 0.11);
+        }
+    }
     const qreal strength = static_cast<qreal>(StyleConfigData::shadowStrength()) / 255.0;
 
     const QSize boxSize =
@@ -226,8 +249,11 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     shadowRenderer.setBorderRadius(frameRadius);
     shadowRenderer.setBoxSize(boxSize);
 
-    shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(color, params.shadow1.opacity * strength));
-    shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius, withOpacity(color, params.shadow2.opacity * strength));
+    // (over 100 %: denser, up to a full shade)
+    shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(color, qMin(1.0, params.shadow1.opacity * strength)));
+    shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius, withOpacity(color, qMin(1.0, params.shadow2.opacity * strength)));
+    // a thin shade all round the edge, as the decoration's (Breeze NG)
+    shadowRenderer.addShadow(QPoint(0, 0), qRound(3 * dpr), withOpacity(QColor(0, 0, 0), qMin(0.30, 0.14 * strength)));
 
     QImage shadowTexture = shadowRenderer.render();
 
@@ -235,6 +261,20 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
 
     QRect boxRect(QPoint(0, 0), boxSize);
     boxRect.moveCenter(outerRect.center());
+
+    // (a window that rounds its own corners: how dark the shadow is at each pixel out from its side, the left one at its
+    // middle, for the corners it cuts away; see _ngCornerShades)
+    if (ownRadius > 0) {
+        QVariantList shade{QVariant::fromValue(color)};
+        const int edge = boxRect.left() - Metrics::Shadow_Overlap - params.offset.x();
+        const int row = outerRect.center().y();
+        const int count = qCeil(ownRadius * 0.45) + 2;
+        for (int k = 0; k < count; ++k) {
+            const int x = edge - 1 - qFloor((k + 0.5) * dpr);
+            shade.append(x >= 0 ? qAlpha(shadowTexture.pixel(x, row)) / 255.0 : 0.0);
+        }
+        _ngCornerShades.insert(ownRadius, shade);
+    }
 
     // Mask out inner rect.
     QPainter painter(&shadowTexture);
@@ -455,6 +495,8 @@ void ShadowHelper::installShadows(QWidget *widget)
 
     // create shadow tiles if needed
     if (!shadowTiles(widget).isValid()) {
+        // (no shadow: no shade in the corners either. Kept, the window went on painting the last one there; review)
+        ngClearCornerShade(widget);
         return;
     }
 
@@ -462,6 +504,15 @@ void ShadowHelper::installShadows(QWidget *widget)
     const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles(widget);
     if (tiles.count() != numTiles) {
         return;
+    }
+
+    // (the shade the window paints in the corners it cuts away: see _ngCornerShades)
+    if (const int ownRadius = ngOwnRadius(widget); ownRadius > 0) {
+        const QVariantList shade = _ngCornerShades.value(ownRadius);
+        if (widget->property("_breeze_ng_corner_shade").toList() != shade) {
+            widget->setProperty("_breeze_ng_corner_shade", shade);
+            widget->update();
+        }
     }
 
     // get the underlying window for the widget
@@ -538,6 +589,9 @@ void ShadowHelper::installShadows(QWidget *widget)
 QMargins ShadowHelper::shadowMargins(QWidget *widget) const
 {
     CompositeShadowParams params = lookupShadowParams(StyleConfigData::shadowSize());
+    if (ngOwnRadius(widget) > 0 && !params.isNone()) {
+        params = s_ngWindowShadowParams[qBound(0, int(StyleConfigData::shadowSize()), 4)]; // (as shadowTiles)
+    }
     if (params.isNone()) {
         return QMargins();
     }
@@ -600,7 +654,18 @@ QMargins ShadowHelper::shadowMargins(QWidget *widget) const
 //_______________________________________________________
 void ShadowHelper::uninstallShadows(QWidget *widget)
 {
+    ngClearCornerShade(widget);
     delete _shadows.take(widget->windowHandle());
+}
+
+//_______________________________________________________
+void ShadowHelper::ngClearCornerShade(QWidget *widget)
+{
+    // Breeze NG: the shade a window paints in the corners it cuts away (see _ngCornerShades), taken back
+    if (widget && widget->property("_breeze_ng_corner_shade").isValid()) {
+        widget->setProperty("_breeze_ng_corner_shade", QVariant());
+        widget->update();
+    }
 }
 
 //_______________________________________________________

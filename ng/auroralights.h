@@ -17,6 +17,8 @@
 #include <QCache>
 #include <QColor>
 #include <QImage>
+#include <QLinearGradient>
+#include <QPen>
 #include <QList>
 #include <QMutex>
 #include <QMutexLocker>
@@ -131,6 +133,121 @@ inline QImage auroraGrainImage(int grain)
         }
     }
     return tile;
+}
+
+// Breeze NG Aurora, the thickness of the glass (AuroraThickness, 0-100; 0: none): the edge of the glass catches the
+// light. Mock-up "E, bordo di luce sfumato" (2026-12-18, chosen after the glow inside the edges read as a cushion,
+// "bombato", beside the glossy Plasma panel): the outline itself is a line of light all round the window ("un
+// cordone sempre presente lungo tutto il perimetro"), brighter along the top and a little at the foot, in the
+// accent's gradient ("dei colori accent come gradiente"): from the accent on the left to the second colour on the
+// right, across, so that the parts painted apart (the title bar by the decoration, the sides and the foot by the
+// program) meet without a seam. Over the top edge, a line of light in its middle with a small bloom. No sheen and
+// no glow inside. Laid over what is painted there, inside the painter's clip.
+//   frame: the window's outline in the painter's coordinates; edges: which of its sides are an edge of the window in
+//   the part painted (the body of a window under the decoration's title bar has no top edge of its own: the title
+//   bar has it); light: unused since the sheen went (kept for the callers); dark: a dark scheme; line: how far the
+//   line of light has come (0: none, 1: the whole of it, more: brighter, as it flares when the window takes the
+//   focus); highlight: the palette's accent (invalid: white light); second: the second colour chosen in the settings
+//   (invalid: the hue next to the accent's); radius: the window's corners
+inline void auroraEdgeColours(const QColor &highlight, const QColor &second, bool dark, QColor *left, QColor *right)
+{
+    if (!highlight.isValid()) {
+        *left = *right = QColor(255, 255, 255);
+        return;
+    }
+    // (as the sliders' gradient: Breeze NG's Kirigami plugin, SliderGradient)
+    const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
+    const qreal saturation = highlight.hslSaturationF() < 0.15 ? highlight.hslSaturationF() : std::clamp(highlight.hslSaturationF() * 1.3, 0.55, 0.90);
+    const qreal lightness = dark ? 0.68 : 0.52;
+    qreal other = std::fmod(hue + 0.17, 1.0);
+    if (second.isValid() && second.hslHueF() >= 0) {
+        const qreal apart = std::abs(second.hslHueF() - hue);
+        if (std::min(apart, 1.0 - apart) > 0.05) {
+            other = second.hslHueF();
+        }
+    }
+    *left = QColor::fromHslF(hue, saturation, lightness);
+    *right = QColor::fromHslF(other, saturation, lightness);
+}
+
+inline void paintAuroraThickness(QPainter *painter, const QRectF &frame, Qt::Edges edges, qreal light, int strength, bool dark, qreal line = 1.0,
+                                 const QColor &highlight = QColor(), const QColor &second = QColor(), qreal radius = 14)
+{
+    // (radius: the window's corners, 0 for a maximised window, whose corners are square: the outline and its light
+    // curved inside the screen's corners; review)
+    Q_UNUSED(light)
+    if (strength <= 0 || frame.width() < 2 || frame.height() < 2) {
+        return;
+    }
+    const qreal k = 0.5 + 0.5 * std::clamp(strength, 0, 100) / 100.0; // (always there: the setting makes it stronger)
+    QColor left;
+    QColor right;
+    auroraEdgeColours(highlight, second, dark, &left, &right);
+    const auto lighter = [](const QColor &c, qreal t) {
+        return QColor::fromRgbF(c.redF() + (1.0 - c.redF()) * t, c.greenF() + (1.0 - c.greenF()) * t, c.blueF() + (1.0 - c.blueF()) * t);
+    };
+    painter->save();
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    // the outline: a side that is no edge here is pushed out of the way, past the part painted
+    const qreal far = 200;
+    const QRectF outline = frame.adjusted(edges & Qt::LeftEdge ? 0.5 : -far, edges & Qt::TopEdge ? 0.5 : -far,
+                                          edges & Qt::RightEdge ? -0.5 : far, edges & Qt::BottomEdge ? -0.5 : far);
+    const auto across = [&](qreal towardsWhite) {
+        QLinearGradient gradient(QPointF(frame.left(), 0), QPointF(frame.right(), 0));
+        gradient.setColorAt(0, lighter(left, towardsWhite));
+        gradient.setColorAt(1, lighter(right, towardsWhite));
+        return QBrush(gradient);
+    };
+    const qreal base = painter->opacity();
+    painter->setBrush(Qt::NoBrush);
+    // all round, at the sides' strength
+    painter->setOpacity(base * (dark ? 0.42 : 0.50) * k); // ("più sfumato": it was 0.50 / 0.60)
+    painter->setPen(QPen(across(0.0), 1.0));
+    painter->drawRoundedRect(outline, radius, radius);
+    // brighter along the top, fading down over the first 36 px, and a little at the foot (in bands: the line is a
+    // pixel wide, a step every 6 px does not show)
+    const auto band = [&](qreal from, qreal to, qreal alpha, qreal white) {
+        painter->save();
+        painter->setClipRect(QRectF(frame.left() - 1, from, frame.width() + 2, to - from), Qt::IntersectClip);
+        painter->setOpacity(base * alpha * k);
+        painter->setPen(QPen(across(white), 1.0));
+        painter->drawRoundedRect(outline, radius, radius);
+        painter->restore();
+    };
+    if (edges & Qt::TopEdge) {
+        for (int i = 0; i < 6; ++i) {
+            band(frame.top() + i * 6, frame.top() + (i + 1) * 6, (dark ? 0.50 : 0.40) * (1.0 - i / 6.0), 0.35);
+        }
+    }
+    if (edges & Qt::BottomEdge) {
+        for (int i = 0; i < 3; ++i) {
+            band(frame.bottom() - (i + 1) * 6, frame.bottom() - i * 6, (dark ? 0.25 : 0.20) * (1.0 - i / 3.0), 0.0);
+        }
+    }
+    // a soft light inside the outline, 6 px, fading inwards, all round and round the corners too, at the same width
+    // ("un filo fisso più spesso ai lati dx e sx", then "più sfumato, che stacchi meno con la finestra", then "negli
+    // angoli è meno spesso rispetto al bordo dritto": a band down the straight sides only thinned out at the corners).
+    // Rings a pixel apart, each round as the outline at its depth, in the outline's colours. A side that is no edge here
+    // is pushed out of the way, as the outline's. (The line in the middle of the top, with its bloom, went before:
+    // "togli il filo più spesso fisso sopra la finestra")
+    {
+        const int reach = 6;
+        const qreal a = (dark ? 0.30 : 0.34) * k;
+        QRectF ring = outline;
+        for (int n = 0; n < reach; ++n) {
+            const qreal t = 1.0 - n / qreal(reach);
+            painter->setOpacity(base * a * t * t);
+            painter->setPen(QPen(across(0.0), 1.0));
+            const qreal r = std::max(0.0, radius - n);
+            painter->drawRoundedRect(ring, r, r);
+            ring.adjust(1, 1, -1, -1);
+        }
+        painter->setOpacity(base);
+    }
+    painter->setOpacity(base);
+    Q_UNUSED(line)
+    painter->restore();
 }
 
 // Over rect, in the painter's coordinates: the washes (flat colours with their alpha, the first at the bottom), the

@@ -71,6 +71,7 @@ public:
     /// Breeze NG: the card of a sidebar (Helper::renderAuroraSideCard), for what is not a widget: the Kirigami
     /// plugin lays it under an application's own drawer. Called through the meta object
     Q_INVOKABLE void ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const;
+    void ngSliderGradient(QPainter *painter, const QRectF &fill, const QRectF &groove, const QPalette &palette, bool horizontal, bool reversed) const;
     /** the same, with the sides of the card that lie on the window's edges (Qt::Edges; used when SidebarFlush is on) */
     Q_INVOKABLE void ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const;
     /** Breeze NG: the sheet of a button that an open menu joins, for a button that paints itself (Dolphin NG's bar
@@ -170,6 +171,8 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
     bool eventFilterDialogButtonBox(QDialogButtonBox *, QEvent *);
+    void ngInsetPageDialog(QWidget *);
+    bool ngDrawnByThis(const QWidget *widget) const;
 
     //* install event filter to object, in a unique way
     void addEventFilter(QObject *object)

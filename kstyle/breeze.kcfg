@@ -12,7 +12,7 @@
     <entry name="ShadowStrength" type = "Int">
        <default>255</default>
        <min>25</min>
-       <max>255</max>
+       <max>510</max><!-- Breeze NG: up to 200 % (255 is 100 %) -->
     </entry>
 
     <!-- shadow -->
@@ -153,6 +153,13 @@
     <entry name="AuroraGrain" type="Int">
       <default>30</default>
     </entry>
+    <!-- Breeze NG Aurora: the thickness of the glass (per cent, 0 none): lighter at the top, darker towards the bottom,
+         a glow inside the edges. Read by the style, the decoration and the Kirigami plugin (ng/auroralights.h) -->
+    <entry name="AuroraThickness" type="Int">
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
     <!-- Breeze NG Aurora: how dense the mask of Plasma's panel is (per cent; the desktop shows through the rest,
          blurred). Painted by the Kirigami plugin for Plasma over the Plasma style's nearly empty panel -->
     <!-- Breeze NG Aurora: Plasma's panels float (rounded, apart from the screen edge). Applied by the Kirigami plugin
@@ -168,7 +175,8 @@
       <max>3</max>
     </entry>
     <entry name="AuroraPlasmaPanel" type="Int">
-      <default>45</default>
+      <!-- Breeze NG: 85 since the panel became a dense grey glass (2026-12-18); the Plasma style's sheet is the floor, 40 -->
+      <default>85</default>
       <min>0</min>
       <max>100</max>
     </entry>

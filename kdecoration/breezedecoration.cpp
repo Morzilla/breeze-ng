@@ -94,13 +94,15 @@ const CompositeShadowParams s_shadowParams[] = {
     // None
     CompositeShadowParams(),
     // Small
-    CompositeShadowParams(QPoint(0, 4), ShadowParams(QPoint(0, 0), 16, 1), ShadowParams(QPoint(0, -2), 8, 0.4)),
+    // (Breeze NG, 2026-12-18: nearly centred, so that the shade lies on every side, wider and softer; Breeze's own
+    // dropped the whole shadow by 4 to 16 px and the window seemed to sit on a dark bar at its foot)
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 28, 0.68), ShadowParams(QPoint(0, 0), 10, 0.26)),
     // Medium
-    CompositeShadowParams(QPoint(0, 8), ShadowParams(QPoint(0, 0), 32, 0.9), ShadowParams(QPoint(0, -4), 16, 0.3)),
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 48, 0.60), ShadowParams(QPoint(0, 0), 18, 0.19)),
     // Large
-    CompositeShadowParams(QPoint(0, 12), ShadowParams(QPoint(0, 0), 48, 0.8), ShadowParams(QPoint(0, -6), 24, 0.2)),
+    CompositeShadowParams(QPoint(0, 1), ShadowParams(QPoint(0, 0), 68, 0.55), ShadowParams(QPoint(0, 0), 24, 0.15)),
     // Very large
-    CompositeShadowParams(QPoint(0, 16), ShadowParams(QPoint(0, 0), 64, 0.7), ShadowParams(QPoint(0, -8), 32, 0.1)),
+    CompositeShadowParams(QPoint(0, 2), ShadowParams(QPoint(0, 0), 86, 0.50), ShadowParams(QPoint(0, 0), 30, 0.13)),
 };
 
 inline CompositeShadowParams lookupShadowParams(int size)
@@ -753,6 +755,7 @@ void Decoration::reconfigure()
         m_ngAccentStrength = qBound(0, common.readEntry("AuroraAccentStrength", 100), 200) / 100.0;
         m_ngSecondStrength = qBound(0, common.readEntry("AuroraSecondStrength", 100), 200) / 100.0;
         m_ngAuroraGrain = qBound(0, common.readEntry("AuroraGrain", 30), 100);
+        m_ngAuroraThickness = qBound(0, common.readEntry("AuroraThickness", 0), 100);
         m_ngAuroraDim = common.readEntry("AuroraDimInactive", true);
         const QString secondAccent = common.readEntry("AuroraSecondAccent", QString());
         m_ngAuroraSecond = secondAccent.isEmpty() ? QColor() : QColor(secondAccent);
@@ -1087,6 +1090,15 @@ void Decoration::ngPaintAuroraLights(QPainter *painter, const QRectF &rect, cons
         }
     }
     BreezeNg::paintAuroraLights(painter, rect, under, washes, lights, m_ngAuroraGrain);
+    // the thickness of the glass (Breeze NG's settings): over the title bar and the borders, the whole window's frame;
+    // the light of the top ends where the title bar does (the body goes on below it without)
+    if (m_ngAuroraThickness > 0) {
+        painter->save();
+        painter->setClipRect(rect, Qt::IntersectClip);
+        BreezeNg::paintAuroraThickness(painter, QRectF(QPointF(0, 0), QSizeF(size())), Qt::TopEdge | Qt::LeftEdge | Qt::RightEdge | Qt::BottomEdge, body.top(),
+                                       m_ngAuroraThickness, titleBarColor().lightnessF() < 0.5, 1.0, ngHighlight(), m_ngAuroraSecond, isMaximized() ? 0 : 14);
+        painter->restore();
+    }
 }
 
 //________________________________________________________________
@@ -1370,7 +1382,10 @@ QColor Decoration::ngShadowColor() const
         return chosen;
     }
     // (more of the accent, and lighter: at 0.16 it read as a black shadow with a hint of colour)
-    return QColor::fromHslF(highlight.hslHueF(), qMin(0.85, highlight.hslSaturationF() * 1.15), 0.32);
+    // (2026-12-18: deep, 0.11 from 0.32: at 0.32, and lightened again below, it nearly vanished on glass over a
+    // coloured desktop and the windows looked flat. Nearly black, with the accent's hue: the same as the widget style
+    // gives a window that draws its own frame, ShadowHelper::ngShadowColor)
+    return QColor::fromHslF(highlight.hslHueF(), qMin(0.85, highlight.hslSaturationF() * 1.15), 0.11);
 }
 
 //________________________________________________________________
@@ -1398,9 +1413,13 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
     const QColor shadowColor = ngShadowColor();
     // (the accent's shadow is a glow of colour more than a shade: lighter than the black one)
     const bool tinted = m_internalSettings->shadowColor() == QColor(Qt::black) && shadowColor != QColor(Qt::black);
-    const qreal strength = m_internalSettings->shadowStrength() / 255.0 * strengthScale * (tinted ? 0.70 : 1.0);
-    shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(shadowColor, params.shadow1.opacity * strength));
-    shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius, withOpacity(shadowColor, params.shadow2.opacity * strength));
+    Q_UNUSED(tinted)
+    const qreal strength = m_internalSettings->shadowStrength() / 255.0 * strengthScale;
+    // (over 100 %: denser, up to a full shade; laid twice it came out dark and hard at the foot)
+    shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(shadowColor, qMin(1.0, params.shadow1.opacity * strength)));
+    shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius, withOpacity(shadowColor, qMin(1.0, params.shadow2.opacity * strength)));
+    // a thin shade all round the edge: the window stands off the desktop instead of floating in a haze
+    shadowRenderer.addShadow(QPoint(0, 0), 3, withOpacity(QColor(0, 0, 0), qMin(0.30, 0.14 * strength)));
 
     QImage shadowTexture = shadowRenderer.render();
 

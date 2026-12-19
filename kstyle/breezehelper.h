@@ -187,6 +187,13 @@ public:
     //* accent, at lightness 0.52 on a light scheme and 0.60 on a dark one
     QColor auroraInk(const QPalette &palette) const;
     QColor auroraFill(const QPalette &palette) const;
+    //* Breeze NG Aurora: the hue of the lights' second colour for the filled controls: the chosen one, or the hue next to
+    //* the accent's when the chosen one is the accent's own (a gradient from a colour to itself shows nothing)
+    qreal auroraSecondHue(const QPalette &palette) const;
+    //* a colour of the accent in the same tone of that second hue
+    QColor auroraSecondOf(const QColor &first, const QPalette &palette) const;
+    //* a brush from the colour to its second, from one point to the other (the filled part of a control, 2026-12-18)
+    QBrush auroraFillBrush(const QColor &first, const QPointF &from, const QPointF &to, const QPalette &palette) const;
     //* Breeze NG Aurora: a card on the glass (a group box, a sidebar's card): the panels' veil (the setting "Sidebar,
     //* cards, lists"), a little denser, and its light hairline
     //* (on a dark scheme a card is darker than the window, set into the glass: a light veil there was a milky grey under
@@ -231,6 +238,8 @@ public:
     //* as Dolphin NG sets with its tabs in the title bar): take away what was painted outside the rounded shape.
     //* `widget` is the widget being painted on (the window itself or a child).
     void cutCorners(QPainter *painter, const QWidget *widget) const;
+    /** Breeze NG: the window's shadow painted into the corners it cut away (see ShadowHelper::_ngCornerShades) */
+    static void paintCornerShade(QPainter *painter, const QRectF &frame, int radius, const QVariantList &shade);
     //* Breeze NG: background of text fields
     QColor inputBackground(const QPalette &palette) const;
     //* Breeze NG: background and outline of a menu panel (`alpha`: the menu window has an alpha channel)

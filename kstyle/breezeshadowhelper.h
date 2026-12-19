@@ -154,6 +154,9 @@ protected:
     //* uninstalls shadow on given widget in a platform independent way
     void uninstallShadows(QWidget *);
 
+    //* Breeze NG: the corner shade published for a window that rounds its own corners, taken back
+    void ngClearCornerShade(QWidget *widget);
+
     //* gets the shadow margins for the given widget
     QMargins shadowMargins(QWidget *) const;
 
@@ -178,6 +181,11 @@ private:
 
     //* Breeze NG: tile sets and tiles of windows with their own radius, by radius
     QHash<int, TileSet> _ngRadiusTileSets;
+    // Breeze NG: how dark the shadow is next to a window that rounds its own corners, per radius: [colour, alpha at 0.5 px
+    // from the edge, at 1.5 px, ...]. KWin lays a shadow only round the window's rectangle, never under it: in the corners
+    // the window cuts away there was neither window nor shadow, a light crescent of desktop. The cut paints this instead
+    // (Helper::cutCorners, and Dolphin NG's own), as the window's property "_breeze_ng_corner_shade"
+    QHash<int, QVariantList> _ngCornerShades;
     QHash<int, QVector<KWindowShadowTile::Ptr>> _ngRadiusTiles;
 };
 

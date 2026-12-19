@@ -68,6 +68,13 @@ def pieces(prefix, r, ox, oy, fill=None, edge=None, mask=False, pad=0):
         bx, by, bw, bh = xs[cx], ys[cy], ws[cx], hs[cy]   # the piece's bounds, with the band
         g = E.Element(f'{{{NS}}}g', {'id': prefix + name})
         E.SubElement(g, f'{{{NS}}}rect', {'x': str(bx), 'y': str(by), 'width': str(bw), 'height': str(bh), **(paint if (paint and mask and not P) else pin)})
+        if mask and not P and (cx == 1 or cy == 1) and (cx, cy) != (1, 1):
+            # (an edge of the mask a pixel in from the outer side, as its corners below: the piece keeps its bounds)
+            first = g[0]
+            E.SubElement(g, f'{{{NS}}}rect', {'x': str(bx + (1 if cx == 0 else 0)), 'y': str(by + (1 if cy == 0 else 0)),
+                                             'width': str(bw - (1 if cx != 1 else 0)), 'height': str(bh - (1 if cy != 1 else 0)), **paint})
+            first.set('fill', '#000000')
+            first.set('fill-opacity', '0.001')
         # what is painted: the piece less the band on its outer sides
         x = bx + (PX if cx == 0 else 0)
         y = by + (PY if cy == 0 else 0)
@@ -79,7 +86,15 @@ def pieces(prefix, r, ox, oy, fill=None, edge=None, mask=False, pad=0):
             sweep = 1 if (cx == 0) == (cy == 0) else 0
             if mask:
                 g.remove(g[0])
-            for one in ([paint] if mask else paints):
+                # (the mask, which gives the blur behind, a pixel in from the outer edge: KWin's blur reached a pixel
+                # past the glass and the desktop showed there blurred and saturated, a bright line round every popup,
+                # 2026-12-18. The piece keeps its bounds with a clear pin.)
+                E.SubElement(g, f'{{{NS}}}rect', {'x': str(bx), 'y': str(by), 'width': str(bw), 'height': str(bh), **pin})
+                mx, my = (ax + 1 if cx == 0 else ax - 1), (ay + 1 if cy == 0 else ay - 1)
+                E.SubElement(g, f'{{{NS}}}path', {'d': f'M {mx},{py} A {r - 1},{r - 1} 0 0 {sweep} {px},{my} L {px},{py} Z', **paint})
+                out.append(g)
+                continue
+            for one in paints:
                 E.SubElement(g, f'{{{NS}}}path', {'d': f'M {ax},{py} A {r},{r} 0 0 {sweep} {px},{ay} L {px},{py} Z', **one})
             if line:
                 ix, iy = (ax + 1 if cx == 0 else ax - 1), (ay + 1 if cy == 0 else ay - 1)
@@ -163,7 +178,7 @@ def shadows(root, r, m=10):
                 E.SubElement(g, f'{{{NS}}}rect', {'x': str(box[0]), 'y': str(box[1]), 'width': str(box[2]), 'height': str(box[3]), 'fill': f'url(#{gid})'})
 
 
-def redraw(rel, frames, drop=(), shadow=0):
+def redraw(rel, frames, drop=(), shadow=0, margins=0):
     """Replace the nine pieces of the given frames in one file of the default style.
     frames: list of (prefix, radius, fill, edge[, mask[, pad, margin]]); drop: prefixes whose pieces are removed
     altogether. A frame with a pad (a transparent band round it) gets its content margins as hints (margin: one
@@ -191,6 +206,13 @@ def redraw(rel, frames, drop=(), shadow=0):
         ox += 2 * (r + (max(pad) if isinstance(pad, tuple) else pad)) + W + 10
     if shadow:
         shadows(root, shadow)
+    if margins:
+        # the content's margins of the default style's own hints, made this many pixels (its 4 left the content of a
+        # panel's popup against the edge of its round corners, 2026-12-18)
+        for el in root.iter():
+            if el.get('id', '').startswith('hint-') and el.get('id', '').endswith('-margin'):
+                horizontal = el.get('id') in ('hint-top-margin', 'hint-bottom-margin')
+                el.set('height' if horizontal else 'width', str(margins))
     os.makedirs(os.path.dirname(f'{DST}/{rel}'), exist_ok=True)
     with gzip.open(f'{DST}/{rel}.svgz', 'wb') as out:
         out.write(E.tostring(root, xml_declaration=True, encoding='utf-8'))
@@ -203,7 +225,12 @@ hover = 0.06                                # a little more ink under the pointe
 pressed = 0.18 if GLASS else 0.16
 focus = (HL, 0.85)
 R_BUTTON, R_ITEM, R_POPUP, R_TIP = 9, 7, 14, 9
+PANEL_RADII = (6, 9, 14)  # the panel's corners the settings offer (AuroraPanelCorners); the last one is left in place
 popup_rim = 0.22 if AURORA else 0.16 if GLASS else 0.10
+# (Aurora's translucent popups, 2026-12-18: the light line round the glass, over a coloured desktop, read as a see-through
+# border with the shadow beyond it. Their edge is a denser band of the sheet's own colour instead: the glass ends in
+# itself, as a slab does)
+POPUP_EDGE = (BG, 0.92) if AURORA else (INK, popup_rim)  # (nearly whole: the blur behind does not reach its pixel, and a thinner one let the desktop through sharp)
 # (Aurora: 50 % let the wallpaper through, boosted by the contrast effect's saturation: dark text on a strong blue,
 # hard to read. The launcher and the panel popups hold as much sheet as the applications' menus)
 glass_popup = 0.75 if AURORA else 0.62
@@ -228,8 +255,8 @@ def sheet_of(opacity):
 KEY_EDGE = (INK, 0.12)
 
 # popups (the panel's, the launcher) and tooltips
-redraw('dialogs/background', [('', R_POPUP, sheet_of(1 if not GLASS else glass_popup), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
-redraw('translucent/dialogs/background', [('', R_POPUP, sheet_of(AURORA_POPUP_SVG if AURORA else glass_popup if GLASS else 0.86), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
+redraw('dialogs/background', [('', R_POPUP, sheet_of(1 if not GLASS else glass_popup), (INK, popup_rim)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP, margins=8)
+redraw('translucent/dialogs/background', [('', R_POPUP, sheet_of(AURORA_POPUP_SVG if AURORA else glass_popup if GLASS else 0.86), POPUP_EDGE), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP, margins=8)
 redraw('widgets/tooltip', [('', R_TIP, sheet_of(1), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
 redraw('translucent/widgets/tooltip', [('', R_TIP, sheet_of(0.72 if GLASS else 0.9), (INK, popup_rim)), ('mask-', R_TIP, None, None, True)], shadow=R_TIP)
 
@@ -241,7 +268,20 @@ if AURORA:
     # (rounded as the popups: seen when the panel floats; against a screen edge Plasma draws no corners)
     # (its shadow too, for the same corners: the default's is cut for 6 px, and round a floating panel it showed as a
     # dark wedge on the clear corner, between the two curves)
-    redraw('translucent/widgets/panel-background', [('', R_POPUP, [(BG, 0.25), (HLT, 0.22)] + TINGE, (INK, 0.10)), ('mask-', R_POPUP, None, None, True)], shadow=R_POPUP)
+    # (2026-12-18, asked for: a dark grey on a dark scheme, lighter on a light one. It was a quarter of the background
+    # with 22 % of near white and the accent's tinge over it: a lighter glass, blue over a blue wallpaper. Now the
+    # background alone, dense; the colour comes from the faint halos of Breeze NG's plugin)
+    # (the plugin counts this sheet as the floor of the panel's density, and adds the rest up to the settings' density,
+    # 85 % by default: 40 %, the least the settings offer, so that every density they offer shows. At 85 % every lower
+    # setting painted the same; review. Keep the two in step)
+    # (2026-12-19, issue #26: Plasma draws no panel thinner than its background's two corners, and with the popups'
+    # 14 px corners the panel stopped at 55 px. The corners are an option of the settings, AuroraPanelCorners: the panel
+    # is drawn here for each radius, kept in ng/, and the settings put the one chosen in the place of this file, in the
+    # user's own data folder, and restart Plasma. The file in its place is the default, the popups' 14 px.)
+    os.makedirs(f'{DST}/ng', exist_ok=True)
+    for r_panel in PANEL_RADII:
+        redraw('translucent/widgets/panel-background', [('', r_panel, (BG, 0.40), (INK, 0.10)), ('mask-', r_panel, None, None, True)], shadow=r_panel)
+        shutil.copyfile(f'{DST}/translucent/widgets/panel-background.svgz', f'{DST}/ng/panel-background-{r_panel}.svgz')
 
 # buttons: raised ones (normal, pressed, with hover and focus drawn over them) and flat ones (toolbutton-*)
 if AURORA:
@@ -327,12 +367,14 @@ if AURORA:
     # ink and the active one the chosen sheet at 58 %, on a panel that is now glass at all times, blue over a blue
     # wallpaper. Twice the ink for the running ones, and the active one a denser sheet of the accent with a light edge
     # of its own, so that it stands out on a glass of the accent's own hue)
+    # (later the same evening: "le applicazioni aperte ma in secondo piano si vedono poco": 22 % of ink and a hairline
+    # of their own; Breeze NG's plugin adds a short mark on the panel's edge side, ChosenGradient)
     TASK_FOCUS = [(INK, 0.10), ('ColorScheme-ButtonHover', 0.80)]
     TASK_FOCUS_EDGE = (HLT, 0.35)
     redraw('widgets/tasks', [(f'{loc}{state}-', R_BUTTON, fill, edge, False, TASK_PAD, TASK_MARGIN)
                              for loc in ('', 'north-', 'east-', 'west-')
-                             for state, fill, edge in (('normal', (INK, 0.15), None), ('focus', TASK_FOCUS, TASK_FOCUS_EDGE),
-                                                      ('hover', (INK, 0.22), None), ('minimized', (INK, 0.06), None))])
+                             for state, fill, edge in (('normal', (INK, 0.22), (INK, 0.14)), ('focus', TASK_FOCUS, TASK_FOCUS_EDGE),
+                                                      ('hover', (INK, 0.30), (INK, 0.18)), ('minimized', (INK, 0.08), None))])
 
 # the header and footer bands of the panel popups (the launcher's user and search row, its tabs and buttons): a
 # lighter band with a line under it. Aurora: nothing, the popup is one sheet of glass

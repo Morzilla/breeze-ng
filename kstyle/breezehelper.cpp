@@ -6,6 +6,7 @@
 
 #include "breezehelper.h"
 #include "../ng/auroralights.h"
+#include <QScopeGuard>
 #include <QDateTime>
 #include <QHash>
 #include <QElapsedTimer>
@@ -261,6 +262,15 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
             // frost has a bright hairline edge; a menu joined to its button takes the button's edge of ink (see
             // Style::eventFilterNgMenu): its white hairline under the button's dark one read as a white side
             edge = joined ? alphaColor(ink(palette), 0.34) : QColor(255, 255, 255, 190);
+        }
+        if (_aurora && !joined) {
+            // (2026-12-18, his screenshot of the desktop's menu: the edge was a see-through line of light, the wallpaper
+            // lit up round the menu, "bordo trasparente + ombra". As the Plasma popups' edge: nearly solid, the sheet's
+            // own colour a step lighter on a dark scheme, a little deeper on a light one)
+            QColor solid = background;
+            solid.setAlphaF(1.0);
+            edge = isDark(palette) ? KColorUtils::mix(solid, ink(palette), 0.14) : KColorUtils::mix(solid, ink(palette), 0.10);
+            edge.setAlphaF(0.92);
         }
     } else if (isSoft()) {
         edge = alphaColor(ink(palette), 0.10);
@@ -531,10 +541,45 @@ QColor Helper::auroraInk(const QPalette &palette) const
     return QColor::fromHslF(accent.hslHueF(), accent.hslSaturationF(), 0.36);
 }
 
+// (the application's accent hue, as auroraAccent takes it)
+static qreal ngAccentHueOf(const QPalette &palette)
+{
+    Q_UNUSED(palette)
+    const qreal hue = QApplication::palette().color(QPalette::Active, QPalette::Highlight).hslHueF();
+    return hue < 0 ? 0.58 : hue;
+}
+
 QColor Helper::auroraFill(const QPalette &palette) const
 {
     const QColor accent = auroraAccent(QApplication::palette(), 1.0);
     return QColor::fromHslF(accent.hslHueF(), accent.hslSaturationF(), isDark(palette) ? 0.60 : 0.52);
+}
+
+qreal Helper::auroraSecondHue(const QPalette &palette) const
+{
+    const qreal hue = ngAccentHueOf(palette);
+    if (const QColor chosen(StyleConfigData::auroraSecondAccent()); !StyleConfigData::auroraSecondAccent().isEmpty() && chosen.isValid() && chosen.hslHueF() >= 0) {
+        const qreal apart = std::abs(chosen.hslHueF() - hue);
+        if (std::min(apart, 1.0 - apart) > 0.05) {
+            return chosen.hslHueF();
+        }
+    }
+    return std::fmod(hue + 0.17, 1.0);
+}
+
+QColor Helper::auroraSecondOf(const QColor &first, const QPalette &palette) const
+{
+    QColor second = QColor::fromHslF(auroraSecondHue(palette), first.hslSaturationF(), first.lightnessF());
+    second.setAlphaF(first.alphaF());
+    return second;
+}
+
+QBrush Helper::auroraFillBrush(const QColor &first, const QPointF &from, const QPointF &to, const QPalette &palette) const
+{
+    QLinearGradient gradient(from, to);
+    gradient.setColorAt(0.0, first);
+    gradient.setColorAt(1.0, auroraSecondOf(first, palette));
+    return QBrush(gradient);
 }
 
 int Helper::accentText(const QPalette &palette) const
@@ -696,6 +741,18 @@ static QString ngLightsKey(const QSize &pixels, qreal dpr, const QPalette &palet
 
 void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under) const
 {
+    // the thickness of the glass over the lights, whichever way they were drawn (not kept in their picture: it is a
+    // few gradients). Under the decoration's title bar the body has no top edge: the title bar draws that one
+    const auto thickness = qScopeGuard([&] {
+        if (StyleConfigData::auroraThickness() <= 0) {
+            return;
+        }
+        const QWidget *shown = painter->device() && painter->device()->devType() == QInternal::Widget ? static_cast<const QWidget *>(painter->device())->window() : nullptr;
+        const bool frameless = shown && (shown->windowFlags() & Qt::FramelessWindowHint);
+        BreezeNg::paintAuroraThickness(painter, windowRect, Qt::LeftEdge | Qt::RightEdge | Qt::BottomEdge | (frameless ? Qt::TopEdge : Qt::Edges()), frameless ? 40 : 0,
+                                       StyleConfigData::auroraThickness(), isDark(palette), 1.0, palette.color(QPalette::Active, QPalette::Highlight),
+                                       QColor(StyleConfigData::auroraSecondAccent()), shown && shown->isMaximized() ? 0 : 14);
+    });
     // The lights are three radial gradients, a wash and a grain over the whole window: computed pixel by pixel, the
     // slowest thing the raster engine does, and asked for at every repaint of anything that lets the window show
     // through (a scrolling glass view repaints its whole viewport: two processor cores went into this alone). They
@@ -1123,6 +1180,45 @@ void Helper::cutCorners(QPainter *painter, const QWidget *widget) const
     painter->setPen(Qt::NoPen);
     painter->setBrush(Qt::black);
     painter->drawPath(outside);
+    // where the corners were cut away, the shade of the window's shadow (KWin lays none under the window's rectangle)
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+    paintCornerShade(painter, frame, radius, window->property("_breeze_ng_corner_shade").toList());
+    painter->restore();
+}
+
+void Helper::paintCornerShade(QPainter *painter, const QRectF &frame, int radius, const QVariantList &shade)
+{
+    // shade: [colour, alpha at 0.5 px from the window's side, at 1.5 px, ...] (ShadowHelper). Each corner's cut-away
+    // part gets the shadow as it would be at that distance from the rounded corner
+    if (shade.size() < 3 || radius <= 0) {
+        return;
+    }
+    const QColor colour = shade.constFirst().value<QColor>();
+    const int count = shade.size() - 1;
+    const qreal reach = radius + count;
+    const QPointF centres[4] = {frame.topLeft() + QPointF(radius, radius), frame.topRight() + QPointF(-radius, radius),
+                                frame.bottomLeft() + QPointF(radius, -radius), frame.bottomRight() + QPointF(-radius, -radius)};
+    const QRectF squares[4] = {QRectF(frame.topLeft(), QSizeF(radius, radius)), QRectF(frame.right() - radius, frame.top(), radius, radius),
+                               QRectF(frame.left(), frame.bottom() - radius, radius, radius), QRectF(frame.right() - radius, frame.bottom() - radius, radius, radius)};
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    for (int i = 0; i < 4; ++i) {
+        QPainterPath wedge;
+        wedge.addRect(squares[i]);
+        QPainterPath disc;
+        disc.addEllipse(centres[i], radius, radius);
+        wedge = wedge.subtracted(disc);
+        QRadialGradient gradient(centres[i], reach);
+        QColor at = colour;
+        at.setAlphaF(shade.at(1).toReal());
+        gradient.setColorAt(radius / reach, at);
+        for (int k = 0; k < count; ++k) {
+            at.setAlphaF(shade.at(k + 1).toReal());
+            gradient.setColorAt(qMin(1.0, (radius + k + 0.5) / reach), at);
+        }
+        painter->fillPath(wedge, gradient);
+    }
     painter->restore();
 }
 
@@ -2120,6 +2216,10 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         painter->setBrush(sheet);
     } else {
         painter->setBrush(bg);
+        if (_aurora && joined.isEmpty() && ((defaultButton && !checked && enabled) || checked)) {
+            // (Aurora: the primary action, and a button that is on, in the gradient of the two colours, 2026-12-18)
+            painter->setBrush(auroraFillBrush(bg, frameRect.topLeft(), frameRect.topRight(), palette));
+        }
     }
     painter->setPen(edge.alpha() > 0 ? QPen(edge, PenWidth::Frame) : QPen(Qt::NoPen));
     // (while the join fades, over the button as it is without it: a plain paint at the fade's opacity. The menu's own
@@ -2321,6 +2421,17 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
         QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
+        if (_aurora && on > 0 && !neutalHighlight) {
+            // (Aurora: what is on in the gradient of the two colours, across it from its top left corner)
+            QColor second = KColorUtils::mix(off, auroraSecondOf(onColor, palette), on);
+            if (sunken) {
+                second = second.darker(110);
+            }
+            QLinearGradient gradient(frameRect.topLeft(), frameRect.bottomRight());
+            gradient.setColorAt(0.0, fill);
+            gradient.setColorAt(1.0, second);
+            painter->setBrush(gradient);
+        }
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
             frameRect = strokedRect(frameRect);
@@ -2523,6 +2634,17 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
         // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
         QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
+        if (_aurora && on > 0 && !neutalHighlight) {
+            // (Aurora: what is on in the gradient of the two colours, across it from its top left corner)
+            QColor second = KColorUtils::mix(off, auroraSecondOf(onColor, palette), on);
+            if (sunken) {
+                second = second.darker(110);
+            }
+            QLinearGradient gradient(frameRect.topLeft(), frameRect.bottomRight());
+            gradient.setColorAt(0.0, fill);
+            gradient.setColorAt(1.0, second);
+            painter->setBrush(gradient);
+        }
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
             frameRect = strokedRect(frameRect);

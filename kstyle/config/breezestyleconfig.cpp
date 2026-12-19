@@ -6,6 +6,8 @@
  */
 
 #include "breezestyleconfig.h"
+
+#include <cstdio>
 #include "../../ng/ngcatalogue.h"
 
 #include "../breeze.h"
@@ -1055,6 +1057,75 @@ NgPicture ngTitleTonePicture(bool continues)
     };
 }
 
+//* NG Edge Light: a small window on the desk and the light round it, 0 none, 1 the still glow, 2 the glow and the light
+//* running round; in the accent's gradient, or (windowColours) in the window's own colours, a blue bar over an orange
+//* content
+NgPicture ngEdgeLightPicture(int kind, bool windowColours)
+{
+    return [kind, windowColours](QPainter &p, const QRectF &area, const QPalette &palette) {
+        ngPaintDesk(p, area);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF window = area.adjusted(area.width() * 0.2, 14, -area.width() * 0.2, -12);
+        const QColor accent = ngGlow(ngAccent(palette)), second = ngGlow(ngAccent(palette), 0.17);
+        const QColor bar(110, 160, 255), content(255, 140, 70);
+        QBrush light;
+        if (windowColours) {
+            QLinearGradient down(window.topLeft(), window.bottomLeft());
+            down.setColorAt(0, bar);
+            down.setColorAt(0.3, bar);
+            down.setColorAt(0.6, content);
+            down.setColorAt(1, content);
+            light = QBrush(down);
+        } else {
+            QLinearGradient across(window.topLeft(), window.topRight());
+            across.setColorAt(0, accent);
+            across.setColorAt(1, second);
+            light = QBrush(across);
+        }
+        if (kind > 0) {
+            p.setBrush(Qt::NoBrush);
+            for (int i = 1; i <= 8; ++i) {
+                const qreal t = 1.0 - i / 9.0;
+                p.setOpacity(0.55 * t * t);
+                p.setPen(QPen(light, 1.0));
+                p.drawRoundedRect(window.adjusted(-i, -i, i, i), 6 + i, 6 + i);
+            }
+            p.setOpacity(1.0);
+        }
+        QPainterPath shape;
+        shape.addRoundedRect(window, 6, 6);
+        p.fillPath(shape, QColor(24, 27, 34, 235));
+        if (windowColours) {
+            p.save();
+            p.setClipPath(shape);
+            p.fillRect(QRectF(window.left(), window.top(), window.width(), 14), QColor(60, 82, 135));
+            p.fillRect(QRectF(window.left(), window.top() + window.height() * 0.45, window.width(), window.height() * 0.55), QColor(205, 98, 45));
+            p.restore();
+        }
+        ngPaintWindowButtons(p, window);
+        ngPaintBars(p, window.adjusted(8, 20, -8, 0), 2, QColor(255, 255, 255, 56));
+        if (kind > 0) {
+            p.setOpacity(0.8);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(light, 1.2));
+            p.drawRoundedRect(window.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+            p.setOpacity(1.0);
+        }
+        if (kind == 2) {
+            // the light running round: a bright trail on the right side and the foot
+            QPainterPath edge;
+            edge.addRoundedRect(window.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+            const qreal head = 0.42, tail = 0.26;
+            for (int i = 1; i <= 48; ++i) {
+                const qreal f = i / 48.0;
+                const qreal from = std::fmod(head - tail + tail * (i - 1) / 48.0 + 1.0, 1.0), to = std::fmod(head - tail + tail * f + 1.0, 1.0);
+                p.setPen(QPen(QColor(255, 255, 255, int(245 * f * f)), 2.6, Qt::SolidLine, Qt::FlatCap));
+                p.drawLine(edge.pointAtPercent(from), edge.pointAtPercent(to));
+            }
+        }
+    };
+}
+
 void ngPaintPointer(QPainter &p, const QPointF &tip, const QPalette &palette)
 {
     QPainterPath arrow;
@@ -1876,6 +1947,10 @@ const EffectInfo ngEffects[] = {
      NG_TEXT("The title bar continues the window: it takes the colour of the top of the program. See “Windows”."),
      "La barra del titolo continua la finestra: prende il colore della parte alta del programma. Vedi «Finestre».",
      "https://github.com/Morzilla/kwin-ng", true, true},
+    {"ng_edgelight", NG_TEXT("NG Edge Light"), "NG Edge Light",
+     NG_TEXT("Aurora: a glow round the window in front, and a light that runs round it. See “Windows”."),
+     "Aurora: un bagliore intorno alla finestra in primo piano, e una luce che vi scorre intorno. Vedi «Finestre».",
+     "https://github.com/Morzilla/kwin-ng", true, true},
     {"kwin4_effect_shapecorners", NG_TEXT("KDE Rounded Corners"), "Angoli arrotondati di KDE",
      NG_TEXT("Not needed with Breeze NG, which rounds the windows itself: with this effect on, the outline of the windows breaks at the corners. Better off. Another project's."),
      "Con Breeze NG non serve, le finestre le arrotonda già lui: con questo effetto attivo il bordo delle finestre si interrompe negli angoli. Meglio spento. Di un altro progetto.",
@@ -1913,6 +1988,95 @@ void setEffectEnabled(const char *id, bool on)
 }
 
 //* an effect reads its settings again (KWin's own "reconfigure" does not reach the effects)
+// AuroraPanelCorners: the Plasma style's panel with the corners chosen. make-plasma-style.py keeps the panel drawn for
+// each radius in the style's ng/ folder; the one chosen goes in the place of the style's own file in the user's data
+// folder (Plasma takes each file of a style from the first data folder that has it), and Plasma starts again: it reads
+// its panel's corners only when it starts (a file changed under it, or the style set again, was not seen, 2026-12-19).
+// Not while a copy started from the desktop is running: Plasma itself carries it out, and it would stop; Plasma then
+// uses the corners the next time it starts.
+void applyPanelCorners(int radius)
+{
+    const QString theme = QStringLiteral("plasma/desktoptheme/breeze-ng-aurora/");
+    const QString source = QStandardPaths::locate(QStandardPaths::GenericDataLocation, theme + QStringLiteral("ng/panel-background-%1.svgz").arg(radius));
+    if (source.isEmpty()) {
+        return; // (a Plasma style from before the option)
+    }
+    const QString mine = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + theme;
+    const QString target = mine + QStringLiteral("translucent/widgets/panel-background.svgz");
+    // (a folder of the style in the user's data folder is taken as the style's own: without its plasmarc and its
+    // metadata, Plasma used its default blur and contrast for the whole style, and the panel came out greyer and
+    // denser than with the style's own corners, 2026-12-19. They go there with the panel)
+    const bool ownStyle = QFileInfo::exists(mine + QStringLiteral("ng")); // (the style installed in the user's folder)
+    const auto put = [](const QString &from, const QString &to) {
+        QDir().mkpath(QFileInfo(to).absolutePath());
+        const QString beside = to + QStringLiteral(".ngnew");
+        QFile::remove(beside);
+        if (!QFile::copy(from, beside) || std::rename(QFile::encodeName(beside).constData(), QFile::encodeName(to).constData()) != 0) {
+            QFile::remove(beside);
+            return false;
+        }
+        return true;
+    };
+    if (radius == 14 && !ownStyle) {
+        // (the style installed for the whole system and its own corners chosen: the user's copies go, and the system's
+        // files are used, with their updates)
+        QFile::remove(target);
+        QFile::remove(mine + QStringLiteral("plasmarc"));
+        QFile::remove(mine + QStringLiteral("metadata.json"));
+        QDir dir(mine);
+        for (const QString &sub : {QStringLiteral("translucent/widgets"), QStringLiteral("translucent"), QString()}) {
+            dir.rmdir(mine + sub); // (only when empty)
+        }
+    } else {
+        if (!ownStyle) {
+            for (const QString &file : {QStringLiteral("plasmarc"), QStringLiteral("metadata.json")}) {
+                const QString theirs = QStandardPaths::locate(QStandardPaths::GenericDataLocation, theme + file);
+                if (!theirs.isEmpty() && theirs != mine + file) {
+                    put(theirs, mine + file);
+                }
+            }
+        }
+        if (!put(source, target)) {
+            return;
+        }
+    }
+    // a copy carried out by Plasma: a file worker whose parent is plasmashell
+    const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : pids) {
+        bool number = false;
+        pid.toInt(&number);
+        if (!number) {
+            continue;
+        }
+        QFile cmdline(QStringLiteral("/proc/%1/cmdline").arg(pid));
+        if (!cmdline.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QByteArray command = cmdline.readAll();
+        if (!command.contains("kioworker") || !(command.contains("/file.so") || command.contains("kio_file.so"))) {
+            continue;
+        }
+        QFile status(QStringLiteral("/proc/%1/status").arg(pid));
+        QString parent;
+        if (status.open(QIODevice::ReadOnly)) {
+            const QList<QByteArray> lines = status.readAll().split('\n');
+            for (const QByteArray &line : lines) {
+                if (line.startsWith("PPid:")) {
+                    parent = QString::fromLatin1(line.mid(5).trimmed());
+                }
+            }
+        }
+        QFile parentName(QStringLiteral("/proc/%1/comm").arg(parent));
+        if (!parent.isEmpty() && parentName.open(QIODevice::ReadOnly) && parentName.readAll().trimmed() == "plasmashell") {
+            return;
+        }
+    }
+    QProcess::startDetached(QStringLiteral("sh"),
+                            {QStringLiteral("-c"),
+                             QStringLiteral("if systemctl --user -q is-active plasma-plasmashell.service; then systemctl --user restart plasma-plasmashell.service; "
+                                            "else kquitapp6 plasmashell; sleep 1; setsid kstart plasmashell; fi")});
+}
+
 void reconfigureEffect(const char *id)
 {
 #if HAVE_QTDBUS
@@ -2251,9 +2415,17 @@ enum Extra {
     XOutline,
     XRounded,
     XBorderMaximized,
+    XEdgeLight, // [Common] AuroraEdgeLight: NG Edge Light's glow round the window in front
+    XEdgeLightAnimated, // [Common] AuroraEdgeLightAnimated: with its moving light (and the lap when a window opens)
+    XEdgeLightPulse, // [Common] AuroraEdgeLightPulse: the glow breathes
+    XEdgeLightStrength, // [Common] AuroraEdgeLightStrength: how strong the glow and the moving light are, 25-200 %
+    XEdgeLightColours, // [Common] AuroraEdgeLightColours: 0 the accent's gradient ("accent"), 1 the window's own ("window")
+    XEdgeLightSoftness, // [Common] AuroraEdgeLightSoftness: how far the glow spreads and how softly it fades, 0-100 %
+    XPanelCorners, // [Common] AuroraPanelCorners: the corners of Aurora's Plasma panel, 0 14 px, 1 9 px, 2 6 px
     XCount
 };
 const char *const decorationBlurs[] = {"frame", "full", "off"};
+const int panelRadii[] = {14, 9, 6}; // (make-plasma-style.py PANEL_RADII)
 const char *const launchFeedbacks[] = {"prescreen", "bounce", "none"};
 const char *const launchDissolves[] = {"instant", "quick", "soft"};
 const char *const launchKinds[] = {"skeleton", "splash", "tile", "grow", "outline", "discreet"};
@@ -2310,6 +2482,16 @@ QStringList extraSaved(bool defaults = false)
     values << ngFlag(decoration.outlineEnabled());
     values << ngFlag(decoration.roundedCorners());
     values << ngFlag(decoration.drawBorderOnMaximizedWindows());
+    values << flag(common, "AuroraEdgeLight", true);
+    values << flag(common, "AuroraEdgeLightAnimated", true);
+    values << flag(common, "AuroraEdgeLightPulse", true);
+    values << QString::number(defaults ? 100 : qBound(25, common.readEntry("AuroraEdgeLightStrength", 100), 200));
+    values << QString::number(!defaults && common.readEntry("AuroraEdgeLightColours", QString()) == QLatin1String("window") ? 1 : 0);
+    values << QString::number(defaults ? 50 : qBound(0, common.readEntry("AuroraEdgeLightSoftness", 50), 100));
+    {
+        const int corners = defaults ? 14 : common.readEntry("AuroraPanelCorners", 14);
+        values << QString::number(corners <= 6 ? 2 : corners <= 9 ? 1 : 0);
+    }
     return values;
 }
 
@@ -2322,6 +2504,13 @@ void extraSave(const QStringList &values)
     KConfigGroup common = config->group(QStringLiteral("Common")), launch = config->group(QStringLiteral("Launch"));
     common.writeEntry("DecorationBlur", decorationBlurs[qBound(0, values.at(XDecorationBlur).toInt(), 2)]);
     common.writeEntry("TitleTone", on(XTitleTone));
+    common.writeEntry("AuroraEdgeLight", on(XEdgeLight));
+    common.writeEntry("AuroraEdgeLightAnimated", on(XEdgeLightAnimated));
+    common.writeEntry("AuroraEdgeLightPulse", on(XEdgeLightPulse));
+    common.writeEntry("AuroraEdgeLightStrength", qBound(25, values.at(XEdgeLightStrength).toInt(), 200));
+    common.writeEntry("AuroraEdgeLightColours", values.at(XEdgeLightColours).toInt() == 1 ? "window" : "accent");
+    common.writeEntry("AuroraEdgeLightSoftness", qBound(0, values.at(XEdgeLightSoftness).toInt(), 100));
+    common.writeEntry("AuroraPanelCorners", panelRadii[qBound(0, values.at(XPanelCorners).toInt(), 2)]);
     launch.writeEntry("Feedback", launchFeedbacks[qBound(0, values.at(XFeedback).toInt(), 2)]);
     launch.writeEntry("Kind", launchKinds[qBound(0, values.at(XKind).toInt(), 5)]);
     launch.writeEntry("Style", launchStyles[qBound(0, values.at(XStyle).toInt(), 6)]);
@@ -2907,6 +3096,10 @@ QWidget *StyleConfig::pageLights()
                                  ngText("A fine texture over the lights: it hides the bands that faint gradients show on some screens.",
                                         "Una trama fine sopra le luci: nasconde le bande che le sfumature tenui mostrano su certi schermi."),
                                  0, 100, &m_auroraGrainValue);
+        m_auroraThickness = sliderIn(s, ngText("Thickness of the glass", "Spessore del vetro"),
+                                     ngText("Lighter at the top and darker towards the bottom, with a glow inside the edges: windows look like a slab of glass more than a sheet. 0: off.",
+                                            "Più chiaro in alto e più scuro verso il basso, con un alone dentro i bordi: le finestre sembrano una lastra di vetro più che un foglio. 0: spento."),
+                                     0, 100, &m_auroraThicknessValue);
         m_auroraDim = toggle(s, ngText("Windows in the background dim their lights and title bar", "Le finestre in secondo piano abbassano luci e barra del titolo"));
         auto *defaults = new QPushButton(ngText("Aurora's defaults", "Valori predefiniti di Aurora"), sw);
         row(s, QString(),
@@ -2931,6 +3124,7 @@ QWidget *StyleConfig::pageLights()
             m_auroraSecondStrength->setValue(preset("AuroraSecondStrength"));
             m_auroraMenuAccent->setValue(preset("AuroraMenuAccent"));
             m_auroraGrain->setValue(preset("AuroraGrain"));
+            m_auroraThickness->setValue(preset("AuroraThickness"));
             m_auroraPlasmaPanel->setValue(preset("AuroraPlasmaPanel"));
             m_auroraFloatingPanel->setChecked(true);
             m_auroraRing->setCurrentIndex(preset("AuroraRing"));
@@ -3100,12 +3294,48 @@ QWidget *StyleConfig::pageWindows()
                                         "Una sola ombra per finestre, menu e suggerimenti: la decorazione e lo stile leggono la stessa impostazione."));
         m_shadowSize = segment(s, ngText("Shadow of windows, menus and tooltips", "Ombra di finestre, menu e suggerimenti"), QString(),
                                {ngText("None", "Nessuna"), ngTextc("size of the shadow", "Small", "Piccola"), ngTextc("size of the shadow", "Medium", "Media"), ngTextc("size of the shadow", "Large", "Grande"), ngTextc("size of the shadow", "Very large", "Molto grande")});
-        m_shadowStrength = sliderIn(s, ngText("Shadow strength", "Intensità delle ombre"), QString(), 25, 255, &m_shadowStrengthValue);
+        m_shadowStrength = sliderIn(s, ngText("Shadow strength", "Intensità delle ombre"), QString(), 25, 510, &m_shadowStrengthValue);
         m_outline = toggle(s, ngText("Outline of the window", "Contorno della finestra"));
         m_roundedCorners = toggle(s, ngText("Round bottom corners on windows without borders", "Angoli bassi arrotondati nelle finestre senza bordi"));
         m_borderMaximized = toggle(s, ngText("Border on maximized and tiled windows", "Bordo sulle finestre massimizzate e affiancate"),
                                    ngText("Lets you resize from the edges that touch the screen's; scroll bars and close buttons no longer touch them.",
                                           "Permette di ridimensionare dai bordi che toccano quelli dello schermo; barre di scorrimento e pulsanti di chiusura non li toccano più."));
+    }
+    {
+        // NG Edge Light, KWin's effect (2026-12-18, asked for: "due opzioni, una per abilitare solo il glow intorno alla
+        // finestra e uno per animarlo")
+        QVBoxLayout *s = section(body, ngText("Light round the window", "Luce intorno alla finestra"),
+                                 ngText("Aurora only. Needs the NG Edge Light effect of KWin: see “Desktop”.",
+                                        "Solo con Aurora. Richiede l'effetto NG Edge Light di KWin: vedi «Desktop»."));
+        // (2026-12-18: "le impostazioni per il bagliore falle grafiche": tiles with a picture, as the title bar's)
+        auto *kinds = new NgTiles(3, 84, s->parentWidget());
+        kinds->addTile(ngEdgeLightPicture(0, false), ngText("Off", "Spento"));
+        kinds->addTile(ngEdgeLightPicture(1, false), ngText("Still", "Fermo"), ngText("A soft light round the window in front", "Una luce morbida intorno alla finestra in primo piano"));
+        kinds->addTile(ngEdgeLightPicture(2, false), ngText("Animated", "Animato"),
+                       ngText("A lap when a window opens, then a light running slowly round", "Un giro quando una finestra si apre, poi una luce che scorre lenta"));
+        s->addWidget(kinds);
+        m_edgeLightKind = kinds;
+        watch(m_edgeLightKind);
+        auto *colours = new NgTiles(2, 84, s->parentWidget());
+        colours->addTile(ngEdgeLightPicture(1, false), ngText("Accent", "Accento"), ngText("The accent's gradient, to the second colour", "Il gradiente dell'accento, verso il secondo colore"));
+        colours->addTile(ngEdgeLightPicture(1, true), ngText("Window", "Finestra"),
+                         ngText("The colours along its edges, livelier; silver where it is grey", "I colori lungo i suoi bordi, ravvivati; argento dove è grigia"));
+        s->addWidget(colours);
+        m_edgeLightColours = colours;
+        watch(m_edgeLightColours);
+        m_edgeLightPulse = toggle(s, ngText("Pulse", "Pulsazione"),
+                                  ngText("The glow breathes gently, a breath every few seconds.", "Il bagliore respira piano, un respiro ogni pochi secondi."));
+        m_edgeLightStrength = sliderIn(s, ngText("Strength of the glow", "Intensità del bagliore"), QString(), 25, 200, &m_edgeLightStrengthValue);
+        m_edgeLightSoftness = sliderIn(s, ngText("Softness of the glow", "Sfumatura del bagliore"),
+                                       ngText("How far it spreads out of the window and how softly it fades.", "Quanto si allarga fuori dalla finestra e quanto piano sfuma."), 0, 100,
+                                       &m_edgeLightSoftnessValue);
+        connect(m_edgeLightKind->group(), &QButtonGroup::idToggled, this, [this](int, bool) {
+            const bool on = m_edgeLightKind->currentIndex() > 0;
+            m_edgeLightColours->setEnabled(on);
+            m_edgeLightPulse->setEnabled(on);
+            m_edgeLightStrength->setEnabled(on);
+            m_edgeLightSoftness->setEnabled(on);
+        });
     }
     {
         QVBoxLayout *s = section(body, ngText("Dragging", "Trascinamento"));
@@ -3285,6 +3515,12 @@ QWidget *StyleConfig::pageDesktop()
         m_auroraFloatingPanel = toggle(s, ngText("Floating panel", "Pannello galleggiante"),
                                        ngText("Apart from the screen edge, with round corners. A panel you then change in Plasma's own settings is left as you set it.",
                                               "Staccato dal bordo dello schermo, con gli angoli arrotondati. Un pannello che poi cambi dalle impostazioni di Plasma resta come lo hai messo."));
+        // (issue #26: Plasma draws no panel thinner than its two corners)
+        m_panelCorners = segment(s, ngText("Corners", "Angoli"),
+                                 ngText("Smaller corners let the panel be thinner: Plasma will not make a panel thinner than its two corners. Plasma starts again to use them.",
+                                        "Angoli più piccoli permettono un pannello più sottile: Plasma non fa un pannello più sottile dei suoi due angoli. Plasma si riavvia per usarli."),
+                                 {ngText("Round (14 px)", "Arrotondati (14 px)"), ngText("Medium (9 px)", "Medi (9 px)"), ngText("Small (6 px)", "Piccoli (6 px)")});
+        watch(m_panelCorners);
         // (the same setting as on the Glass page: the two sliders move together)
         m_plasmaPanelDesktop = slider(40, 100, s->parentWidget());
         m_plasmaPanelDesktopValue = new QLabel(s->parentWidget());
@@ -3429,6 +3665,15 @@ QStringList StyleConfig::extraShown() const
     values << ngFlag(m_outline->isChecked());
     values << ngFlag(m_roundedCorners->isChecked());
     values << ngFlag(m_borderMaximized->isChecked());
+    // (the tiles: off, still, animated; off keeps the animation as it was, for when the glow comes back)
+    const int kind = m_edgeLightKind->currentIndex();
+    values << ngFlag(kind > 0);
+    values << ngFlag(kind == 2 || (kind == 0 && m_edgeLightAnimatedKept));
+    values << ngFlag(m_edgeLightPulse->isChecked());
+    values << QString::number(m_edgeLightStrength->value());
+    values << QString::number(m_edgeLightColours->currentIndex());
+    values << QString::number(m_edgeLightSoftness->value());
+    values << QString::number(m_panelCorners->currentIndex());
     return values;
 }
 
@@ -3459,6 +3704,17 @@ void StyleConfig::showExtra(const QStringList &values)
     m_outline->setChecked(on(XOutline));
     m_roundedCorners->setChecked(on(XRounded));
     m_borderMaximized->setChecked(on(XBorderMaximized));
+    m_edgeLightKind->setCurrentIndex(!on(XEdgeLight) ? 0 : on(XEdgeLightAnimated) ? 2 : 1);
+    m_edgeLightAnimatedKept = on(XEdgeLightAnimated);
+    m_edgeLightPulse->setChecked(on(XEdgeLightPulse));
+    m_edgeLightPulse->setEnabled(on(XEdgeLight));
+    m_edgeLightStrength->setValue(values.at(XEdgeLightStrength).toInt());
+    m_edgeLightStrength->setEnabled(on(XEdgeLight));
+    m_edgeLightColours->setCurrentIndex(values.at(XEdgeLightColours).toInt());
+    m_edgeLightColours->setEnabled(on(XEdgeLight));
+    m_edgeLightSoftness->setValue(values.at(XEdgeLightSoftness).toInt());
+    m_edgeLightSoftness->setEnabled(on(XEdgeLight));
+    m_panelCorners->setCurrentIndex(values.at(XPanelCorners).toInt());
 }
 
 int StyleConfig::animationIndex() const
@@ -3501,6 +3757,7 @@ void StyleConfig::save()
     StyleConfigData::setAuroraSecondStrength(m_auroraSecondStrength->value());
     StyleConfigData::setAuroraMenuAccent(m_auroraMenuAccent->value());
     StyleConfigData::setAuroraGrain(m_auroraGrain->value());
+    StyleConfigData::setAuroraThickness(m_auroraThickness->value());
     StyleConfigData::setAuroraPlasmaPanel(m_auroraPlasmaPanel->value());
     StyleConfigData::setAuroraFloatingPanel(m_auroraFloatingPanel->isChecked());
     StyleConfigData::setAuroraRing(m_auroraRing->currentIndex());
@@ -3522,8 +3779,10 @@ void StyleConfig::save()
     }
     // the window decoration draws the title bar with the same glass and lights
     bool decorationChanged = blurChanged || secondChanged || m_auroraBody->value() != m_savedAuroraBody || m_auroraLights->value() != m_savedAuroraLights || m_auroraAccentStrength->value() != m_savedAccentStrength
-        || m_auroraSecondStrength->value() != m_savedSecondStrength || m_auroraGrain->value() != m_savedAuroraGrain;
+        || m_auroraSecondStrength->value() != m_savedSecondStrength || m_auroraGrain->value() != m_savedAuroraGrain
+        || m_auroraThickness->value() != m_savedAuroraThickness;
     m_savedAuroraGrain = m_auroraGrain->value();
+    m_savedAuroraThickness = m_auroraThickness->value();
     m_savedAuroraBody = m_auroraBody->value();
     m_savedAuroraLights = m_auroraLights->value();
     m_savedAccentStrength = m_auroraAccentStrength->value();
@@ -3556,6 +3815,9 @@ void StyleConfig::save()
         const QStringList shown = extraShown(), saved = extraSaved();
         if (shown != saved) {
             extraSave(shown);
+            // (the animation as now saved: the glow switched off later keeps this one, not the one the page opened with;
+            // review)
+            m_edgeLightAnimatedKept = shown.at(XEdgeLightAnimated) == QLatin1String("1");
             bool launchChanged = false, windowsChanged = false;
             for (int i = 0; i < XCount; ++i) {
                 if (shown.at(i) != saved.at(i)) {
@@ -3569,6 +3831,14 @@ void StyleConfig::save()
             }
             if (shown.at(XTitleTone) != saved.at(XTitleTone)) {
                 reconfigureEffect("ng_titletone");
+            }
+            if (shown.at(XEdgeLight) != saved.at(XEdgeLight) || shown.at(XEdgeLightAnimated) != saved.at(XEdgeLightAnimated)
+                || shown.at(XEdgeLightPulse) != saved.at(XEdgeLightPulse) || shown.at(XEdgeLightStrength) != saved.at(XEdgeLightStrength)
+                || shown.at(XEdgeLightColours) != saved.at(XEdgeLightColours) || shown.at(XEdgeLightSoftness) != saved.at(XEdgeLightSoftness)) {
+                reconfigureEffect("ng_edgelight");
+            }
+            if (shown.at(XPanelCorners) != saved.at(XPanelCorners)) {
+                applyPanelCorners(panelRadii[qBound(0, shown.at(XPanelCorners).toInt(), 2)]);
             }
             if (windowsChanged) {
                 decorationChanged = true;
@@ -3659,6 +3929,7 @@ void StyleConfig::defaults()
     // the page shows the defaults, while the settings in memory go back to what is saved: compared with the defaults
     // themselves, the page matched them, said "nothing changed", and OK saved nothing (the old settings came back)
     const int savedGrain = m_savedAuroraGrain, savedBody = m_savedAuroraBody, savedLights = m_savedAuroraLights;
+    const int savedThickness = m_savedAuroraThickness; // (as the others: Apply then sees a change of the thickness alone; review)
     const int savedAccent = m_savedAccentStrength, savedSecond = m_savedSecondStrength;
     const bool tried = m_accentTried; // (an accent on trial stays one: load() takes what it finds for applied)
     const QString accentBefore = m_savedAccent, secondBefore = m_savedSecond;
@@ -3670,6 +3941,7 @@ void StyleConfig::defaults()
     m_savedAccent = accentBefore;
     m_savedSecond = secondBefore;
     m_savedAuroraGrain = savedGrain;
+    m_savedAuroraThickness = savedThickness;
     m_savedAuroraBody = savedBody;
     m_savedAuroraLights = savedLights;
     m_savedAccentStrength = savedAccent;
@@ -3799,12 +4071,15 @@ void StyleConfig::updateChanged()
     m_auroraBodyValue->setText(QStringLiteral("%1 %").arg(m_auroraBody->value()));
     m_auroraSidebarValue->setText(QStringLiteral("%1 %").arg(m_auroraSidebar->value()));
     m_auroraPanelValue->setText(QStringLiteral("%1 %").arg(m_auroraPanel->value()));
+    m_edgeLightStrengthValue->setText(QStringLiteral("%1 %").arg(m_edgeLightStrength->value()));
+    m_edgeLightSoftnessValue->setText(QStringLiteral("%1 %").arg(m_edgeLightSoftness->value()));
     m_auroraButtonValue->setText(QStringLiteral("%1 %").arg(m_auroraButton->value()));
     m_auroraLightsValue->setText(QStringLiteral("%1 %").arg(m_auroraLights->value()));
     m_auroraAccentStrengthValue->setText(QStringLiteral("%1 %").arg(m_auroraAccentStrength->value()));
     m_auroraSecondStrengthValue->setText(QStringLiteral("%1 %").arg(m_auroraSecondStrength->value()));
     m_auroraMenuAccentValue->setText(QStringLiteral("%1 %").arg(m_auroraMenuAccent->value()));
     m_auroraGrainValue->setText(QStringLiteral("%1 %").arg(m_auroraGrain->value()));
+    m_auroraThicknessValue->setText(QStringLiteral("%1 %").arg(m_auroraThickness->value()));
     m_auroraPlasmaPanelValue->setText(QStringLiteral("%1 %").arg(m_auroraPlasmaPanel->value()));
     m_plasmaPanelDesktopValue->setText(QStringLiteral("%1 %").arg(m_plasmaPanelDesktop->value()));
     m_blurStrengthValue->setText(QString::number(m_blurStrength->value()));
@@ -3853,6 +4128,7 @@ void StyleConfig::updateChanged()
         || m_auroraButton->value() != StyleConfigData::auroraButtonVeil() || m_auroraLights->value() != StyleConfigData::auroraLights()
         || m_auroraAccentStrength->value() != StyleConfigData::auroraAccentStrength() || m_auroraSecondStrength->value() != StyleConfigData::auroraSecondStrength()
         || m_auroraMenuAccent->value() != StyleConfigData::auroraMenuAccent() || m_auroraGrain->value() != StyleConfigData::auroraGrain()
+        || m_auroraThickness->value() != StyleConfigData::auroraThickness()
         || m_auroraPlasmaPanel->value() != StyleConfigData::auroraPlasmaPanel() || m_auroraFloatingPanel->isChecked() != StyleConfigData::auroraFloatingPanel()
         || m_auroraRing->currentIndex() != StyleConfigData::auroraRing() || m_auroraSecond != StyleConfigData::auroraSecondAccent()
         || m_auroraDim->isChecked() != StyleConfigData::auroraDimInactive() || (m_auroraAccentRight->currentIndex() == 1) != StyleConfigData::auroraAccentRight()
@@ -3899,6 +4175,7 @@ void StyleConfig::load()
     m_auroraSecondStrength->setValue(StyleConfigData::auroraSecondStrength());
     m_auroraMenuAccent->setValue(StyleConfigData::auroraMenuAccent());
     m_auroraGrain->setValue(StyleConfigData::auroraGrain());
+    m_auroraThickness->setValue(StyleConfigData::auroraThickness());
     m_auroraPlasmaPanel->setValue(StyleConfigData::auroraPlasmaPanel());
     m_auroraFloatingPanel->setChecked(StyleConfigData::auroraFloatingPanel());
     m_auroraRing->setCurrentIndex(qBound(0, StyleConfigData::auroraRing(), 3));
@@ -3928,6 +4205,7 @@ void StyleConfig::load()
         b->setChecked(b->property("colour").toString() == m_auroraSecond);
     }
     m_savedAuroraGrain = m_auroraGrain->value();
+    m_savedAuroraThickness = m_auroraThickness->value();
     m_blurStrength->setValue(blurStrength());
     m_savedAuroraBody = m_auroraBody->value();
     m_savedAuroraLights = m_auroraLights->value();
