@@ -90,6 +90,10 @@ public:
     /** the current item of a menu, and its text, as drawMenuItemControl has them */
     Q_INVOKABLE QColor ngMenuSelectionColour() const;
     Q_INVOKABLE QColor ngMenuSelectionTextColour() const;
+    /** selected text in a field, and its ground (Helper::textSelection), for Qt Quick's fields */
+    Q_INVOKABLE QColor ngTextSelectionColour() const;
+    Q_INVOKABLE QColor ngTextSelectionTextColour() const;
+    void ngTextSelection(QWidget *widget);
 
     //* constructor
     explicit Style();

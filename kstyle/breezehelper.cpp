@@ -380,6 +380,12 @@ bool Helper::windowActive(const QWidget *widget) const
     return owner && owner == window;
 }
 
+QColor Helper::plainHighlight(const QPalette &palette)
+{
+    const QColor highlight = palette.color(QPalette::Active, QPalette::Highlight);
+    return highlight.alpha() > 0 && highlight.alpha() < 255 ? QApplication::palette().color(QPalette::Active, QPalette::Highlight) : highlight;
+}
+
 qreal Helper::auroraVeil(const QPalette &palette, bool button) const
 {
     const int percent = qBound(0, button ? StyleConfigData::auroraButtonVeil() : StyleConfigData::auroraPanelVeil(), 40);
@@ -411,7 +417,7 @@ QColor Helper::auroraVeilColor(const QPalette &palette, bool button, qreal facto
     // (auroraVeil() is 3/4 of the setting on light schemes: 7 % gives 0.46 for panels, 0.55 for buttons and fields)
     // (frost: white with a tinge of the accent, 12 % for panels and 15 % for fields and buttons, so that fields, buttons and panels take its colour; a grey
     // accent leaves it white. As ngAuroraFrost in Dolphin NG)
-    const QColor accent = palette.color(QPalette::Active, QPalette::Highlight);
+    const QColor accent = plainHighlight(palette);
     const qreal t = (accent.hslSaturationF() < 0.15 || !StyleConfigData::accentTint()) ? 0.0 : (button ? 0.15 : 0.12); // (fields and buttons: more of it, the panels have the glass darkening them)
     return QColor::fromRgbF(1.0 - t + t * accent.redF(), 1.0 - t + t * accent.greenF(), 1.0 - t + t * accent.blueF(),
                             qMin((auroraVeil(palette, button) * (button ? 11.0 : 8.8) * factor) + more * 3.0, 0.94));
@@ -791,7 +797,7 @@ QBrush Helper::auroraFillBrush(const QColor &first, const QPointF &from, const Q
 
 int Helper::accentText(const QPalette &palette) const
 {
-    const QColor accent = palette.color(QPalette::Active, QPalette::Highlight);
+    const QColor accent = plainHighlight(palette);
     if (accent.hslSaturationF() < 0.15 || qEnvironmentVariable("BREEZE_NG_TINTED_TEXT") == QLatin1String("0")) {
         return 0;
     }
@@ -801,7 +807,7 @@ int Helper::accentText(const QPalette &palette) const
 // (the tones of the mockup "Testi verso l'accento", variants C and D, 2026-11-25)
 static qreal ngAccentHue(const QPalette &palette)
 {
-    const qreal hue = palette.color(QPalette::Active, QPalette::Highlight).hslHueF();
+    const qreal hue = Helper::plainHighlight(palette).hslHueF();
     return hue < 0 ? 0.58 : hue;
 }
 
@@ -850,9 +856,78 @@ QColor Helper::auroraSelectionText(const QPalette &palette) const
     return palette.color(QPalette::Active, QPalette::Text);
 }
 
+static qreal ngContrast(const QColor &a, const QColor &b)
+{
+    auto luminance = [](const QColor &c) {
+        auto linear = [](qreal v) {
+            return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF()) + 0.0722 * linear(c.blueF());
+    };
+    const qreal first = luminance(a), second = luminance(b);
+    return (qMax(first, second) + 0.05) / (qMin(first, second) + 0.05);
+}
+
+// \a colour made darker (or lighter) by small steps until it is told from \a other by 4.5:1
+static QColor ngReadable(QColor colour, const QColor &other, bool darker)
+{
+    float h, s, l;
+    colour.getHslF(&h, &s, &l);
+    while (ngContrast(colour, other) < 4.6 && l > 0.0f && l < 1.0f) {
+        l = qBound(0.0f, l + (darker ? -0.01f : 0.01f), 1.0f);
+        colour = QColor::fromHslF(h, s, l);
+    }
+    return colour;
+}
+
+Helper::TextSelection Helper::textSelection() const
+{
+    const QPalette palette = QApplication::palette();
+    const QColor highlight = palette.color(QPalette::Active, QPalette::Highlight);
+    if (!isGlass()) {
+        // Soft: its selections are the scheme's highlight; a little deeper where the scheme's own text did not read
+        // on it (white on the light scheme's blue: 4.1)
+        const QColor text = palette.color(QPalette::Active, QPalette::HighlightedText);
+        const QColor fill = ngReadable(highlight, text, text.lightnessF() > 0.5);
+        return {fill, ngReadable(text, fill, text.lightnessF() <= 0.5)};
+    }
+    if (auroraFullSelection()) {
+        const QColor white(255, 255, 255);
+        return {ngReadable(auroraSelection(palette), white, true), white};
+    }
+    // Glass and Aurora: the accent of their selections, only a little see-through: how a row's name reads depends on what
+    // is behind the window, a word in a field has to read always. Reckoned for the worst ground there may be (a
+    // white window behind a dark glass, a black one behind a light: a third of the scheme's colour is left, or half)
+    auto over = [](const QColor &top, const QColor &under, qreal alpha) {
+        return QColor::fromRgbF(top.redF() * alpha + under.redF() * (1 - alpha), top.greenF() * alpha + under.greenF() * (1 - alpha), top.blueF() * alpha + under.blueF() * (1 - alpha));
+    };
+    const bool dark = isDark(palette);
+    const QColor ground = palette.color(QPalette::Active, QPalette::Base);
+    const QColor worst = over(ground, dark ? QColor(255, 255, 255) : QColor(0, 0, 0), dark ? 0.35 : 0.5);
+    QColor fill, text = auroraSelectionText(palette);
+    if (dark) {
+        // (the luminous accent, brought down until the theme's light text reads on it)
+        fill = auroraAccent(palette, 1.0);
+        float h, s, l;
+        fill.getHslF(&h, &s, &l);
+        while (l > 0.2f && ngContrast(text, over(fill, worst, 0.88)) < 4.6) {
+            l -= 0.01f;
+            fill = QColor::fromHslF(h, s, l);
+        }
+    } else {
+        // (the frosted sheet of a selected row with twice its accent, laid on the scheme's ground: a row is a large
+        // surface, a word is not, and with the row's own sheet it hardly showed on a white field)
+        const QColor sheet = auroraSelection(palette, 0.24);
+        fill = over(sheet, ground, sheet.alphaF());
+    }
+    text = ngReadable(text, over(fill, worst, 0.88), !dark);
+    fill.setAlphaF(0.88);
+    return {fill, text};
+}
+
 QColor Helper::auroraAccent(const QPalette &palette, qreal alpha) const
 {
-    const QColor highlight = palette.color(QPalette::Active, QPalette::Highlight);
+    const QColor highlight = plainHighlight(palette);
     const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
     const qreal saturation = (highlight.hslSaturationF() < 0.15 ? highlight.hslSaturationF() : qBound(0.55, highlight.hslSaturationF() * 1.3, 0.90));
     QColor accent = QColor::fromHslF(hue, saturation, isDark(palette) ? 0.66 : 0.52);
@@ -932,7 +1007,7 @@ static QString ngLightsKey(const QSize &pixels, qreal dpr, const QPalette &palet
         .arg(pixels.width())
         .arg(pixels.height())
         .arg(dpr)
-        .arg(palette.color(QPalette::Active, QPalette::Highlight).rgba(), 0, 16)
+        .arg(Helper::plainHighlight(palette).rgba(), 0, 16)
         .arg(dark ? 1 : 0)
         .arg(dimmed ? 1 : 0)
         .arg(StyleConfigData::auroraLights())
@@ -957,7 +1032,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         const QWidget *shown = painter->device() && painter->device()->devType() == QInternal::Widget ? static_cast<const QWidget *>(painter->device())->window() : nullptr;
         const bool frameless = shown && (shown->windowFlags() & Qt::FramelessWindowHint);
         BreezeNg::paintAuroraThickness(painter, windowRect, Qt::LeftEdge | Qt::RightEdge | Qt::BottomEdge | (frameless ? Qt::TopEdge : Qt::Edges()), frameless ? 40 : 0,
-                                       StyleConfigData::auroraThickness(), isDark(palette), 1.0, palette.color(QPalette::Active, QPalette::Highlight),
+                                       StyleConfigData::auroraThickness(), isDark(palette), 1.0, plainHighlight(palette),
                                        QColor(StyleConfigData::auroraSecondAccent()), shown && shown->isMaximized() ? 0 : 14);
     });
     // The lights are three radial gradients, a wash and a grain over the whole window: computed pixel by pixel, the
@@ -1116,7 +1191,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
     // dimmed the window to grey instead of tinting it)
     // lights, not paint: the hue of the accent, but always luminous (a scheme's highlight may be a dark blue, which
     // would dim the window instead of lighting it)
-    const QColor highlight = palette.color(QPalette::Active, QPalette::Highlight);
+    const QColor highlight = plainHighlight(palette);
     const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
     const qreal saturation = (highlight.hslSaturationF() < 0.15 ? highlight.hslSaturationF() : qBound(0.60, highlight.hslSaturationF() * 1.4, 0.95));
     // (light schemes: 0.76, coloured enough to tint the corners of a light sheet; at 0.90 they were nearly white and the

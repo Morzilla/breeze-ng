@@ -3934,6 +3934,7 @@ public:
             glass(theme, parent);
             lateActive(theme, parent);
         }
+        selectedText(theme, parent);
 #endif
         return theme;
     }
@@ -4653,6 +4654,54 @@ private:
         QTimer::singleShot(1500, page, [apply] {
             (*apply)();
         });
+    }
+
+    // The colours of selected text in a field or an editor of Qt Quick, as the widget style gives them to the widgets'
+    // (asked of it: one reckoning, for every look; without Breeze NG's style nothing changes). qqc2-desktop-style binds
+    // them to the theme's highlight, the full accent: it is written over, again each time the binding writes. A field
+    // with a colour of its own keeps it.
+    void selectedText(PlatformTheme *theme, QObject *parent)
+    {
+        if (!theme || !parent || !(parent->inherits("QQuickTextInput") || parent->inherits("QQuickTextEdit"))) {
+            return;
+        }
+        QPointer<PlatformTheme> guard(theme);
+        QPointer<QQuickItem> field(qobject_cast<QQuickItem *>(parent));
+        auto apply = [guard, field] {
+            if (field && !field->isEnabled()) {
+                return; // (the scheme's faint one, as the widgets')
+            }
+            QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+            QColor fill, text;
+            if (!guard || !field || !style || !QMetaObject::invokeMethod(style, "ngTextSelectionColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, fill))
+                || !QMetaObject::invokeMethod(style, "ngTextSelectionTextColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, text))) {
+                return;
+            }
+            const QColor now = field->property("selectionColor").value<QColor>();
+            const QVariant last = field->property("_breeze_ng_text_selection");
+            if (now != guard->highlightColor() && !(last.isValid() && now == last.value<QColor>())) {
+                return;
+            }
+            field->setProperty("_breeze_ng_text_selection", fill);
+            if (now != fill) {
+                field->setProperty("selectionColor", fill);
+            }
+            if (field->property("selectedTextColor").value<QColor>() != text) {
+                field->setProperty("selectedTextColor", text);
+            }
+        };
+        auto *relay = new Relay(theme, [guard, apply] {
+            if (guard) {
+                QTimer::singleShot(0, guard, apply); // (once the theme has told all its colours)
+            }
+        });
+        for (const char *name : {"selectionColor", "selectedTextColor"}) { // (a field and an editor name the signals alike, but with other arguments)
+            const QMetaMethod told = parent->metaObject()->property(parent->metaObject()->indexOfProperty(name)).notifySignal();
+            QObject::connect(parent, told, relay, relay->metaObject()->method(relay->metaObject()->indexOfSlot("fire()")));
+        }
+        QObject::connect(m_notifier, &LookNotifier::changed, relay, &Relay::fire);
+        QTimer::singleShot(0, theme, apply);
+        QTimer::singleShot(500, theme, apply); // (the widget style may come after the first items)
     }
 
     void glass(PlatformTheme *theme, QObject *parent)

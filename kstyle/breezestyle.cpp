@@ -547,6 +547,43 @@ static void ngAccentTitle(QLabel *label, const Helper &helper)
     label->setProperty("_breeze_ng_title", true);
 }
 
+// Text that can be selected: a field, an editor, a label the pointer can select (not KTextEditor's views, which have
+// colours of their own)
+static bool ngHoldsText(const QWidget *widget)
+{
+    if (auto label = qobject_cast<const QLabel *>(widget)) {
+        return label->textInteractionFlags() & (Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    }
+    return qobject_cast<const QLineEdit *>(widget) || qobject_cast<const QTextEdit *>(widget) || qobject_cast<const QPlainTextEdit *>(widget);
+}
+
+// The colours of selected text (Helper::textSelection). Qt takes them from the widget's palette, where the highlight was
+// the scheme's: a block of the full accent, and in a field without the focus the scheme's pale one, with white text on it.
+// A widget that was given a highlight of its own keeps it, with its own text.
+void Style::ngTextSelection(QWidget *widget)
+{
+    static const char *const given = "_breeze_ng_text_selection";
+    const QPalette palette = widget->palette(), app = QApplication::palette();
+    const QColor now = palette.color(QPalette::Active, QPalette::Highlight);
+    const QColor last = widget->property(given).value<QColor>();
+    if (now != app.color(QPalette::Active, QPalette::Highlight) && now != last) {
+        return;
+    }
+    const auto [fill, text] = _helper->textSelection();
+    if (now == fill && palette.color(QPalette::Active, QPalette::HighlightedText) == text && palette.color(QPalette::Inactive, QPalette::Highlight) == fill
+        && palette.color(QPalette::Inactive, QPalette::HighlightedText) == text) {
+        return;
+    }
+    // (only what is set here is set: the rest goes on following the application's palette)
+    QPalette ours = widget->testAttribute(Qt::WA_SetPalette) ? palette : QPalette();
+    for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+        ours.setColor(group, QPalette::Highlight, fill);
+        ours.setColor(group, QPalette::HighlightedText, text);
+    }
+    widget->setProperty(given, fill);
+    widget->setPalette(ours);
+}
+
 void Style::polish(QWidget *widget)
 {
     if (!widget) {
@@ -555,6 +592,11 @@ void Style::polish(QWidget *widget)
 
     if (auto label = qobject_cast<QLabel *>(widget)) {
         ngAccentTitle(label, *_helper);
+    }
+    if (ngHoldsText(widget)) {
+        widget->setProperty("_breeze_ng_holds_text", true); // (followed from here on, see eventFilter)
+        ngTextSelection(widget);
+        addEventFilter(widget); // (its palette set again by the application, or the scheme changed)
     }
 
     // Breeze NG Aurora: a display (KCalc's: a frame with its lines laid out inside, see drawFramePrimitive) is as wide
@@ -820,15 +862,6 @@ void Style::polish(QWidget *widget)
         }
         widget->setPalette(palette);
 #endif
-
-    } else if (_helper->isGlass() && (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTextEdit *>(widget) || qobject_cast<QPlainTextEdit *>(widget))) {
-        // Breeze NG Glass: text selected in a field or an editor sits on the scheme's full accent (Glass gives a
-        // selection the normal text colour, made for the light sheet of the views): white on it
-        QPalette palette = widget->palette();
-        for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
-            palette.setColor(group, QPalette::HighlightedText, QColor(255, 255, 255));
-        }
-        widget->setPalette(palette);
 
     } else if (widget->inherits("QComboBoxListView") && _helper->isGlass()) {
         // Breeze NG: the list of a combo box draws its rows with Qt's plain item delegate, which fills the current row
@@ -1698,6 +1731,22 @@ void Style::unpolish(QWidget *widget)
     _blurHelper->unregisterWidget(widget);
     _toolsAreaManager->unregisterWidget(widget);
 
+    if (widget->property("_breeze_ng_holds_text").toBool()) {
+        // (first: the filter, which the application has too, would lay the colours again)
+        widget->setProperty("_breeze_ng_holds_text", QVariant());
+        widget->removeEventFilter(this);
+        const QVariant given = widget->property("_breeze_ng_text_selection");
+        widget->setProperty("_breeze_ng_text_selection", QVariant());
+        QPalette palette = widget->palette();
+        if (given.isValid() && palette.color(QPalette::Active, QPalette::Highlight) == given.value<QColor>()) {
+            const QPalette app = QApplication::palette();
+            for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+                palette.setColor(group, QPalette::Highlight, app.color(group, QPalette::Highlight));
+                palette.setColor(group, QPalette::HighlightedText, app.color(group, QPalette::HighlightedText));
+            }
+            widget->setPalette(palette);
+        }
+    }
     if (widget->property("_breeze_ng_calendar_palette").isValid()) {
         // the calendar's palette as it was before the chosen day became a disc (see polish)
         if (widget->property("_breeze_ng_calendar_own").toBool()) {
@@ -3058,6 +3107,10 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     if (event->type() == QEvent::Show && object->inherits("KPageDialog") && ngDrawnByThis(static_cast<QWidget *>(object))) {
         ngInsetPageDialog(static_cast<QWidget *>(object));
     }
+    if (event->type() == QEvent::PaletteChange && object->property("_breeze_ng_holds_text").toBool()) {
+        // (Breeze NG: the editor takes its colours from its palette after this; ours are given it first)
+        ngTextSelection(static_cast<QWidget *>(object));
+    }
     // Breeze NG Aurora: the light inside a button follows the pointer
     if (event->type() == QEvent::HoverMove && _helper->isAurora()) {
         if (auto button = qobject_cast<QAbstractButton *>(object)) {
@@ -4295,6 +4348,17 @@ void Style::configurationChanged()
 
     // reload configuration
     loadConfiguration();
+
+    // (Breeze NG: another variant, or selections in the full accent, with the same colour scheme. A moment later: the
+    // palette may be on its way too)
+    QTimer::singleShot(0, this, [this] {
+        const auto widgets = QApplication::allWidgets();
+        for (QWidget *widget : widgets) {
+            if (widget->property("_breeze_ng_text_selection").isValid()) {
+                ngTextSelection(widget);
+            }
+        }
+    });
 }
 
 //_____________________________________________________________________
@@ -12535,6 +12599,16 @@ QColor Breeze::Style::ngMenuSelectionColour() const
 QColor Breeze::Style::ngMenuSelectionTextColour() const
 {
     return _helper->isAurora() ? _helper->auroraSelectionText(QApplication::palette()) : QApplication::palette().color(QPalette::WindowText);
+}
+
+QColor Breeze::Style::ngTextSelectionColour() const
+{
+    return _helper->textSelection().fill;
+}
+
+QColor Breeze::Style::ngTextSelectionTextColour() const
+{
+    return _helper->textSelection().text;
 }
 
 QColor Breeze::Style::ngMenuSheetColour() const

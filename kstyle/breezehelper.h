@@ -177,6 +177,15 @@ public:
     QColor auroraSelection(const QPalette &palette, qreal more = 0.0) const;
     //* the colour of text and marks on auroraSelection()
     QColor auroraSelectionText(const QPalette &palette) const;
+    //* selected text in a field, an editor or a label: the theme's own selection, one whether the field has the focus or
+    //* not, its text always at 4.5:1 at least (Soft: the scheme's highlight; Glass and Aurora: the sheet of the accent)
+    struct TextSelection {
+        QColor fill, text;
+    };
+    TextSelection textSelection() const;
+    //* the highlight of a palette as the accent: the application's where the palette has the see-through one of
+    //* textSelection() (a text editor's, which its frame and scroll bars are drawn with too)
+    static QColor plainHighlight(const QPalette &palette);
 
     // Breeze NG AccentText: 0 off, 1 the titles of pages in the accent, 2 in a gradient, 3 the gradient on the secondary
     // titles too (the sections' titles) (0 with a grey accent)
