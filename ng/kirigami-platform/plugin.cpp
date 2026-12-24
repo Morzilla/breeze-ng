@@ -4022,6 +4022,12 @@ private:
                 continue;
             }
             QPluginLoader loader(file);
+            // (not another copy of this plugin, one in the user's folder before the system's: each took the other for the
+            // desktop style's own and asked it without end, and Plasma stopped as it started, 2026-12-24. Read from the
+            // file, without loading it)
+            if (loader.metaData().value(QStringLiteral("className")).toString() == QLatin1String("BreezeNgKirigamiFactory")) {
+                continue;
+            }
             if (auto factory = qobject_cast<PlatformPluginFactory *>(loader.instance())) {
                 m_real = factory;
                 break;
