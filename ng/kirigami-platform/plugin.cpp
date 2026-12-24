@@ -3612,7 +3612,7 @@ public:
 public Q_SLOTS:
     void lay()
     {
-        const bool ink = m_look->aurora && m_look->panelInk && lineDrawing();
+        const bool ink = m_look->aurora && m_look->panelInk && lineDrawing(picture(m_icon));
         if (m_icon->property("isMask").toBool() != ink) {
             m_icon->setProperty("isMask", ink); // (with no colour of its own, Kirigami takes the text's of the panel)
             if (ink) {
@@ -3623,12 +3623,16 @@ public Q_SLOTS:
         }
     }
 
-private:
-    bool lineDrawing() const
+    // the picture of a Kirigami.Icon, to be looked at
+    static QImage picture(const QQuickItem *item)
     {
-        const QVariant source = m_icon->property("source");
+        const QVariant source = item->property("source");
         const QIcon icon = source.canConvert<QIcon>() && source.metaType().id() != QMetaType::QString ? source.value<QIcon>() : QIcon::fromTheme(source.toString());
-        const QImage image = icon.pixmap(QSize(48, 48), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+        return icon.pixmap(QSize(48, 48), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+    }
+
+    static bool lineDrawing(const QImage &image)
+    {
         if (image.isNull()) {
             return false;
         }
@@ -3642,8 +3646,100 @@ private:
         return solid < 0.36 * image.width() * image.height(); // (NeoLine's are under 0.30, a filled disc 0.6)
     }
 
+private:
     QQuickItem *m_icon; // (its parent)
     const Look *m_look;
+};
+
+// The icon of a widget on the panel (the menu's button, the tray's). Under the pointer Plasma draws an icon lighter: on a light
+// glass a coloured one, the menu's four rings or a low battery, went pale and all but vanished. There it keeps its colours.
+// And with AuroraPanelIcons=ink a line drawing in the accent's own hue, as the menu's button, takes a deep accent on a light
+// scheme and a pale one on a dark scheme, more so under the pointer: 3:1 and more on the tile of an open widget too, where
+// the plain accent had 1.9:1 and 2.4:1.
+class PanelAppletIcon : public QObject
+{
+    Q_OBJECT
+public:
+    PanelAppletIcon(QQuickItem *icon, const Look *look, LookNotifier *notifier)
+        : QObject(icon)
+        , m_icon(icon)
+        , m_look(look)
+    {
+        setObjectName(QStringLiteral("breeze-ng-panel-glyph"));
+        connect(notifier, &LookNotifier::changed, this, &PanelAppletIcon::study);
+        connect(icon, SIGNAL(sourceChanged()), this, SLOT(study()));
+        connect(icon, SIGNAL(activeChanged()), this, SLOT(lay()));
+        const auto children = icon->childItems();
+        for (QQuickItem *child : children) {
+            if (child->property("containsMouse").isValid()) { // (the mouse area of a widget that is one icon)
+                m_mouse = child;
+                connect(child, SIGNAL(hoveredChanged()), this, SLOT(lay()));
+                break;
+            }
+        }
+        study();
+    }
+
+public Q_SLOTS:
+    void study()
+    {
+        m_accent = m_look->aurora && m_look->panelInk && (m_laid || !m_icon->property("isMask").toBool()) && accentDrawing();
+        lay();
+    }
+
+    void lay()
+    {
+        const bool light = m_look->aurora && QGuiApplication::palette().color(QPalette::Window).lightnessF() >= 0.5;
+        // (written from here the property keeps its binding: on a dark scheme the pointer lights the other icons as ever)
+        if ((light || m_accent) && m_icon->property("active").toBool()) {
+            m_icon->setProperty("active", false);
+        }
+        if (m_accent) {
+            const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+            const bool hovered = m_mouse && m_mouse->property("containsMouse").toBool();
+            m_icon->setProperty("color", QColor::fromHslF(qMax(0.0f, highlight.hslHueF()), light ? 0.58 : 0.85, light ? (hovered ? 0.28 : 0.39) : (hovered ? 0.88 : 0.76)));
+            m_icon->setProperty("isMask", true);
+            m_laid = true;
+        } else if (m_laid) {
+            m_icon->setProperty("isMask", false);
+            m_icon->setProperty("color", QColor(Qt::transparent));
+            m_laid = false;
+        }
+    }
+
+private:
+    // a line drawing whose colour is the accent's, or beside it (not the red of a battery, nor the text's ink)
+    bool accentDrawing() const
+    {
+        const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+        const QImage image = PanelGlyph::picture(m_icon);
+        if (highlight.hslSaturationF() < 0.15 || !PanelGlyph::lineDrawing(image)) {
+            return false;
+        }
+        qreal red = 0, green = 0, blue = 0, all = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            const auto *row = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                const qreal a = qAlpha(row[x]) / 255.0;
+                red += a * qRed(row[x]);
+                green += a * qGreen(row[x]);
+                blue += a * qBlue(row[x]);
+                all += a * 255.0;
+            }
+        }
+        if (all <= 0) {
+            return false;
+        }
+        const QColor mean = QColor::fromRgbF(qMin(1.0, red / all), qMin(1.0, green / all), qMin(1.0, blue / all));
+        const qreal apart = std::abs(mean.hslHueF() - highlight.hslHueF());
+        return mean.hslSaturationF() > 0.40 && std::min(apart, 1.0 - apart) < 0.08;
+    }
+
+    QQuickItem *m_icon; // (its parent)
+    QPointer<QQuickItem> m_mouse;
+    const Look *m_look;
+    bool m_accent = false;
+    bool m_laid = false;
 };
 
 // How far a program is with its work, on its task: the tile filled from its start in a little more ink. The task manager
@@ -4386,12 +4482,12 @@ private:
         }
     }
 
-    static void panelHighlights(QQuickWindow *window)
+    void panelHighlights(QQuickWindow *window)
     {
         QPointer<QQuickWindow> guard(window);
         // (a Plasma style from before that picture: the tab, smaller, as it was)
         const bool softTile = !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/desktoptheme/breeze-ng-aurora/widgets/panel-chosen.svgz")).isEmpty();
-        auto shrink = [guard, softTile] {
+        auto shrink = [this, guard, softTile] {
             if (!guard) {
                 return;
             }
@@ -4426,7 +4522,12 @@ private:
                         right.write(right.read().toReal() - 8);
                     }
                 }
-                if (depth < 30) {
+                if (node->property("isMask").isValid() && node->property("source").isValid() && node->property("active").isValid()
+                    && !node->findChild<QObject *>(QStringLiteral("breeze-ng-panel-glyph"), Qt::FindDirectChildrenOnly)) {
+                    new PanelAppletIcon(node, &m_look, m_notifier);
+                }
+                // (not into a task: its icon is PanelGlyph's)
+                if (depth < 30 && !node->property("audioStreams").isValid()) {
                     const auto children = node->childItems();
                     for (QQuickItem *child : children) {
                         visit(child, depth + 1);

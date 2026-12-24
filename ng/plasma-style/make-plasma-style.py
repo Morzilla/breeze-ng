@@ -401,6 +401,8 @@ else:
 # thin, for the active one, more of the same under the pointer; a minimised one is hardly there. Its place says "open",
 # the short mark of Breeze NG's plugin (ChosenGradient) says how. (Before, since 2026-12-18 and 22: outlined keys of the
 # scheme's background; dark icons need no such sheet under them on tiles as thin as these)
+#   launcher-hover  a pinned program with no window, under the pointer: the task manager asks for that name and not for
+#   "hover", and without it such a program did not answer the pointer at all
 #   attention  the scheme's orange; progress  more ink, growing from the start of the tile (with small corners, to be
 #   drawn narrow: Breeze NG's plugin gives it the tile's, PanelProgress)
 # The room of the content is not the tile's: a glyph of 22 px on panels from 42 to 51 px, and beside it only the tile's
@@ -410,7 +412,7 @@ if AURORA:
     TASK_R, TASK_BAND, TASK_MARGIN = 12, (3, 6), (10, 5)   # (band: beside, above and below; margin: above and below, beside)
     TASK_STATES = (('normal', (INK, 0.08)), ('normal-hover', (INK, 0.14)),
                    ('focus', (ACCENT, 0.28)), ('focus-hover', (ACCENT, 0.36)),
-                   ('hover', (INK, 0.11)), ('minimized', (INK, 0.03)),
+                   ('hover', (INK, 0.11)), ('launcher-hover', (INK, 0.11)), ('minimized', (INK, 0.03)),
                    ('attention', ('ColorScheme-NeutralText', 0.36)), ('attention-hover', ('ColorScheme-NeutralText', 0.44)),
                    ('progress', (INK, 0.20)))
     redraw('widgets/tasks', [(f'{loc}{state}-', 4 if state == 'progress' else TASK_R, fill, None, False, TASK_BAND[::-1] if loc in ('east-', 'west-') else TASK_BAND,
