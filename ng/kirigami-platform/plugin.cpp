@@ -3755,6 +3755,7 @@ public:
         setObjectName(QStringLiteral("breeze-ng-panel-glyph"));
         connect(notifier, &LookNotifier::changed, this, &PanelGlyph::lay);
         connect(icon, SIGNAL(sourceChanged()), this, SLOT(lay()));
+        connect(icon, SIGNAL(activeChanged()), this, SLOT(calm()));
         lay();
     }
 
@@ -3778,11 +3779,17 @@ public Q_SLOTS:
         const bool ink = m_look->aurora && m_look->panelInk && lineDrawing(picture(m_icon));
         if (m_icon->property("isMask").toBool() != ink) {
             m_icon->setProperty("isMask", ink); // (with no colour of its own, Kirigami takes the text's of the panel)
-            if (ink) {
-                // (the lighter picture of an icon under the pointer made a dark glyph on a light glass pale grey: the
-                // tile shows the pointer)
-                QQmlProperty(m_icon, QStringLiteral("active")).write(false);
-            }
+        }
+        m_ink = ink;
+        calm();
+    }
+
+    // (the lighter picture of an icon under the pointer made a dark glyph on a light glass pale grey: the tile shows the
+    // pointer. Written from here the property keeps its binding: an icon that is no glyph any more is lit as ever)
+    void calm()
+    {
+        if (m_ink && m_icon->property("active").toBool()) {
+            m_icon->setProperty("active", false);
         }
     }
 
@@ -3812,6 +3819,7 @@ public Q_SLOTS:
 private:
     QQuickItem *m_icon; // (its parent)
     const Look *m_look;
+    bool m_ink = false;
 };
 
 // The icon of a widget on the panel (the menu's button, the tray's). Under the pointer Plasma draws an icon lighter: on a light
