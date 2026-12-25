@@ -4950,6 +4950,11 @@ QRect Style::tabWidgetTabContentsRect(const QStyleOption *option, const QWidget 
     if (documentMode) {
         // Breeze NG: no base line under the tabs, so no margin either: the page starts right under the tab bar
         // and the current tab is one surface with it
+        // (tabs on top: under the whole of them. The pane starts inside the tab bar, by its overlap: beside the last tab
+        // the page showed that much higher, a step in Konsole)
+        if (tabOption->shape == QTabBar::RoundedNorth || tabOption->shape == QTabBar::TriangularNorth) {
+            return rect.adjusted(0, Metrics::TabBar_BaseOverlap, 0, 0);
+        }
         return rect;
         // add margin only to the relevant side
         switch (tabOption->shape) {
