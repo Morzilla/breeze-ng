@@ -1,0 +1,180 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Morzilla
+#
+# qt-ng: Fedora's own Qt with two small corrections for see-through windows (package qt-ng of the NG desktop).
+#
+#   qt-ng status     what is in use, and why
+#   qt-ng off        back to Fedora's Qt: new programs at once, the desktop from the next login
+#   qt-ng on         use the corrected libraries again
+#
+# Two libraries, libQt6Gui and libQt6WaylandClient, lie in a folder of their own. Plasma's session puts them before
+# Fedora's, and only while the installed Qt is the very build they were made from: after an update of Qt, Fedora's are
+# used again until the package follows.
+#
+# If the desktop does not come up: log in again. A login that did not stay up for a minute and a half switches them off
+# by itself, and says so. By hand: Ctrl+Alt+F3, log in there, "qt-ng off". None of this needs Qt.
+#
+# A program that brings a Qt 6 of its own (from its maker's site, or from Python's pip) may not start with them: start
+# it with "env -u LD_LIBRARY_PATH program".
+#
+# (for the session: "login", exit 0 when the libraries are to be used; "stayed", "check", "watch", "tell", "left")
+set -uo pipefail
+umask 022
+
+# (the three places can be set only for the tests of the package)
+OURS="${QT_NG_OURS:-@LIBDIR@/qt-ng}" # the libraries, and "for": the checksums of the Qt they belong to
+SYSTEM="${QT_NG_SYSTEM:-@LIBDIR@}"
+SELF="$(readlink -f "$0")"
+STATE="${HOME:-/nonexistent}/.local/state/qt-ng"
+# What LD_LIBRARY_PATH points to: links to the libraries, or nothing while they are not to be used. In the folder of the
+# session, so nothing is left behind; a container or a sandbox that gets the variable finds nothing at the links' end
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+ACTIVE="$RUN/qt-ng"
+GUI=libQt6Gui.so.6
+WAY=libQt6WaylandClient.so.6
+
+die() { printf 'qt-ng: %s\n' "$*" >&2; exit 1; }
+
+# The checksums, not the version: a rebuilt Qt of the same version may differ inside
+same_qt() { [ -s "$OURS/for" ] && (cd "$SYSTEM" && sha256sum --status --strict -c "$OURS/for") 2>/dev/null; }
+# (the package asks for no version of any library, which would hold back the system's updates: so it is looked at here)
+loadable() {
+    local libs
+    libs=$(LC_ALL=C LD_LIBRARY_PATH="$OURS" ldd "$OURS/$GUI" "$OURS/$WAY" 2>&1) && [[ "$libs" != *"not found"* ]]
+}
+fits() { same_qt && loadable; }
+
+# another Qt Gui ahead of the system's in this session (somebody's own build): that one is left in peace
+other_qt() {
+    local d dirs
+    IFS=: read -ra dirs <<<"${LD_LIBRARY_PATH:-}"
+    for d in "${dirs[@]}"; do
+        [ -n "$d" ] && [ "$d" != "$ACTIVE" ] && [ "$(readlink -f "$d")" != "$(readlink -f "$SYSTEM")" ] && [ -e "$d/$GUI" ] && { echo "$d"; return 0; }
+    done
+    return 1
+}
+
+# "off", a check in the background and a login may come at the same moment: whoever changes the links does it alone
+# (in a shell of its own, so nothing started later keeps the lock)
+under_lock() { { ( flock -w 5 9 && "$@" ) 9>"$STATE/lock"; } 2>/dev/null; }
+# the links are made and removed one by one, each at once: programs are being started meanwhile
+link_on() {
+    local l
+    mkdir -p "$ACTIVE" || return 1
+    for l in "$WAY" "$GUI"; do
+        [ "$(readlink "$ACTIVE/$l" 2>/dev/null)" = "$OURS/$l" ] && continue
+        ln -s "$OURS/$l" "$ACTIVE/.$l.$$" && mv -fT "$ACTIVE/.$l.$$" "$ACTIVE/$l" || { link_off; return 1; }
+    done
+}
+link_off() { rm -f "${ACTIVE:?}/${GUI:?}" "${ACTIVE:?}/${WAY:?}" "${ACTIVE:?}"/.lib*; }
+follow() { # the links as they are to be now (under the lock); fails when they are not to be there
+    if [ ! -e "$STATE/off" ] && fits; then link_on; else link_off; return 1; fi
+}
+
+switch_off() { # reason: kept off until "on"
+    printf '%s: %s\n' "$(date '+%Y-%m-%d %H.%M')" "$1" >"$STATE/off"
+    under_lock link_off || link_off
+    rm -f "${STATE:?}/trying"
+}
+
+# runs a command of this script on its own, outside the login: by the user's systemd, else as a plain process
+aside() { # unit, systemd-run's options..., "--", command
+    local unit="$1" opts=()
+    shift
+    while [ "$1" != -- ]; do opts+=("$1"); shift; done
+    shift
+    command -v systemd-run >/dev/null || return 1
+    timeout 5 systemctl --user stop "$unit.path" "$unit.timer" "$unit.service" >/dev/null 2>&1
+    timeout 5 systemctl --user reset-failed "$unit.path" "$unit.timer" "$unit.service" >/dev/null 2>&1
+    timeout 5 systemd-run --user --quiet --collect --no-block --unit="$unit" "${opts[@]}" "$SELF" "$@" >/dev/null 2>&1
+}
+alone() { (setsid "$SELF" "$@" </dev/null >/dev/null 2>&1 &); }
+
+desktop_pids() { # the processes of Plasma's shell and of KWin, or nothing when one of the two is not there
+    local s k
+    s=$(pgrep -u "$(id -u)" -x plasmashell | head -n1)
+    k=$(pgrep -u "$(id -u)" -x 'kwin_wayland|kwin_x11' | head -n1)
+    [ -n "$s" ] && [ -n "$k" ] && echo "$s $k"
+}
+
+case "${1:-}" in
+on)
+    [ "$(id -u)" != 0 ] || die "it is switched on and off by each user, not by root"
+    mkdir -p "$STATE" || die "$STATE cannot be written"
+    rm -f "${STATE:?}/off" "${STATE:?}/trying" "${STATE:?}/told"
+    fits || { echo "on, but not used now: the installed Qt is not the one the package was made for (it follows with an update)"; exit 0; }
+    case ":${LD_LIBRARY_PATH:-}:" in
+    *":$ACTIVE:"*) under_lock follow && echo "on: programs started from now use the corrected Qt" ;;
+    *) echo "on: from the next login" ;;
+    esac ;;
+off)
+    [ "$(id -u)" != 0 ] || die "it is switched on and off by each user, not by root"
+    mkdir -p "$STATE" || die "$STATE cannot be written"
+    touch "$STATE/told"
+    switch_off "by you"
+    echo "off: programs started from now use Fedora's Qt, the desktop from the next login" ;;
+login)
+    # (nothing here may keep the login waiting or fail it: at worst the libraries are not used)
+    [ "$(id -u)" != 0 ] && [ -d "$RUN" ] && mkdir -p "$STATE" || exit 1
+    if [ -e "$STATE/trying" ]; then rm -f "${STATE:?}/told"; switch_off "the last login did not stay up"; fi
+    if [ -e "$STATE/off" ]; then
+        link_off
+        # (said once, when there is a desktop to say it on)
+        [ -e "$STATE/told" ] || { touch "$STATE/told"; aside qt-ng-package-tell --on-active=45 -- tell || alone tell 45; }
+        exit 1
+    fi
+    if other_qt >/dev/null || ! same_qt; then link_off; exit 1; fi
+    date >"$STATE/trying" && [ -s "$STATE/trying" ] || exit 1 # (a full disk: without the mark there is no way back)
+    under_lock follow || { link_off; rm -f "${STATE:?}/trying"; exit 1; }
+    aside qt-ng-package-stayed -- stayed || alone stayed
+    # (Qt updated while the desktop is running: programs started afterwards must not get ours with it. An update writes
+    # hundreds of files there: with systemd's usual limits the watch fails in the middle of it)
+    aside qt-ng-package-watch --path-property=PathChanged="$SYSTEM" --path-property=PathChanged="$OURS" --path-property=TriggerLimitIntervalSec=0 \
+        --property=StartLimitIntervalSec=0 -- check || alone watch
+    exit 0 ;;
+stayed)
+    # the login is good when the shell and KWin have been the same processes for a minute and a half
+    last="" since=$SECONDS
+    while [ "$SECONDS" -lt 420 ] && [ -e "$STATE/trying" ]; do
+        now=$(desktop_pids)
+        if [ "$now" != "$last" ]; then
+            [ -z "$last" ] || echo "restarted" >>"$STATE/trying"
+            last="$now"; since=$SECONDS
+        fi
+        [ -n "$now" ] && [ $((SECONDS - since)) -ge 90 ] && { rm -f "${STATE:?}/trying"; exit 0; }
+        sleep 5
+    done
+    [ -e "$STATE/trying" ] || exit 0
+    rm -f "${STATE:?}/told"
+    switch_off "the desktop did not come up, or kept restarting" ;;
+left)
+    # a regular end of the session, asked for on a desktop that was there: a short login, not one that failed
+    [ -e "$STATE/trying" ] && [ -n "$(desktop_pids)" ] && ! grep -q restarted "$STATE/trying" && rm -f "${STATE:?}/trying"
+    exit 0 ;;
+check)
+    # (once more when Qt changed meanwhile: a change that comes while this runs does not start it again)
+    seen=""
+    while now=$(stat -Lc '%n %i %s %Y %Z' "$SYSTEM"/libQt6Core.so.6 "$SYSTEM/$GUI" "$SYSTEM/$WAY" "$OURS/$GUI" "$OURS/for" 2>&1); [ "$now" != "$seen" ]; do
+        seen="$now"
+        under_lock follow || link_off
+        sleep 1
+    done ;;
+watch)
+    while [ "$SECONDS" -lt 420 ] || [ -n "$(desktop_pids)" ]; do "$SELF" check; sleep 20; done ;;
+tell)
+    sleep "${2:-0}"
+    [ -e "$STATE/off" ] && command -v notify-send >/dev/null && notify-send -a "NG desktop" "The corrected Qt was switched off" \
+        "$(sed 's/^[^:]*: //' "$STATE/off"). Fedora's Qt is in use. To try again: qt-ng on" ;;
+status)
+    echo "made for: $(cat "$OURS/source" 2>/dev/null)"
+    if ! same_qt; then echo "matches:  no, the installed Qt is another build: Fedora's is used until the package follows"
+    elif ! loadable; then echo "matches:  no, a library of the system is older or newer than the ones it was built with"
+    else echo "matches:  yes"; fi
+    if [ -e "$STATE/off" ]; then echo "switch:   off since $(cat "$STATE/off")"
+    else echo "switch:   on"; fi
+    if o=$(other_qt); then echo "session:  another corrected Qt comes first, in $o"
+    elif [ -e "$ACTIVE/$GUI" ] && case ":${LD_LIBRARY_PATH:-}:" in *":$ACTIVE:"*) ;; *) false ;; esac; then echo "session:  in use"
+    else echo "session:  not in use"; fi ;;
+*) sed -n '5,21p' "$SELF" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+esac
