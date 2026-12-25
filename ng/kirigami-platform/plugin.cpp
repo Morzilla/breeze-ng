@@ -941,6 +941,16 @@ public:
         if (background->metaObject()->indexOfSignal("enabledBordersChanged()") >= 0) {
             connect(background, SIGNAL(enabledBordersChanged()), this, SLOT(update()));
         }
+        // (a popup's background keeps its borders in the frame inside it)
+        const auto parts = m_sheet ? background->childItems() : QList<QQuickItem *>();
+        for (QQuickItem *part : parts) {
+            if (part->property("imagePath").toString().endsWith(QLatin1String("dialogs/background"))
+                && part->metaObject()->indexOfSignal("enabledBordersChanged()") >= 0) {
+                m_frame = part;
+                connect(part, SIGNAL(enabledBordersChanged()), this, SLOT(update()));
+                break;
+            }
+        }
         connect(background, &QQuickItem::widthChanged, this, fit);
         connect(background, &QQuickItem::heightChanged, this, fit);
         fit();
@@ -994,7 +1004,14 @@ public:
             }
             return;
         }
-        shape.addRoundedRect(rect.adjusted(1, 1, -1, -1), m_radius - 1, m_radius - 1);
+        // (where the popup touches the panel or the screen's edge Plasma takes that border away, and the corners there are
+        // square: round ones left the bare blur in them, a grey patch on each side, his screenshot of 2026-12-25. The
+        // rounded shape goes on past that edge, where the clip of the item cuts it)
+        const QVariant borders = m_frame ? m_frame->property("enabledBorders") : QVariant();
+        const int sides = borders.isValid() ? borders.toInt() : 15; // (KSvg's borders: 1 top, 2 bottom, 4 left, 8 right)
+        const qreal past = 2 * m_radius;
+        const QRectF round = rect.adjusted(sides & 4 ? 1 : -past, sides & 1 ? 1 : -past, sides & 8 ? -1 : past, sides & 2 ? -1 : past);
+        shape.addRoundedRect(round, m_radius - 1, m_radius - 1);
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setClipPath(shape);
         // the window's glass, as AuroraBackdrop lays it: over the Plasma style's faint sheet (make-plasma-style.py
@@ -1009,6 +1026,7 @@ public:
 
 private:
     Look *m_look; // (the plugin's own: a change of the settings reaches what is already shown)
+    QPointer<QQuickItem> m_frame; // (a popup's: the Plasma style's sheet, which knows the borders)
     qreal m_radius;
     bool m_sheet;
 };
