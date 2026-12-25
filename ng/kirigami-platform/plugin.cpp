@@ -5295,13 +5295,23 @@ private:
     // Kirigami's inline message (the coloured strip: "codec not found", "restart needed") draws a block of its
     // kind's colour and, over it, the page's background to leave only a border: with a see-through background the
     // whole block shows, solid. Thin the block out instead: a sheet of glass tinted with the colour of its kind.
+    // (by its superclasses too: System Settings puts the message of a page in a type derived from it)
+    static bool isMessage(const QObject *object)
+    {
+        for (const QMetaObject *type = object->metaObject(); type; type = type->superClass()) {
+            if (QByteArray(type->className()).startsWith("InlineMessage")) {
+                return true;
+            }
+        }
+        return false;
+    }
     static void messageGlass(QObject *owner)
     {
         QObject *message = owner;
-        for (int depth = 0; message && depth < 4 && !QByteArray(message->metaObject()->className()).startsWith("InlineMessage"); ++depth) {
+        for (int depth = 0; message && depth < 4 && !isMessage(message); ++depth) {
             message = message->parent();
         }
-        if (!message || !QByteArray(message->metaObject()->className()).startsWith("InlineMessage") || message->property("_breeze_ng_glass").toBool()) {
+        if (!message || !isMessage(message) || message->property("_breeze_ng_glass").toBool()) {
             return;
         }
         QPointer<QObject> guard(message);
