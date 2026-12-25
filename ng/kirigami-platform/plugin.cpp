@@ -453,6 +453,11 @@ bool floats(const QObject *object)
 {
     bool floating = false;
     for (int depth = 0; object && depth < 64; object = object->parent(), ++depth) {
+        // (a window of its own, though made inside something that floats, does not: System Monitor's "Configure Columns"
+        // had solid bands on its glass)
+        if (object->inherits("QQuickWindow") && !object->inherits("PlasmaQuick::Dialog") && !object->inherits("PlasmaQuick::PlasmaWindow") && !object->inherits("QQuickPopupWindow")) {
+            return floating;
+        }
         // (by what it is as well as by its name: a dialog made in a file of its own is a type of that file's name,
         // the printers' "CUPS Server Settings" is a Kirigami.Dialog called Global, and it was left as glass over the
         // page, the page's text showing through it; 2026-12-21)
