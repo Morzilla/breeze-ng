@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: breeze-ng\n"
 "Report-Msgid-Bugs-To: https://github.com/Morzilla/breeze-ng/issues\n"
-"POT-Creation-Date: 2026-12-20 19:07+0100\n"
+"POT-Creation-Date: 2026-12-25 22:19+0100\n"
 "PO-Revision-Date: 2026-12-17 12:02+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,11 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: kdecoration/breezedecoration.cpp:165
+#: kdecoration/breezedecoration.cpp:166
 msgid "Breeze NG was updated"
 msgstr "Breeze NG обновлён"
 
-#: kdecoration/breezedecoration.cpp:166
+#: kdecoration/breezedecoration.cpp:167
 msgid "Log out and back in to finish: until then the window title bars stay as they were."
 msgstr "Выйдите из сеанса и войдите снова, чтобы завершить обновление: до этого заголовки окон остаются прежними."
 
@@ -32,9 +32,9 @@ msgstr "Значки перекрашиваются, подождите немн
 
 #: kstyle/config/breezestyleconfig.cpp:324
 #: kstyle/config/breezestyleconfig.cpp:443
-#: kstyle/config/breezestyleconfig.cpp:3931
-#: kstyle/config/breezestyleconfig.cpp:3938
-#: kstyle/config/breezestyleconfig.cpp:3943
+#: kstyle/config/breezestyleconfig.cpp:3972
+#: kstyle/config/breezestyleconfig.cpp:3979
+#: kstyle/config/breezestyleconfig.cpp:3984
 msgid "Icons"
 msgstr "Значки"
 
@@ -50,1377 +50,1381 @@ msgstr "Заголовок"
 msgid "Subtitle"
 msgstr "Подзаголовок"
 
-#: kstyle/config/breezestyleconfig.cpp:1850
+#: kstyle/config/breezestyleconfig.cpp:1851
 msgid "Open"
 msgstr "Открыть"
 
-#: kstyle/config/breezestyleconfig.cpp:1850
+#: kstyle/config/breezestyleconfig.cpp:1851
 msgid "Copy"
 msgstr "Копировать"
 
-#: kstyle/config/breezestyleconfig.cpp:1850
+#: kstyle/config/breezestyleconfig.cpp:1851
 msgid "Rename"
 msgstr "Переименовать"
 
-#: kstyle/config/breezestyleconfig.cpp:1850
+#: kstyle/config/breezestyleconfig.cpp:1851
 msgid "Properties"
 msgstr "Свойства"
 
-#: kstyle/config/breezestyleconfig.cpp:1944
+#: kstyle/config/breezestyleconfig.cpp:1945
 msgid "Better Blur DX"
 msgstr "Better Blur DX"
 
-#: kstyle/config/breezestyleconfig.cpp:1945
+#: kstyle/config/breezestyleconfig.cpp:1946
 msgid "Blurs the desktop behind Glass windows and menus, and behind the sidebar of Dolphin NG. Another project's."
 msgstr "Размывает рабочий стол за окнами и меню варианта Glass, а также за боковой панелью Dolphin NG. Сторонний проект."
 
-#: kstyle/config/breezestyleconfig.cpp:1948
+#: kstyle/config/breezestyleconfig.cpp:1949
 msgid "NG Launch"
 msgstr "NG Launch"
 
-#: kstyle/config/breezestyleconfig.cpp:1949
+#: kstyle/config/breezestyleconfig.cpp:1950
 msgid "The pre-screen while a program starts: see “Program start”."
 msgstr "Предварительное окно на время запуска программы: см. «Запуск программ»."
 
-#: kstyle/config/breezestyleconfig.cpp:1952
+#: kstyle/config/breezestyleconfig.cpp:1953
 msgid "NG Title Tone"
 msgstr "NG Title Tone"
 
-#: kstyle/config/breezestyleconfig.cpp:1953
+#: kstyle/config/breezestyleconfig.cpp:1954
 msgid "The title bar continues the window: it takes the colour of the top of the program. See “Windows”."
 msgstr "Заголовок продолжает окно: он принимает цвет верхней части программы. См. «Окна»."
 
-#: kstyle/config/breezestyleconfig.cpp:1956
+#: kstyle/config/breezestyleconfig.cpp:1957
 msgid "NG Edge Light"
 msgstr "NG Edge Light"
 
-#: kstyle/config/breezestyleconfig.cpp:1957
+#: kstyle/config/breezestyleconfig.cpp:1958
 msgid "Aurora: a glow round the window in front, and a light that runs round it. See “Windows”."
 msgstr "Aurora: свечение вокруг активного окна и свет, бегущий по его краю. См. «Окна»."
 
-#: kstyle/config/breezestyleconfig.cpp:1960
+#: kstyle/config/breezestyleconfig.cpp:1961
 msgid "KDE Rounded Corners"
 msgstr "KDE Rounded Corners"
 
-#: kstyle/config/breezestyleconfig.cpp:1961
+#: kstyle/config/breezestyleconfig.cpp:1962
 msgid "Not needed with Breeze NG, which rounds the windows itself: with this effect on, the outline of the windows breaks at the corners. Better off. Another project's."
 msgstr "С Breeze NG не нужен: окна скругляет сам Breeze NG, а с этим эффектом контур окон прерывается в углах. Лучше выключить. Сторонний проект."
 
-#: kstyle/config/breezestyleconfig.cpp:2121
+#: kstyle/config/breezestyleconfig.cpp:2122
 msgid "How to install it"
 msgstr "Как установить"
 
-#: kstyle/config/breezestyleconfig.cpp:2122
+#: kstyle/config/breezestyleconfig.cpp:2123
 msgid "Project site"
 msgstr "Сайт проекта"
 
-#: kstyle/config/breezestyleconfig.cpp:2153
+#: kstyle/config/breezestyleconfig.cpp:2154
 msgid "On"
 msgstr "Включён"
 
-#: kstyle/config/breezestyleconfig.cpp:2153
+#: kstyle/config/breezestyleconfig.cpp:2154
 msgid "Installed, off"
 msgstr "Установлен, выключен"
 
-#: kstyle/config/breezestyleconfig.cpp:2153
+#: kstyle/config/breezestyleconfig.cpp:2154
 msgid "Not installed"
 msgstr "Не установлен"
 
-#: kstyle/config/breezestyleconfig.cpp:2584
-#: kstyle/config/breezestyleconfig.cpp:2621
+#: kstyle/config/breezestyleconfig.cpp:2590
+#: kstyle/config/breezestyleconfig.cpp:2627
 msgid "Add a program"
 msgstr "Добавить программу"
 
-#: kstyle/config/breezestyleconfig.cpp:2588
+#: kstyle/config/breezestyleconfig.cpp:2594
 msgid "Search, or type the id of a program (the name of its .desktop file)"
 msgstr "Найдите программу или введите её идентификатор (имя файла .desktop)"
 
-#: kstyle/config/breezestyleconfig.cpp:2622
+#: kstyle/config/breezestyleconfig.cpp:2628
 msgid "The id of the program (the name of its .desktop file, without .desktop):"
 msgstr "Идентификатор программы (имя её файла .desktop, без .desktop):"
 
-#: kstyle/config/breezestyleconfig.cpp:2657
-#: kstyle/config/breezestyleconfig.cpp:2848
+#: kstyle/config/breezestyleconfig.cpp:2663
+#: kstyle/config/breezestyleconfig.cpp:2854
 msgid "Look"
 msgstr "Оформление"
 
-#: kstyle/config/breezestyleconfig.cpp:2658
-#: kstyle/config/breezestyleconfig.cpp:3012
+#: kstyle/config/breezestyleconfig.cpp:2664
+#: kstyle/config/breezestyleconfig.cpp:3018
 msgid "Glass"
 msgstr "Стекло"
 
-#: kstyle/config/breezestyleconfig.cpp:2659
-#: kstyle/config/breezestyleconfig.cpp:3090
+#: kstyle/config/breezestyleconfig.cpp:2665
+#: kstyle/config/breezestyleconfig.cpp:3096
 msgid "Lights and colour"
 msgstr "Свет и цвет"
 
-#: kstyle/config/breezestyleconfig.cpp:2660
-#: kstyle/config/breezestyleconfig.cpp:3187
+#: kstyle/config/breezestyleconfig.cpp:2666
+#: kstyle/config/breezestyleconfig.cpp:3193
 msgid "Controls"
 msgstr "Элементы управления"
 
-#: kstyle/config/breezestyleconfig.cpp:2661
-#: kstyle/config/breezestyleconfig.cpp:3244
+#: kstyle/config/breezestyleconfig.cpp:2667
+#: kstyle/config/breezestyleconfig.cpp:3250
 msgid "Sidebars and views"
 msgstr "Боковые панели и списки"
 
-#: kstyle/config/breezestyleconfig.cpp:2662
-#: kstyle/config/breezestyleconfig.cpp:3030
-#: kstyle/config/breezestyleconfig.cpp:3287
+#: kstyle/config/breezestyleconfig.cpp:2668
+#: kstyle/config/breezestyleconfig.cpp:3036
+#: kstyle/config/breezestyleconfig.cpp:3293
 msgid "Windows"
 msgstr "Окна"
 
-#: kstyle/config/breezestyleconfig.cpp:2663
-#: kstyle/config/breezestyleconfig.cpp:3401
+#: kstyle/config/breezestyleconfig.cpp:2669
+#: kstyle/config/breezestyleconfig.cpp:3424
 msgid "Program start"
 msgstr "Запуск программ"
 
-#: kstyle/config/breezestyleconfig.cpp:2664
-#: kstyle/config/breezestyleconfig.cpp:3529
+#: kstyle/config/breezestyleconfig.cpp:2670
+#: kstyle/config/breezestyleconfig.cpp:3526
 msgid "Desktop"
 msgstr "Рабочий стол"
 
-#: kstyle/config/breezestyleconfig.cpp:2665
-#: kstyle/config/breezestyleconfig.cpp:3606
+#: kstyle/config/breezestyleconfig.cpp:2671
+#: kstyle/config/breezestyleconfig.cpp:3603
 msgid "About"
 msgstr "О программе"
 
-#: kstyle/config/breezestyleconfig.cpp:2849
+#: kstyle/config/breezestyleconfig.cpp:2855
 msgid "The starting point: choose the variant, then the colours. The other pages refine this choice."
 msgstr "Отправная точка: выберите вариант, затем цвета. Остальные страницы уточняют этот выбор."
 
-#: kstyle/config/breezestyleconfig.cpp:2853
+#: kstyle/config/breezestyleconfig.cpp:2859
 msgid "Variant"
 msgstr "Вариант"
 
-#: kstyle/config/breezestyleconfig.cpp:2854
+#: kstyle/config/breezestyleconfig.cpp:2860
 msgid "The variant goes with the window decoration and the colours: choosing it here applies all three, as the global theme does."
 msgstr "Вариант связан с оформлением окон и цветами: при выборе здесь применяется всё сразу, как в глобальной теме."
 
-#: kstyle/config/breezestyleconfig.cpp:2857
+#: kstyle/config/breezestyleconfig.cpp:2863
 msgid "Solid and soft, nothing see-through"
 msgstr "Сплошной и мягкий, без прозрачности"
 
-#: kstyle/config/breezestyleconfig.cpp:2858
+#: kstyle/config/breezestyleconfig.cpp:2864
 msgid "Blurred glass in the whole window"
 msgstr "Размытое стекло во всём окне"
 
-#: kstyle/config/breezestyleconfig.cpp:2859
+#: kstyle/config/breezestyleconfig.cpp:2865
 msgid "Dark glass with the lights of the accent"
 msgstr "Тёмное стекло с подсветкой цветом акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:2860
+#: kstyle/config/breezestyleconfig.cpp:2866
 msgid "A lighter, airier glass"
 msgstr "Более светлое и лёгкое стекло"
 
-#: kstyle/config/breezestyleconfig.cpp:2868
-#: kstyle/config/breezestyleconfig.cpp:2888
+#: kstyle/config/breezestyleconfig.cpp:2874
+#: kstyle/config/breezestyleconfig.cpp:2894
 msgid "Accent colour"
 msgstr "Цвет акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:2868
+#: kstyle/config/breezestyleconfig.cpp:2874
 msgid "Tried at once on the desktop, kept with Apply."
 msgstr "Сразу виден на рабочем столе, сохраняется кнопкой «Применить»."
 
-#: kstyle/config/breezestyleconfig.cpp:2885
-#: kstyle/config/breezestyleconfig.cpp:2942
+#: kstyle/config/breezestyleconfig.cpp:2891
+#: kstyle/config/breezestyleconfig.cpp:2948
 msgid "Other…"
 msgstr "Другой…"
 
-#: kstyle/config/breezestyleconfig.cpp:2886
+#: kstyle/config/breezestyleconfig.cpp:2892
 msgid "Choose any colour as the accent"
 msgstr "Выбрать любой цвет акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:2893
+#: kstyle/config/breezestyleconfig.cpp:2899
 msgid "The colour scheme's own"
 msgstr "Из цветовой схемы"
 
-#: kstyle/config/breezestyleconfig.cpp:2904
-#: kstyle/config/breezestyleconfig.cpp:2947
+#: kstyle/config/breezestyleconfig.cpp:2910
+#: kstyle/config/breezestyleconfig.cpp:2953
 msgid "Second colour"
 msgstr "Второй цвет"
 
-#: kstyle/config/breezestyleconfig.cpp:2905
+#: kstyle/config/breezestyleconfig.cpp:2911
 msgid "Aurora's second light, in the top corner opposite the accent's. Only in Aurora."
 msgstr "Второй свет Aurora: в верхнем углу напротив цвета акцента. Только в Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:2956
+#: kstyle/config/breezestyleconfig.cpp:2962
 msgid "Next to the accent"
 msgstr "Близкий к акценту"
 
-#: kstyle/config/breezestyleconfig.cpp:2963
+#: kstyle/config/breezestyleconfig.cpp:2969
 msgid "As VS Code"
 msgstr "Как в VS Code"
 
-#: kstyle/config/breezestyleconfig.cpp:2964
+#: kstyle/config/breezestyleconfig.cpp:2970
 msgid "VS Code's blue (#0078d4) as the accent, on the right, with a neutral grey on the left"
 msgstr "Синий цвет VS Code (#0078d4) в качестве акцента справа и нейтральный серый слева"
 
-#: kstyle/config/breezestyleconfig.cpp:2976
+#: kstyle/config/breezestyleconfig.cpp:2982
 msgid "Position of the lights"
 msgstr "Расположение света"
 
-#: kstyle/config/breezestyleconfig.cpp:2977
+#: kstyle/config/breezestyleconfig.cpp:2983
 msgid "Which side the accent's light is on; the second colour's is on the other."
 msgstr "С какой стороны находится свет акцента; свет второго цвета — с противоположной."
 
-#: kstyle/config/breezestyleconfig.cpp:2978
+#: kstyle/config/breezestyleconfig.cpp:2984
 msgid "Accent on the left"
 msgstr "Акцент слева"
 
-#: kstyle/config/breezestyleconfig.cpp:2978
+#: kstyle/config/breezestyleconfig.cpp:2984
 msgid "Accent on the right"
 msgstr "Акцент справа"
 
-#: kstyle/config/breezestyleconfig.cpp:2981
+#: kstyle/config/breezestyleconfig.cpp:2987
 msgid "Corners of the icons"
 msgstr "Углы значков"
 
-#: kstyle/config/breezestyleconfig.cpp:2982
+#: kstyle/config/breezestyleconfig.cpp:2988
 msgid "The NeoLine and Aurora icons. Their files are written again when you apply, which takes a moment."
 msgstr "Значки NeoLine и Aurora. При применении их файлы создаются заново, это занимает немного времени."
 
-#: kstyle/config/breezestyleconfig.cpp:2985
+#: kstyle/config/breezestyleconfig.cpp:2991
 msgid "Original"
 msgstr "Исходные"
 
-#: kstyle/config/breezestyleconfig.cpp:2986
+#: kstyle/config/breezestyleconfig.cpp:2992
 msgid "Smooth"
 msgstr "Мягкие"
 
-#: kstyle/config/breezestyleconfig.cpp:2987
+#: kstyle/config/breezestyleconfig.cpp:2993
 msgid "Rounder"
 msgstr "Круглее"
 
-#: kstyle/config/breezestyleconfig.cpp:2988
+#: kstyle/config/breezestyleconfig.cpp:2994
 msgid "Very round"
 msgstr "Очень круглые"
 
-#: kstyle/config/breezestyleconfig.cpp:2992
+#: kstyle/config/breezestyleconfig.cpp:2998
 msgid "Not available: the NeoLine icons are not installed, or are of an older version."
 msgstr "Недоступно: значки NeoLine не установлены или устаревшей версии."
 
-#: kstyle/config/breezestyleconfig.cpp:2996
+#: kstyle/config/breezestyleconfig.cpp:3002
 msgid "Together with the variant"
 msgstr "Вместе с вариантом"
 
-#: kstyle/config/breezestyleconfig.cpp:2996
+#: kstyle/config/breezestyleconfig.cpp:3002
 msgid "What else changes when you press Apply."
 msgstr "Что ещё меняется при нажатии кнопки «Применить»."
 
-#: kstyle/config/breezestyleconfig.cpp:2997
+#: kstyle/config/breezestyleconfig.cpp:3003
 msgid "The Breeze NG window decoration"
 msgstr "Оформление окон Breeze NG"
 
-#: kstyle/config/breezestyleconfig.cpp:2998
+#: kstyle/config/breezestyleconfig.cpp:3004
 msgid "Title bar and borders in the same style."
 msgstr "Заголовок и рамки в том же стиле."
 
-#: kstyle/config/breezestyleconfig.cpp:2999
+#: kstyle/config/breezestyleconfig.cpp:3005
 msgid "The BreezeNG colour scheme"
 msgstr "Цветовая схема BreezeNG"
 
-#: kstyle/config/breezestyleconfig.cpp:2999
+#: kstyle/config/breezestyleconfig.cpp:3005
 msgid "When the variant changes."
 msgstr "При смене варианта."
 
-#: kstyle/config/breezestyleconfig.cpp:3001
+#: kstyle/config/breezestyleconfig.cpp:3007
 msgid "A tinge of the accent on the one-colour icons"
 msgstr "Оттенок акцента на одноцветных значках"
 
-#: kstyle/config/breezestyleconfig.cpp:3002
+#: kstyle/config/breezestyleconfig.cpp:3008
 msgid "Aurora Pieno and Aurora Velo. Their icons are written again when you apply, also after a new accent picked here, which takes a moment."
 msgstr "Aurora Pieno и Aurora Velo. При применении их значки создаются заново, в том числе после выбора здесь нового акцента; это занимает немного времени."
 
-#: kstyle/config/breezestyleconfig.cpp:3013
+#: kstyle/config/breezestyleconfig.cpp:3019
 msgid "How much shows through each surface, and how much the desktop behind is blurred. Windows are see-through in Glass and Aurora; in Soft they are solid. Without a blur effect in KWin the see-through parts show the desktop sharp: see “Desktop”."
 msgstr "Насколько прозрачна каждая поверхность и насколько размыт рабочий стол за ней. Окна прозрачны в Glass и Aurora, в Soft они сплошные. Без эффекта размытия в KWin сквозь прозрачные части рабочий стол виден чётко: см. «Рабочий стол»."
 
-#: kstyle/config/breezestyleconfig.cpp:3019
+#: kstyle/config/breezestyleconfig.cpp:3025
 msgid "Transparency"
 msgstr "Прозрачность"
 
-#: kstyle/config/breezestyleconfig.cpp:3019
+#: kstyle/config/breezestyleconfig.cpp:3025
 msgid "100 % is solid."
 msgstr "100 % — непрозрачно."
 
-#: kstyle/config/breezestyleconfig.cpp:3041
+#: kstyle/config/breezestyleconfig.cpp:3047
 msgid "Each look keeps its own. In Aurora the colour scheme's value is 60 (dark) or 40 (light); Aurora Airy takes 22 off it on a dark scheme."
 msgstr "У каждого варианта своё значение. В Aurora цветовая схема задаёт 60 (тёмная) или 40 (светлая); Aurora Airy на тёмной схеме уменьшает его на 22."
 
-#: kstyle/config/breezestyleconfig.cpp:3047
+#: kstyle/config/breezestyleconfig.cpp:3053
 msgid "Sidebar"
 msgstr "Боковая панель"
 
-#: kstyle/config/breezestyleconfig.cpp:3048
+#: kstyle/config/breezestyleconfig.cpp:3054
 msgid "The sidebars of every application, apart from the window's glass. Aurora."
 msgstr "Боковые панели всех приложений, отдельно от стекла окна. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3051
+#: kstyle/config/breezestyleconfig.cpp:3057
 msgid "Menus and tooltips"
 msgstr "Меню и подсказки"
 
-#: kstyle/config/breezestyleconfig.cpp:3051
+#: kstyle/config/breezestyleconfig.cpp:3057
 msgid "Drop-down lists too."
 msgstr "А также раскрывающиеся списки."
 
-#: kstyle/config/breezestyleconfig.cpp:3053
-#: kstyle/config/breezestyleconfig.cpp:3534
+#: kstyle/config/breezestyleconfig.cpp:3059
+#: kstyle/config/breezestyleconfig.cpp:3531
 msgid "Plasma panel"
 msgstr "Панель Plasma"
 
-#: kstyle/config/breezestyleconfig.cpp:3054
+#: kstyle/config/breezestyleconfig.cpp:3060
 msgid "How dense the panel's sheet is: lower, more of the desktop shows through it, blurred. Aurora."
 msgstr "Плотность подложки панели: чем меньше, тем лучше сквозь неё виден размытый рабочий стол. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3056
+#: kstyle/config/breezestyleconfig.cpp:3062
 msgid "Plasma follows as soon as the settings are applied."
 msgstr "Plasma обновится сразу после применения параметров."
 
-#: kstyle/config/breezestyleconfig.cpp:3060
+#: kstyle/config/breezestyleconfig.cpp:3066
 msgid "Blur"
 msgstr "Размытие"
 
-#: kstyle/config/breezestyleconfig.cpp:3060
+#: kstyle/config/breezestyleconfig.cpp:3066
 msgid "One strength for the whole desktop (it is a setting of KWin)."
 msgstr "Одна сила для всего рабочего стола (это параметр KWin)."
 
-#: kstyle/config/breezestyleconfig.cpp:3061
+#: kstyle/config/breezestyleconfig.cpp:3067
 msgid "Strength"
 msgstr "Сила"
 
-#: kstyle/config/breezestyleconfig.cpp:3062
+#: kstyle/config/breezestyleconfig.cpp:3068
 msgid "Blurred area behind the decoration"
 msgstr "Область размытия за оформлением окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3063
+#: kstyle/config/breezestyleconfig.cpp:3069
 msgid "Only title bar and borders (the window asks for its own part), the whole window, or none."
 msgstr "Только заголовок и рамки (своё содержимое окно размывает само), всё окно или ничего."
 
-#: kstyle/config/breezestyleconfig.cpp:3065
+#: kstyle/config/breezestyleconfig.cpp:3071
 msgid "Bar and borders"
 msgstr "Заголовок и рамки"
 
-#: kstyle/config/breezestyleconfig.cpp:3065
+#: kstyle/config/breezestyleconfig.cpp:3071
 msgid "Whole window"
 msgstr "Всё окно"
 
-#: kstyle/config/breezestyleconfig.cpp:3065
-#: kstyle/config/breezestyleconfig.cpp:3230
-#: kstyle/config/breezestyleconfig.cpp:3317
+#: kstyle/config/breezestyleconfig.cpp:3071
+#: kstyle/config/breezestyleconfig.cpp:3236
+#: kstyle/config/breezestyleconfig.cpp:3340
 msgid "None"
 msgstr "Нет"
 
-#: kstyle/config/breezestyleconfig.cpp:3069
+#: kstyle/config/breezestyleconfig.cpp:3075
 msgid "Readability"
 msgstr "Удобство чтения"
 
-#: kstyle/config/breezestyleconfig.cpp:3071
+#: kstyle/config/breezestyleconfig.cpp:3077
 msgid "Text shadow on glass"
 msgstr "Тень текста на стекле"
 
-#: kstyle/config/breezestyleconfig.cpp:3072
+#: kstyle/config/breezestyleconfig.cpp:3078
 msgid "A soft shadow of the opposite tone around the text, so that it stays readable over a light or dark window behind."
 msgstr "Мягкая тень противоположного тона вокруг текста, чтобы он читался поверх светлого или тёмного окна."
 
-#: kstyle/config/breezestyleconfig.cpp:3074
-#: kstyle/config/breezestyleconfig.cpp:3229
+#: kstyle/config/breezestyleconfig.cpp:3080
+#: kstyle/config/breezestyleconfig.cpp:3235
 msgid "Never"
 msgstr "Никогда"
 
-#: kstyle/config/breezestyleconfig.cpp:3074
+#: kstyle/config/breezestyleconfig.cpp:3080
 msgid "If the contrast is low"
 msgstr "При низком контрасте"
 
-#: kstyle/config/breezestyleconfig.cpp:3074
-#: kstyle/config/breezestyleconfig.cpp:3229
+#: kstyle/config/breezestyleconfig.cpp:3080
+#: kstyle/config/breezestyleconfig.cpp:3235
 msgid "Always"
 msgstr "Всегда"
 
-#: kstyle/config/breezestyleconfig.cpp:3075
+#: kstyle/config/breezestyleconfig.cpp:3081
 msgid "What is behind cannot be seen: “if the contrast is low” puts it where a white (or black) window behind would leave the text hard to read, given the glass's opacity."
 msgstr "Что находится позади, узнать нельзя: вариант «При низком контрасте» добавляет тень там, где при данной прозрачности стекла текст было бы трудно прочесть на фоне белого (или чёрного) окна."
 
-#: kstyle/config/breezestyleconfig.cpp:3078
+#: kstyle/config/breezestyleconfig.cpp:3084
 msgid "Veil under sidebar, cards and lists"
 msgstr "Подложка под боковой панелью, карточками и списками"
 
-#: kstyle/config/breezestyleconfig.cpp:3079
+#: kstyle/config/breezestyleconfig.cpp:3085
 msgid "How much the surfaces on the glass stand out. Aurora."
 msgstr "Насколько поверхности выделяются на стекле. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3080
+#: kstyle/config/breezestyleconfig.cpp:3086
 msgid "Veil under buttons and fields"
 msgstr "Подложка под кнопками и полями"
 
-#: kstyle/config/breezestyleconfig.cpp:3080
+#: kstyle/config/breezestyleconfig.cpp:3086
 msgid "Aurora."
 msgstr "Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3091
+#: kstyle/config/breezestyleconfig.cpp:3097
 msgid "The lights in the corners of the window, and how much the accent colours the rest. The lights are Aurora's; the colours of the text apply in every variant."
 msgstr "Свет в углах окна и то, насколько акцент окрашивает остальное. Свет есть только в Aurora, цвета текста действуют во всех вариантах."
 
-#: kstyle/config/breezestyleconfig.cpp:3095
+#: kstyle/config/breezestyleconfig.cpp:3101
 msgid "Aurora's lights"
 msgstr "Свет Aurora"
 
-#: kstyle/config/breezestyleconfig.cpp:3095
+#: kstyle/config/breezestyleconfig.cpp:3101
 msgid "Only in Aurora."
 msgstr "Только в Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3100
+#: kstyle/config/breezestyleconfig.cpp:3106
 msgid "Coloured lights in the corners"
 msgstr "Цветной свет в углах"
 
-#: kstyle/config/breezestyleconfig.cpp:3100
+#: kstyle/config/breezestyleconfig.cpp:3106
 msgid "Off: an even sheet."
 msgstr "Выключено: ровная поверхность."
 
-#: kstyle/config/breezestyleconfig.cpp:3101
+#: kstyle/config/breezestyleconfig.cpp:3107
 msgid "Strength of all the lights"
 msgstr "Яркость всего света"
 
-#: kstyle/config/breezestyleconfig.cpp:3102
+#: kstyle/config/breezestyleconfig.cpp:3108
 msgid "The accent's light"
 msgstr "Свет акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:3103
+#: kstyle/config/breezestyleconfig.cpp:3109
 msgid "The second colour's light"
 msgstr "Свет второго цвета"
 
-#: kstyle/config/breezestyleconfig.cpp:3104
+#: kstyle/config/breezestyleconfig.cpp:3110
 msgid "Grain"
 msgstr "Зернистость"
 
-#: kstyle/config/breezestyleconfig.cpp:3105
+#: kstyle/config/breezestyleconfig.cpp:3111
 msgid "A fine texture over the lights: it hides the bands that faint gradients show on some screens."
 msgstr "Тонкая текстура поверх света: скрывает полосы, которые на некоторых экранах видны на слабых градиентах."
 
-#: kstyle/config/breezestyleconfig.cpp:3108
+#: kstyle/config/breezestyleconfig.cpp:3114
 msgid "Thickness of the glass"
 msgstr "Толщина стекла"
 
-#: kstyle/config/breezestyleconfig.cpp:3109
+#: kstyle/config/breezestyleconfig.cpp:3115
 msgid "Lighter at the top and darker towards the bottom, with a glow inside the edges: windows look like a slab of glass more than a sheet. 0: off."
 msgstr "Светлее сверху и темнее книзу, со свечением у краёв: окна выглядят скорее как стеклянная плита, чем как лист. 0 — выключено."
 
-#: kstyle/config/breezestyleconfig.cpp:3112
+#: kstyle/config/breezestyleconfig.cpp:3118
 msgid "Windows in the background dim their lights and title bar"
 msgstr "Приглушать свет и заголовок неактивных окон"
 
-#: kstyle/config/breezestyleconfig.cpp:3113
+#: kstyle/config/breezestyleconfig.cpp:3119
 msgid "Aurora's defaults"
 msgstr "Значения Aurora по умолчанию"
 
-#: kstyle/config/breezestyleconfig.cpp:3115
+#: kstyle/config/breezestyleconfig.cpp:3121
 msgid "Puts back the glass of windows and sidebar, the veils, the lights, the grain, the accent in the menus, the rings and the Plasma panel."
 msgstr "Возвращает прежние значения для стекла окон и боковой панели, подложек, света, зернистости, акцента в меню, колец и панели Plasma."
 
-#: kstyle/config/breezestyleconfig.cpp:3144
+#: kstyle/config/breezestyleconfig.cpp:3150
 msgid "The accent in the interface"
 msgstr "Акцент в интерфейсе"
 
-#: kstyle/config/breezestyleconfig.cpp:3145
+#: kstyle/config/breezestyleconfig.cpp:3151
 msgid "Text and light surfaces tinged by the accent"
 msgstr "Текст и светлые поверхности с оттенком акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:3146
+#: kstyle/config/breezestyleconfig.cpp:3152
 msgid "In every variant. On dark schemes the text stays white."
 msgstr "Во всех вариантах. На тёмных схемах текст остаётся белым."
 
-#: kstyle/config/breezestyleconfig.cpp:3147
+#: kstyle/config/breezestyleconfig.cpp:3153
 msgid "The text leans to the accent's colour, and fields, buttons and panels of the light looks take a tinge of it. Off: as the colour scheme has them."
 msgstr "Текст слегка окрашивается в цвет акцента, а поля, кнопки и панели светлых вариантов получают его оттенок. Выключено: цвета из цветовой схемы."
 
-#: kstyle/config/breezestyleconfig.cpp:3149
+#: kstyle/config/breezestyleconfig.cpp:3155
 msgid "Selections, the current tab and switched-on buttons in the full accent"
 msgstr "Выделение, текущая вкладка и включённые кнопки в полном цвете акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:3150
+#: kstyle/config/breezestyleconfig.cpp:3156
 msgid "With white text. Off: a light sheet of the accent under the normal text. Aurora."
 msgstr "С белым текстом. Выключено: светлая подложка цвета акцента под обычным текстом. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3151
+#: kstyle/config/breezestyleconfig.cpp:3157
 msgid "The accent in the menus"
 msgstr "Акцент в меню"
 
-#: kstyle/config/breezestyleconfig.cpp:3151
+#: kstyle/config/breezestyleconfig.cpp:3157
 msgid "How much of it is in the menus' sheet. Aurora."
 msgstr "Сколько его в фоне меню. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3156
+#: kstyle/config/breezestyleconfig.cpp:3162
 msgid "Page titles"
 msgstr "Заголовки страниц"
 
-#: kstyle/config/breezestyleconfig.cpp:3157
+#: kstyle/config/breezestyleconfig.cpp:3163
 msgid "The large titles at the top of pages, and the secondary ones (sections, list headers, notifications' titles). In every variant."
 msgstr "Крупные заголовки вверху страниц и второстепенные (разделы, шапки списков, заголовки уведомлений). Во всех вариантах."
 
-#: kstyle/config/breezestyleconfig.cpp:3160
+#: kstyle/config/breezestyleconfig.cpp:3166
 msgid "As the text"
 msgstr "Как текст"
 
-#: kstyle/config/breezestyleconfig.cpp:3161
+#: kstyle/config/breezestyleconfig.cpp:3167
 msgid "In the accent"
 msgstr "Цветом акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:3162
+#: kstyle/config/breezestyleconfig.cpp:3168
 msgid "Aurora gradient"
 msgstr "Градиент Aurora"
 
-#: kstyle/config/breezestyleconfig.cpp:3163
+#: kstyle/config/breezestyleconfig.cpp:3169
 msgid "Secondary titles too"
 msgstr "И второстепенные заголовки"
 
-#: kstyle/config/breezestyleconfig.cpp:3169
+#: kstyle/config/breezestyleconfig.cpp:3175
 msgid "Rings"
 msgstr "Кольца"
 
-#: kstyle/config/breezestyleconfig.cpp:3169
+#: kstyle/config/breezestyleconfig.cpp:3175
 msgid "A dial's groove, System Monitor's gauges. Aurora."
 msgstr "Дорожка круговых регуляторов, индикаторы Системного монитора. Aurora."
 
-#: kstyle/config/breezestyleconfig.cpp:3171
+#: kstyle/config/breezestyleconfig.cpp:3177
 msgid "Plain"
 msgstr "Простые"
 
-#: kstyle/config/breezestyleconfig.cpp:3172
+#: kstyle/config/breezestyleconfig.cpp:3178
 msgid "Gradient"
 msgstr "Градиент"
 
-#: kstyle/config/breezestyleconfig.cpp:3173
+#: kstyle/config/breezestyleconfig.cpp:3179
 msgid "With a glow"
 msgstr "Со свечением"
 
-#: kstyle/config/breezestyleconfig.cpp:3174
+#: kstyle/config/breezestyleconfig.cpp:3180
 msgid "Ticks"
 msgstr "С делениями"
 
-#: kstyle/config/breezestyleconfig.cpp:3187
+#: kstyle/config/breezestyleconfig.cpp:3193
 msgid "How buttons, fields, menus and animations behave."
 msgstr "Как ведут себя кнопки, поля, меню и анимация."
 
-#: kstyle/config/breezestyleconfig.cpp:3189
+#: kstyle/config/breezestyleconfig.cpp:3195
 msgid "Focus"
 msgstr "Фокус"
 
-#: kstyle/config/breezestyleconfig.cpp:3189
+#: kstyle/config/breezestyleconfig.cpp:3195
 msgid "How the field or button in use is told apart."
 msgstr "Как выделяется поле или кнопка, с которыми вы работаете."
 
-#: kstyle/config/breezestyleconfig.cpp:3191
+#: kstyle/config/breezestyleconfig.cpp:3197
 msgid "A glow inside"
 msgstr "Свечение внутри"
 
-#: kstyle/config/breezestyleconfig.cpp:3192
+#: kstyle/config/breezestyleconfig.cpp:3198
 msgid "A thin outline"
 msgstr "Тонкий контур"
 
-#: kstyle/config/breezestyleconfig.cpp:3196
+#: kstyle/config/breezestyleconfig.cpp:3202
 msgid "Focus indicator in lists"
 msgstr "Индикатор фокуса в списках"
 
-#: kstyle/config/breezestyleconfig.cpp:3199
+#: kstyle/config/breezestyleconfig.cpp:3205
 msgid "Sliders, switches and check boxes"
 msgstr "Ползунки, переключатели и флажки"
 
-#: kstyle/config/breezestyleconfig.cpp:3199
+#: kstyle/config/breezestyleconfig.cpp:3205
 msgid "In windows and in Plasma's popups."
 msgstr "В окнах и во всплывающих панелях Plasma."
 
-#: kstyle/config/breezestyleconfig.cpp:3201
+#: kstyle/config/breezestyleconfig.cpp:3207
 msgid "Full"
 msgstr "Полные"
 
-#: kstyle/config/breezestyleconfig.cpp:3201
+#: kstyle/config/breezestyleconfig.cpp:3207
 msgid "The slider is a pill, as the switches"
 msgstr "Ползунок в виде капсулы, как переключатели"
 
-#: kstyle/config/breezestyleconfig.cpp:3202
+#: kstyle/config/breezestyleconfig.cpp:3208
 msgid "Small"
 msgstr "Маленькие"
 
-#: kstyle/config/breezestyleconfig.cpp:3202
+#: kstyle/config/breezestyleconfig.cpp:3208
 msgid "The same, all of them smaller"
 msgstr "Такие же, но меньше"
 
-#: kstyle/config/breezestyleconfig.cpp:3203
+#: kstyle/config/breezestyleconfig.cpp:3209
 msgid "Slim sliders"
 msgstr "Тонкие ползунки"
 
-#: kstyle/config/breezestyleconfig.cpp:3203
+#: kstyle/config/breezestyleconfig.cpp:3209
 msgid "A thin line with a knob"
 msgstr "Тонкая линия с ручкой"
 
-#: kstyle/config/breezestyleconfig.cpp:3210
+#: kstyle/config/breezestyleconfig.cpp:3216
 msgid "Menus"
 msgstr "Меню"
 
-#: kstyle/config/breezestyleconfig.cpp:3212
+#: kstyle/config/breezestyleconfig.cpp:3218
 msgid "Joined to the button"
 msgstr "Слитно с кнопкой"
 
-#: kstyle/config/breezestyleconfig.cpp:3212
+#: kstyle/config/breezestyleconfig.cpp:3218
 msgid "A menu and the button that opened it are one shape"
 msgstr "Меню и открывшая его кнопка составляют одну фигуру"
 
-#: kstyle/config/breezestyleconfig.cpp:3213
+#: kstyle/config/breezestyleconfig.cpp:3219
 msgid "Apart"
 msgstr "Отдельно"
 
-#: kstyle/config/breezestyleconfig.cpp:3213
+#: kstyle/config/breezestyleconfig.cpp:3219
 msgid "As in Breeze"
 msgstr "Как в Breeze"
 
-#: kstyle/config/breezestyleconfig.cpp:3217
+#: kstyle/config/breezestyleconfig.cpp:3223
 msgid "Strong highlight of the current item"
 msgstr "Яркое выделение текущего пункта"
 
-#: kstyle/config/breezestyleconfig.cpp:3220
+#: kstyle/config/breezestyleconfig.cpp:3226
 msgid "Animations"
 msgstr "Анимация"
 
-#: kstyle/config/breezestyleconfig.cpp:3221
+#: kstyle/config/breezestyleconfig.cpp:3227
 msgid "Animate the controls"
 msgstr "Анимировать элементы управления"
 
-#: kstyle/config/breezestyleconfig.cpp:3221
+#: kstyle/config/breezestyleconfig.cpp:3227
 msgid "Buttons, switches, tabs."
 msgstr "Кнопки, переключатели, вкладки."
 
-#: kstyle/config/breezestyleconfig.cpp:3222
+#: kstyle/config/breezestyleconfig.cpp:3228
 msgid "Speed"
 msgstr "Скорость"
 
-#: kstyle/config/breezestyleconfig.cpp:3223
+#: kstyle/config/breezestyleconfig.cpp:3229
 msgid "Very fast"
 msgstr "Очень быстро"
 
-#: kstyle/config/breezestyleconfig.cpp:3223
+#: kstyle/config/breezestyleconfig.cpp:3229
 msgid "Fast"
 msgstr "Быстро"
 
-#: kstyle/config/breezestyleconfig.cpp:3223
+#: kstyle/config/breezestyleconfig.cpp:3229
 msgid "Normal"
 msgstr "Обычно"
 
-#: kstyle/config/breezestyleconfig.cpp:3223
+#: kstyle/config/breezestyleconfig.cpp:3229
 msgid "Slow"
 msgstr "Медленно"
 
-#: kstyle/config/breezestyleconfig.cpp:3223
+#: kstyle/config/breezestyleconfig.cpp:3229
 msgid "Very slow"
 msgstr "Очень медленно"
 
-#: kstyle/config/breezestyleconfig.cpp:3224
+#: kstyle/config/breezestyleconfig.cpp:3230
 msgid "Transitions between pages"
 msgstr "Переходы между страницами"
 
-#: kstyle/config/breezestyleconfig.cpp:3227
+#: kstyle/config/breezestyleconfig.cpp:3233
 msgid "Details"
 msgstr "Подробности"
 
-#: kstyle/config/breezestyleconfig.cpp:3228
+#: kstyle/config/breezestyleconfig.cpp:3234
 msgid "Underlined letters of the keyboard shortcuts"
 msgstr "Подчёркнутые буквы клавиш быстрого доступа"
 
-#: kstyle/config/breezestyleconfig.cpp:3229
+#: kstyle/config/breezestyleconfig.cpp:3235
 msgid "While Alt is held"
 msgstr "При нажатой Alt"
 
-#: kstyle/config/breezestyleconfig.cpp:3230
+#: kstyle/config/breezestyleconfig.cpp:3236
 msgid "One"
 msgstr "Одна"
 
-#: kstyle/config/breezestyleconfig.cpp:3230
+#: kstyle/config/breezestyleconfig.cpp:3236
 msgid "Two"
 msgstr "Две"
 
-#: kstyle/config/breezestyleconfig.cpp:3231
+#: kstyle/config/breezestyleconfig.cpp:3237
 msgid "Scroll bar arrows at the top"
 msgstr "Стрелки вверху полосы прокрутки"
 
-#: kstyle/config/breezestyleconfig.cpp:3232
+#: kstyle/config/breezestyleconfig.cpp:3238
 msgid "Scroll bar arrows at the bottom"
 msgstr "Стрелки внизу полосы прокрутки"
 
-#: kstyle/config/breezestyleconfig.cpp:3233
+#: kstyle/config/breezestyleconfig.cpp:3239
 msgid "Centred tabs"
 msgstr "Вкладки по центру"
 
-#: kstyle/config/breezestyleconfig.cpp:3234
+#: kstyle/config/breezestyleconfig.cpp:3240
 msgid "Tick marks on sliders"
 msgstr "Деления на ползунках"
 
-#: kstyle/config/breezestyleconfig.cpp:3235
+#: kstyle/config/breezestyleconfig.cpp:3241
 msgid "Separators between toolbar items"
 msgstr "Разделители между элементами панелей инструментов"
 
-#: kstyle/config/breezestyleconfig.cpp:3244
+#: kstyle/config/breezestyleconfig.cpp:3250
 msgid "For every application, not only for Dolphin NG."
 msgstr "Для всех приложений, а не только для Dolphin NG."
 
-#: kstyle/config/breezestyleconfig.cpp:3246
+#: kstyle/config/breezestyleconfig.cpp:3252
 msgid "Sidebars"
 msgstr "Боковые панели"
 
-#: kstyle/config/breezestyleconfig.cpp:3247
+#: kstyle/config/breezestyleconfig.cpp:3253
 msgid "The lists of pages of settings windows, System Settings, side panels. Dolphin NG has its own options for its panels."
 msgstr "Списки страниц в окнах настройки, Параметры системы, боковые панели. Для панелей Dolphin NG есть собственные параметры."
 
-#: kstyle/config/breezestyleconfig.cpp:3252
+#: kstyle/config/breezestyleconfig.cpp:3258
 msgid "Compact, as a card"
 msgstr "Компактные, карточкой"
 
-#: kstyle/config/breezestyleconfig.cpp:3252
+#: kstyle/config/breezestyleconfig.cpp:3258
 msgid "Low rows, the panel a little inside the window's edges"
 msgstr "Низкие строки, панель немного отступает от краёв окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3253
+#: kstyle/config/breezestyleconfig.cpp:3259
 msgid "Roomy, as a card"
 msgstr "Просторные, карточкой"
 
-#: kstyle/config/breezestyleconfig.cpp:3253
+#: kstyle/config/breezestyleconfig.cpp:3259
 msgid "As each application has them"
 msgstr "Как задано в каждом приложении"
 
-#: kstyle/config/breezestyleconfig.cpp:3254
+#: kstyle/config/breezestyleconfig.cpp:3260
 msgid "Compact, flush"
 msgstr "Компактные, вплотную"
 
-#: kstyle/config/breezestyleconfig.cpp:3254
+#: kstyle/config/breezestyleconfig.cpp:3260
 msgid "The panel against the window's edges (Aurora)"
 msgstr "Панель прижата к краям окна (Aurora)"
 
-#: kstyle/config/breezestyleconfig.cpp:3262
+#: kstyle/config/breezestyleconfig.cpp:3268
 msgid "Compact rows in the sidebars"
 msgstr "Компактные строки в боковых панелях"
 
-#: kstyle/config/breezestyleconfig.cpp:3263
+#: kstyle/config/breezestyleconfig.cpp:3269
 msgid "One line with a small icon, as the sidebar of Dolphin NG."
 msgstr "Одна строка с маленьким значком, как в боковой панели Dolphin NG."
 
-#: kstyle/config/breezestyleconfig.cpp:3264
+#: kstyle/config/breezestyleconfig.cpp:3270
 msgid "Sidebars against the window's edges"
 msgstr "Боковые панели вплотную к краям окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3265
+#: kstyle/config/breezestyleconfig.cpp:3271
 msgid "Aurora: the card of a sidebar reaches the side and the foot of its window, instead of standing a little inside them."
 msgstr "Aurora: карточка боковой панели доходит до бокового и нижнего края окна, а не отступает от них."
 
-#: kstyle/config/breezestyleconfig.cpp:3268
+#: kstyle/config/breezestyleconfig.cpp:3274
 msgid "Panels and menus"
 msgstr "Панели и меню"
 
-#: kstyle/config/breezestyleconfig.cpp:3269
+#: kstyle/config/breezestyleconfig.cpp:3275
 msgid "Aurora: sidebars and menus flat on the glass, or as cards over it with a soft shadow; tinted takes the second colour towards their foot. With sidebars against the window's edges the card runs to them, its shadow on the open side."
 msgstr "Aurora: боковые панели и меню плоские на стекле или карточками над ним с мягкой тенью; «с оттенком» переходит ко второму цвету книзу. Если боковые панели прилегают к краям окна, карточка доходит до них, а тень остаётся со свободной стороны."
 
-#: kstyle/config/breezestyleconfig.cpp:3271
+#: kstyle/config/breezestyleconfig.cpp:3277
 msgctxt "panels"
 msgid "Flat"
 msgstr "Плоские"
 
-#: kstyle/config/breezestyleconfig.cpp:3271
+#: kstyle/config/breezestyleconfig.cpp:3277
 msgctxt "panels"
 msgid "Raised"
 msgstr "Объёмные"
 
-#: kstyle/config/breezestyleconfig.cpp:3271
+#: kstyle/config/breezestyleconfig.cpp:3277
 msgctxt "panels"
 msgid "Tinted"
 msgstr "С оттенком"
 
-#: kstyle/config/breezestyleconfig.cpp:3274
+#: kstyle/config/breezestyleconfig.cpp:3280
 msgid "Panels and views"
 msgstr "Панели и списки"
 
-#: kstyle/config/breezestyleconfig.cpp:3275
+#: kstyle/config/breezestyleconfig.cpp:3281
 msgid "Frame around dockable panels"
 msgstr "Рамка вокруг прикрепляемых панелей"
 
-#: kstyle/config/breezestyleconfig.cpp:3276
+#: kstyle/config/breezestyleconfig.cpp:3282
 msgid "Frame around side panels"
 msgstr "Рамка вокруг боковых панелей"
 
-#: kstyle/config/breezestyleconfig.cpp:3277
+#: kstyle/config/breezestyleconfig.cpp:3283
 msgid "Branch lines in folder trees"
 msgstr "Линии ветвей в дереве папок"
 
-#: kstyle/config/breezestyleconfig.cpp:3278
+#: kstyle/config/breezestyleconfig.cpp:3284
 msgid "Wider grab area for splitters"
 msgstr "Более широкая область захвата разделителей"
 
-#: kstyle/config/breezestyleconfig.cpp:3287
+#: kstyle/config/breezestyleconfig.cpp:3293
 msgid "Title bar, borders, shadows and dragging."
 msgstr "Заголовок, рамки, тени и перетаскивание."
 
-#: kstyle/config/breezestyleconfig.cpp:3289
+#: kstyle/config/breezestyleconfig.cpp:3295
 msgid "Title bar"
 msgstr "Заголовок окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3290
+#: kstyle/config/breezestyleconfig.cpp:3296
 msgid "“Continues the window” needs the NG Title Tone effect of KWin: see “Desktop”."
 msgstr "Для варианта «Продолжает окно» нужен эффект KWin «NG Title Tone»: см. «Рабочий стол»."
 
-#: kstyle/config/breezestyleconfig.cpp:3292
+#: kstyle/config/breezestyleconfig.cpp:3298
 msgid "Continues the window"
 msgstr "Продолжает окно"
 
-#: kstyle/config/breezestyleconfig.cpp:3293
+#: kstyle/config/breezestyleconfig.cpp:3299
 msgid "The bar takes the colour of the top of the program (Slack, VS Code, Elisa…)"
 msgstr "Заголовок принимает цвет верхней части программы (Slack, VS Code, Elisa…)"
 
-#: kstyle/config/breezestyleconfig.cpp:3294
+#: kstyle/config/breezestyleconfig.cpp:3300
 msgid "Always the theme's"
 msgstr "Всегда цвет темы"
 
-#: kstyle/config/breezestyleconfig.cpp:3294
+#: kstyle/config/breezestyleconfig.cpp:3300
 msgid "The colour of the look, whatever the program"
 msgstr "Цвет варианта оформления, независимо от программы"
 
-#: kstyle/config/breezestyleconfig.cpp:3298
+#: kstyle/config/breezestyleconfig.cpp:3307
+msgid "Read anew at every start"
+msgstr "Считываются заново при каждом запуске"
+
+#: kstyle/config/breezestyleconfig.cpp:3309
+msgid "A program's last colour is used again when it opens. Add here the ones that change each time."
+msgstr "При открытии программы снова используется её последний цвет. Добавьте сюда те, у которых он каждый раз другой."
+
+#: kstyle/config/breezestyleconfig.cpp:3321
 msgid "Title alignment"
 msgstr "Выравнивание заголовка"
 
-#: kstyle/config/breezestyleconfig.cpp:3299
+#: kstyle/config/breezestyleconfig.cpp:3322
 msgid "Left"
 msgstr "Слева"
 
-#: kstyle/config/breezestyleconfig.cpp:3299
+#: kstyle/config/breezestyleconfig.cpp:3322
 msgid "Centre"
 msgstr "По центру"
 
-#: kstyle/config/breezestyleconfig.cpp:3299
+#: kstyle/config/breezestyleconfig.cpp:3322
 msgid "Centre (full width)"
 msgstr "По центру (вся ширина)"
 
-#: kstyle/config/breezestyleconfig.cpp:3299
+#: kstyle/config/breezestyleconfig.cpp:3322
 msgid "Right"
 msgstr "Справа"
 
-#: kstyle/config/breezestyleconfig.cpp:3300
+#: kstyle/config/breezestyleconfig.cpp:3323
 msgid "Button size"
 msgstr "Размер кнопок"
 
-#: kstyle/config/breezestyleconfig.cpp:3301
+#: kstyle/config/breezestyleconfig.cpp:3324
 msgid "Tiny"
 msgstr "Крошечные"
 
-#: kstyle/config/breezestyleconfig.cpp:3301
+#: kstyle/config/breezestyleconfig.cpp:3324
 msgctxt "size of the buttons"
 msgid "Small"
 msgstr "Маленькие"
 
-#: kstyle/config/breezestyleconfig.cpp:3301
+#: kstyle/config/breezestyleconfig.cpp:3324
 msgctxt "size of the buttons"
 msgid "Medium"
 msgstr "Средние"
 
-#: kstyle/config/breezestyleconfig.cpp:3301
+#: kstyle/config/breezestyleconfig.cpp:3324
 msgctxt "size of the buttons"
 msgid "Large"
 msgstr "Большие"
 
-#: kstyle/config/breezestyleconfig.cpp:3301
+#: kstyle/config/breezestyleconfig.cpp:3324
 msgctxt "size of the buttons"
 msgid "Very large"
 msgstr "Очень большие"
 
-#: kstyle/config/breezestyleconfig.cpp:3303
+#: kstyle/config/breezestyleconfig.cpp:3326
 msgid "Title bar vertical padding"
 msgstr "Отступы заголовка по вертикали"
 
-#: kstyle/config/breezestyleconfig.cpp:3304
+#: kstyle/config/breezestyleconfig.cpp:3327
 msgid "Space above and below the title and buttons. Standard Breeze is 4 px; Breeze NG default is 9 px."
 msgstr "Пространство над и под названием окна и кнопками. В стандартном Breeze — 4 px, в Breeze NG по умолчанию — 9 px."
 
-#: kstyle/config/breezestyleconfig.cpp:3309
+#: kstyle/config/breezestyleconfig.cpp:3332
 msgid "A circle around the close button"
 msgstr "Круг вокруг кнопки закрытия"
 
-#: kstyle/config/breezestyleconfig.cpp:3310
+#: kstyle/config/breezestyleconfig.cpp:3333
 msgid "Background gradient in the title bar"
 msgstr "Градиент фона в заголовке"
 
-#: kstyle/config/breezestyleconfig.cpp:3313
+#: kstyle/config/breezestyleconfig.cpp:3336
 msgid "Borders and shadows"
 msgstr "Рамки и тени"
 
-#: kstyle/config/breezestyleconfig.cpp:3314
+#: kstyle/config/breezestyleconfig.cpp:3337
 msgid "One shadow for windows, menus and tooltips: the decoration and the style read the same setting."
 msgstr "Одна тень для окон, меню и подсказок: оформление окон и стиль используют один и тот же параметр."
 
-#: kstyle/config/breezestyleconfig.cpp:3316
+#: kstyle/config/breezestyleconfig.cpp:3339
 msgid "Shadow of windows, menus and tooltips"
 msgstr "Тень окон, меню и подсказок"
 
-#: kstyle/config/breezestyleconfig.cpp:3317
+#: kstyle/config/breezestyleconfig.cpp:3340
 msgctxt "size of the shadow"
 msgid "Small"
 msgstr "Маленькая"
 
-#: kstyle/config/breezestyleconfig.cpp:3317
+#: kstyle/config/breezestyleconfig.cpp:3340
 msgctxt "size of the shadow"
 msgid "Medium"
 msgstr "Средняя"
 
-#: kstyle/config/breezestyleconfig.cpp:3317
+#: kstyle/config/breezestyleconfig.cpp:3340
 msgctxt "size of the shadow"
 msgid "Large"
 msgstr "Большая"
 
-#: kstyle/config/breezestyleconfig.cpp:3317
+#: kstyle/config/breezestyleconfig.cpp:3340
 msgctxt "size of the shadow"
 msgid "Very large"
 msgstr "Очень большая"
 
-#: kstyle/config/breezestyleconfig.cpp:3318
+#: kstyle/config/breezestyleconfig.cpp:3341
 msgid "Shadow strength"
 msgstr "Интенсивность теней"
 
-#: kstyle/config/breezestyleconfig.cpp:3319
+#: kstyle/config/breezestyleconfig.cpp:3342
 msgid "Outline of the window"
 msgstr "Контур окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3320
+#: kstyle/config/breezestyleconfig.cpp:3343
 msgid "Round bottom corners on windows without borders"
 msgstr "Скруглять нижние углы окон без рамок"
 
-#: kstyle/config/breezestyleconfig.cpp:3321
+#: kstyle/config/breezestyleconfig.cpp:3344
 msgid "Border on maximized and tiled windows"
 msgstr "Рамка у развёрнутых и размещённых мозаикой окон"
 
-#: kstyle/config/breezestyleconfig.cpp:3322
+#: kstyle/config/breezestyleconfig.cpp:3345
 msgid "Lets you resize from the edges that touch the screen's; scroll bars and close buttons no longer touch them."
 msgstr "Позволяет менять размер за края, касающиеся краёв экрана; полосы прокрутки и кнопки закрытия больше к ним не прилегают."
 
-#: kstyle/config/breezestyleconfig.cpp:3328
+#: kstyle/config/breezestyleconfig.cpp:3351
 msgid "Light round the window"
 msgstr "Свет вокруг окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3329
+#: kstyle/config/breezestyleconfig.cpp:3352
 msgid "Aurora only. Needs the NG Edge Light effect of KWin: see “Desktop”."
 msgstr "Только Aurora. Нужен эффект KWin NG Edge Light: см. «Рабочий стол»."
 
-#: kstyle/config/breezestyleconfig.cpp:3333
+#: kstyle/config/breezestyleconfig.cpp:3356
 msgid "Off"
 msgstr "Выкл."
 
-#: kstyle/config/breezestyleconfig.cpp:3334
-#: kstyle/config/breezestyleconfig.cpp:3449
+#: kstyle/config/breezestyleconfig.cpp:3357
+#: kstyle/config/breezestyleconfig.cpp:3472
 msgid "Still"
 msgstr "Неподвижно"
 
-#: kstyle/config/breezestyleconfig.cpp:3334
+#: kstyle/config/breezestyleconfig.cpp:3357
 msgid "A soft light round the window in front"
 msgstr "Мягкий свет вокруг активного окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3335
+#: kstyle/config/breezestyleconfig.cpp:3358
 msgid "Animated"
 msgstr "Анимированный"
 
-#: kstyle/config/breezestyleconfig.cpp:3336
+#: kstyle/config/breezestyleconfig.cpp:3359
 msgid "A lap when a window opens, then a light running slowly round"
 msgstr "Круг при открытии окна, затем свет, медленно бегущий по краю"
 
-#: kstyle/config/breezestyleconfig.cpp:3341
+#: kstyle/config/breezestyleconfig.cpp:3364
 msgid "Accent"
 msgstr "Акцентный"
 
-#: kstyle/config/breezestyleconfig.cpp:3341
+#: kstyle/config/breezestyleconfig.cpp:3364
 msgid "The accent's gradient, to the second colour"
 msgstr "Градиент акцентного цвета ко второму цвету"
 
-#: kstyle/config/breezestyleconfig.cpp:3342
+#: kstyle/config/breezestyleconfig.cpp:3365
 msgid "Window"
 msgstr "Окно"
 
-#: kstyle/config/breezestyleconfig.cpp:3343
+#: kstyle/config/breezestyleconfig.cpp:3366
 msgid "The colours along its edges, livelier; silver where it is grey"
 msgstr "Цвета у его краёв, ярче; серебристый там, где окно серое"
 
-#: kstyle/config/breezestyleconfig.cpp:3347
+#: kstyle/config/breezestyleconfig.cpp:3370
 msgid "Pulse"
 msgstr "Пульсация"
 
-#: kstyle/config/breezestyleconfig.cpp:3348
+#: kstyle/config/breezestyleconfig.cpp:3371
 msgid "The glow breathes gently, a breath every few seconds."
 msgstr "Свечение мягко «дышит», вдох каждые несколько секунд."
 
-#: kstyle/config/breezestyleconfig.cpp:3349
+#: kstyle/config/breezestyleconfig.cpp:3372
 msgid "Strength of the glow"
 msgstr "Сила свечения"
 
-#: kstyle/config/breezestyleconfig.cpp:3350
+#: kstyle/config/breezestyleconfig.cpp:3373
 msgid "Softness of the glow"
 msgstr "Мягкость свечения"
 
-#: kstyle/config/breezestyleconfig.cpp:3351
+#: kstyle/config/breezestyleconfig.cpp:3374
 msgid "How far it spreads out of the window and how softly it fades."
 msgstr "Как далеко оно выходит за окно и как мягко гаснет."
 
-#: kstyle/config/breezestyleconfig.cpp:3362
+#: kstyle/config/breezestyleconfig.cpp:3385
 msgid "Dragging"
 msgstr "Перетаскивание"
 
-#: kstyle/config/breezestyleconfig.cpp:3363
+#: kstyle/config/breezestyleconfig.cpp:3386
 msgid "Drag windows from"
 msgstr "Перетаскивать окна за"
 
-#: kstyle/config/breezestyleconfig.cpp:3364
+#: kstyle/config/breezestyleconfig.cpp:3387
 msgid "The title bar only"
 msgstr "Только заголовок"
 
-#: kstyle/config/breezestyleconfig.cpp:3364
+#: kstyle/config/breezestyleconfig.cpp:3387
 msgid "Menu bar and toolbars too"
 msgstr "Также меню и панели инструментов"
 
-#: kstyle/config/breezestyleconfig.cpp:3364
+#: kstyle/config/breezestyleconfig.cpp:3387
 msgid "Any empty area"
 msgstr "Любое пустое место"
 
-#: kstyle/config/breezestyleconfig.cpp:3365
+#: kstyle/config/breezestyleconfig.cpp:3388
 msgid "Open…"
 msgstr "Открыть…"
 
-#: kstyle/config/breezestyleconfig.cpp:3366
+#: kstyle/config/breezestyleconfig.cpp:3389
 msgid "Per-window exceptions and shadow colour"
 msgstr "Исключения для отдельных окон и цвет тени"
 
-#: kstyle/config/breezestyleconfig.cpp:3367
+#: kstyle/config/breezestyleconfig.cpp:3390
 msgid "The window decoration's own settings: rules for single programs. Apply this page first: title bar, borders and shadows are shown as saved again when those settings close."
 msgstr "Собственные параметры оформления окон: правила для отдельных программ. Сначала примените изменения на этой странице: после закрытия тех параметров заголовок, рамки и тени снова отобразятся такими, какими были сохранены."
 
-#: kstyle/config/breezestyleconfig.cpp:3374
+#: kstyle/config/breezestyleconfig.cpp:3397
 msgid "Window decoration"
 msgstr "Оформление окон"
 
-#: kstyle/config/breezestyleconfig.cpp:3402
+#: kstyle/config/breezestyleconfig.cpp:3425
 msgid "What shows while a program starts. The pre-screen is NG Launch, an effect of KWin: see “Desktop”."
 msgstr "Что показывается во время запуска программы. Предварительное окно — это NG Launch, эффект KWin: см. «Рабочий стол»."
 
-#: kstyle/config/breezestyleconfig.cpp:3406
+#: kstyle/config/breezestyleconfig.cpp:3429
 msgid "While a program starts"
 msgstr "Во время запуска программы"
 
-#: kstyle/config/breezestyleconfig.cpp:3408
-#: kstyle/config/breezestyleconfig.cpp:3455
+#: kstyle/config/breezestyleconfig.cpp:3431
+#: kstyle/config/breezestyleconfig.cpp:3478
 msgid "Pre-screen"
 msgstr "Предварительное окно"
 
-#: kstyle/config/breezestyleconfig.cpp:3409
+#: kstyle/config/breezestyleconfig.cpp:3432
 msgid "Where the window was last time and as large, then it dissolves into the real window"
 msgstr "Там, где окно было в прошлый раз, и того же размера; затем оно плавно сменяется настоящим окном"
 
-#: kstyle/config/breezestyleconfig.cpp:3410
+#: kstyle/config/breezestyleconfig.cpp:3433
 msgid "Bouncing icon"
 msgstr "Прыгающий значок"
 
-#: kstyle/config/breezestyleconfig.cpp:3410
+#: kstyle/config/breezestyleconfig.cpp:3433
 msgid "Plasma's classic sign, beside the pointer"
 msgstr "Классический индикатор Plasma рядом с указателем"
 
-#: kstyle/config/breezestyleconfig.cpp:3411
+#: kstyle/config/breezestyleconfig.cpp:3434
 msgid "Nothing"
 msgstr "Ничего"
 
-#: kstyle/config/breezestyleconfig.cpp:3411
+#: kstyle/config/breezestyleconfig.cpp:3434
 msgid "No sign until the window is there"
 msgstr "Никаких признаков, пока окно не появится"
 
-#: kstyle/config/breezestyleconfig.cpp:3417
+#: kstyle/config/breezestyleconfig.cpp:3440
 msgid "Kind of pre-screen"
 msgstr "Вид предварительного окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3417
+#: kstyle/config/breezestyleconfig.cpp:3440
 msgid "What appears where the window will be."
 msgstr "Что появляется на месте будущего окна."
 
-#: kstyle/config/breezestyleconfig.cpp:3420
+#: kstyle/config/breezestyleconfig.cpp:3443
 msgid "Skeleton"
 msgstr "Каркас"
 
-#: kstyle/config/breezestyleconfig.cpp:3420
+#: kstyle/config/breezestyleconfig.cpp:3443
 msgid "The window with the shape of its content"
 msgstr "Окно с очертаниями своего содержимого"
 
-#: kstyle/config/breezestyleconfig.cpp:3421
+#: kstyle/config/breezestyleconfig.cpp:3444
 msgid "Program's screen"
 msgstr "Заставка программы"
 
-#: kstyle/config/breezestyleconfig.cpp:3422
+#: kstyle/config/breezestyleconfig.cpp:3445
 msgid "A real window in the right place, with only a large icon, the name and three dots in it"
 msgstr "Настоящее окно на нужном месте, в котором только крупный значок, название и три точки"
 
-#: kstyle/config/breezestyleconfig.cpp:3423
+#: kstyle/config/breezestyleconfig.cpp:3446
 msgid "Tile"
 msgstr "Плитка"
 
-#: kstyle/config/breezestyleconfig.cpp:3424
+#: kstyle/config/breezestyleconfig.cpp:3447
 msgid "A small tile of glass in the middle of where the window will appear, which then widens into the window"
 msgstr "Маленькая стеклянная плитка в центре будущего окна, которая затем расширяется до его размера"
 
-#: kstyle/config/breezestyleconfig.cpp:3426
+#: kstyle/config/breezestyleconfig.cpp:3449
 msgid "From the panel"
 msgstr "Из панели"
 
-#: kstyle/config/breezestyleconfig.cpp:3427
+#: kstyle/config/breezestyleconfig.cpp:3450
 msgid "The glass window grows from where you started the program to its place, and waits there"
 msgstr "Стеклянное окно вырастает из места запуска программы до своего положения и ждёт там"
 
-#: kstyle/config/breezestyleconfig.cpp:3429
+#: kstyle/config/breezestyleconfig.cpp:3452
 msgid "Outline"
 msgstr "Контур"
 
-#: kstyle/config/breezestyleconfig.cpp:3430
+#: kstyle/config/breezestyleconfig.cpp:3453
 msgid "Only the window's border with a small icon, without covering what is under it"
 msgstr "Только граница окна с маленьким значком; то, что под ней, остаётся видно"
 
-#: kstyle/config/breezestyleconfig.cpp:3431
+#: kstyle/config/breezestyleconfig.cpp:3454
 msgid "Discreet"
 msgstr "Незаметно"
 
-#: kstyle/config/breezestyleconfig.cpp:3432
+#: kstyle/config/breezestyleconfig.cpp:3455
 msgid "No window: a line at the top of the screen and a pill “Opening …”"
 msgstr "Без окна: линия вверху экрана и надпись «Запуск…»"
 
-#: kstyle/config/breezestyleconfig.cpp:3438
+#: kstyle/config/breezestyleconfig.cpp:3461
 msgid "What moves"
 msgstr "Что движется"
 
-#: kstyle/config/breezestyleconfig.cpp:3439
+#: kstyle/config/breezestyleconfig.cpp:3462
 msgid "On the shapes of the Skeleton; Line, Living Aurora and Still on every kind. Not with Discreet, which has no window."
 msgstr "На фигурах варианта «Каркас»; «Линия», «Живая Aurora» и «Неподвижно» — в любом виде. Не действует в варианте «Незаметно», где нет окна."
 
-#: kstyle/config/breezestyleconfig.cpp:3443
+#: kstyle/config/breezestyleconfig.cpp:3466
 msgid "Gleam"
 msgstr "Блик"
 
-#: kstyle/config/breezestyleconfig.cpp:3443
+#: kstyle/config/breezestyleconfig.cpp:3466
 msgid "A light runs across the shapes"
 msgstr "По фигурам пробегает свет"
 
-#: kstyle/config/breezestyleconfig.cpp:3444
+#: kstyle/config/breezestyleconfig.cpp:3467
 msgid "Breath"
 msgstr "Дыхание"
 
-#: kstyle/config/breezestyleconfig.cpp:3444
+#: kstyle/config/breezestyleconfig.cpp:3467
 msgid "The shapes brighten and fade together"
 msgstr "Фигуры вместе светлеют и тускнеют"
 
-#: kstyle/config/breezestyleconfig.cpp:3445
+#: kstyle/config/breezestyleconfig.cpp:3468
 msgid "Build-up"
 msgstr "Сборка"
 
-#: kstyle/config/breezestyleconfig.cpp:3445
+#: kstyle/config/breezestyleconfig.cpp:3468
 msgid "The shapes arrive one after the other"
 msgstr "Фигуры появляются одна за другой"
 
-#: kstyle/config/breezestyleconfig.cpp:3446
+#: kstyle/config/breezestyleconfig.cpp:3469
 msgid "Line"
 msgstr "Линия"
 
-#: kstyle/config/breezestyleconfig.cpp:3446
+#: kstyle/config/breezestyleconfig.cpp:3469
 msgid "A line of the accent runs under the title"
 msgstr "Под заголовком бежит линия цвета акцента"
 
-#: kstyle/config/breezestyleconfig.cpp:3447
+#: kstyle/config/breezestyleconfig.cpp:3470
 msgid "Wave"
 msgstr "Волна"
 
-#: kstyle/config/breezestyleconfig.cpp:3447
+#: kstyle/config/breezestyleconfig.cpp:3470
 msgid "The shapes light up in turn"
 msgstr "Фигуры загораются по очереди"
 
-#: kstyle/config/breezestyleconfig.cpp:3448
+#: kstyle/config/breezestyleconfig.cpp:3471
 msgid "Living Aurora"
 msgstr "Живая Aurora"
 
-#: kstyle/config/breezestyleconfig.cpp:3448
+#: kstyle/config/breezestyleconfig.cpp:3471
 msgid "The lights of the glass move slowly"
 msgstr "Свет на стекле медленно движется"
 
-#: kstyle/config/breezestyleconfig.cpp:3449
+#: kstyle/config/breezestyleconfig.cpp:3472
 msgid "Nothing moves"
 msgstr "Ничего не движется"
 
-#: kstyle/config/breezestyleconfig.cpp:3457
+#: kstyle/config/breezestyleconfig.cpp:3480
 msgid "Shows after"
 msgstr "Показывать через"
 
-#: kstyle/config/breezestyleconfig.cpp:3458
+#: kstyle/config/breezestyleconfig.cpp:3481
 msgid "Programs quicker than this open without a pre-screen."
 msgstr "Программы, которые запускаются быстрее, открываются без предварительного окна."
 
-#: kstyle/config/breezestyleconfig.cpp:3461
+#: kstyle/config/breezestyleconfig.cpp:3484
 msgid "Dissolving into the real window"
 msgstr "Переход к настоящему окну"
 
-#: kstyle/config/breezestyleconfig.cpp:3462
+#: kstyle/config/breezestyleconfig.cpp:3485
 msgctxt "how the pre-screen gives way"
 msgid "At once"
 msgstr "Мгновенный"
 
-#: kstyle/config/breezestyleconfig.cpp:3462
+#: kstyle/config/breezestyleconfig.cpp:3485
 msgid "Quick"
 msgstr "Быстрый"
 
-#: kstyle/config/breezestyleconfig.cpp:3462
+#: kstyle/config/breezestyleconfig.cpp:3485
 msgid "Soft"
 msgstr "Плавный"
 
-#: kstyle/config/breezestyleconfig.cpp:3463
+#: kstyle/config/breezestyleconfig.cpp:3486
 msgid "Remember where each program's window was, and how large"
 msgstr "Запоминать положение и размер окна каждой программы"
 
-#: kstyle/config/breezestyleconfig.cpp:3464
+#: kstyle/config/breezestyleconfig.cpp:3487
 msgid "Wait until the window has drawn its content"
 msgstr "Ждать, пока окно отобразит своё содержимое"
 
-#: kstyle/config/breezestyleconfig.cpp:3465
+#: kstyle/config/breezestyleconfig.cpp:3488
 msgid "Avoids the flash of an empty window; costs a few tenths of a second."
 msgstr "Нет вспышки пустого окна; занимает несколько десятых секунды."
 
-#: kstyle/config/breezestyleconfig.cpp:3466
+#: kstyle/config/breezestyleconfig.cpp:3489
 msgid "Grows out of where you clicked"
 msgstr "Вырастает из места щелчка"
 
-#: kstyle/config/breezestyleconfig.cpp:3467
+#: kstyle/config/breezestyleconfig.cpp:3490
 msgid "The pre-screen grows from the icon you started the program with to its place, while it appears."
 msgstr "Появляясь, предварительное окно вырастает из значка, которым запущена программа, до своего положения."
 
-#: kstyle/config/breezestyleconfig.cpp:3471
-#: kstyle/config/breezestyleconfig.cpp:3477
+#: kstyle/config/breezestyleconfig.cpp:3494
+#: kstyle/config/breezestyleconfig.cpp:3498
 msgid "Programs without a pre-screen"
 msgstr "Программы без предварительного окна"
 
-#: kstyle/config/breezestyleconfig.cpp:3472
+#: kstyle/config/breezestyleconfig.cpp:3495
 msgid "No pre-screen for these: they open as they would without NG Launch."
 msgstr "Для них предварительного окна нет: они открываются так же, как без NG Launch."
 
-#: kstyle/config/breezestyleconfig.cpp:3481
-msgid "Add a program…"
-msgstr "Добавить программу…"
-
-#: kstyle/config/breezestyleconfig.cpp:3482
-msgid "Remove"
-msgstr "Удалить"
-
-#: kstyle/config/breezestyleconfig.cpp:3504
-#: kstyle/config/breezestyleconfig.cpp:3511
+#: kstyle/config/breezestyleconfig.cpp:3501
+#: kstyle/config/breezestyleconfig.cpp:3508
 msgid "Remembered places"
 msgstr "Запомненные положения"
 
-#: kstyle/config/breezestyleconfig.cpp:3506
+#: kstyle/config/breezestyleconfig.cpp:3503
 msgid "Forget all remembered places"
 msgstr "Забыть все запомненные положения"
 
-#: kstyle/config/breezestyleconfig.cpp:3512
+#: kstyle/config/breezestyleconfig.cpp:3509
 msgid "Forget where the window of every program was? The next pre-screen of each will show in the middle of the screen, until its window has been seen once more. This is done at once."
 msgstr "Забыть, где находились окна всех программ? Следующее предварительное окно каждой программы появится в центре экрана, пока её окно не будет открыто ещё раз. Это действие выполняется сразу."
 
-#: kstyle/config/breezestyleconfig.cpp:3530
+#: kstyle/config/breezestyleconfig.cpp:3527
 msgid "What Breeze NG touches outside the windows: Plasma's panel and the effects of the compositor."
 msgstr "Что Breeze NG меняет за пределами окон: панель Plasma и эффекты диспетчера окон."
 
-#: kstyle/config/breezestyleconfig.cpp:3534
+#: kstyle/config/breezestyleconfig.cpp:3531
 msgid "Aurora. Plasma follows as soon as the settings are applied."
 msgstr "Aurora. Plasma обновится сразу после применения параметров."
 
-#: kstyle/config/breezestyleconfig.cpp:3536
+#: kstyle/config/breezestyleconfig.cpp:3533
 msgid "Floating panel"
 msgstr "Плавающая панель"
 
-#: kstyle/config/breezestyleconfig.cpp:3537
+#: kstyle/config/breezestyleconfig.cpp:3534
 msgid "Apart from the screen edge, with round corners. A panel you then change in Plasma's own settings is left as you set it."
 msgstr "Отступает от края экрана, со скруглёнными углами. Если затем изменить панель в параметрах самой Plasma, она останется такой, как вы её настроили."
 
-#: kstyle/config/breezestyleconfig.cpp:3540
+#: kstyle/config/breezestyleconfig.cpp:3537
 msgid "Corners"
 msgstr "Углы"
 
-#: kstyle/config/breezestyleconfig.cpp:3541
+#: kstyle/config/breezestyleconfig.cpp:3538
 msgid "Smaller corners let the panel be thinner: Plasma will not make a panel thinner than its two corners. Plasma starts again to use them."
 msgstr "Меньшие углы позволяют сделать панель тоньше: Plasma не делает панель тоньше двух её углов. Plasma перезапускается, чтобы их применить."
 
-#: kstyle/config/breezestyleconfig.cpp:3543
+#: kstyle/config/breezestyleconfig.cpp:3540
+msgid "Large (18 px)"
+msgstr "Большие (18 px)"
+
+#: kstyle/config/breezestyleconfig.cpp:3540
 msgid "Round (14 px)"
 msgstr "Круглые (14 px)"
 
-#: kstyle/config/breezestyleconfig.cpp:3543
+#: kstyle/config/breezestyleconfig.cpp:3540
 msgid "Medium (9 px)"
 msgstr "Средние (9 px)"
 
-#: kstyle/config/breezestyleconfig.cpp:3543
+#: kstyle/config/breezestyleconfig.cpp:3540
 msgid "Small (6 px)"
 msgstr "Маленькие (6 px)"
 
-#: kstyle/config/breezestyleconfig.cpp:3548
-#: kstyle/config/breezestyleconfig.cpp:3549
+#: kstyle/config/breezestyleconfig.cpp:3545
+#: kstyle/config/breezestyleconfig.cpp:3546
 msgid "Panel density"
 msgstr "Плотность панели"
 
-#: kstyle/config/breezestyleconfig.cpp:3549
+#: kstyle/config/breezestyleconfig.cpp:3546
 msgid "The same setting as on the Glass page."
 msgstr "Тот же параметр, что и на странице «Стекло»."
 
-#: kstyle/config/breezestyleconfig.cpp:3555
+#: kstyle/config/breezestyleconfig.cpp:3552
 msgid "KWin effects"
 msgstr "Эффекты KWin"
 
-#: kstyle/config/breezestyleconfig.cpp:3556
+#: kstyle/config/breezestyleconfig.cpp:3553
 msgid "Whether each effect is there and on, and a switch for it: it acts at once, without Apply."
 msgstr "Установлен ли каждый эффект, включён ли он, и переключатель для него: действует сразу, без кнопки «Применить»."
 
-#: kstyle/config/breezestyleconfig.cpp:3563
+#: kstyle/config/breezestyleconfig.cpp:3560
 msgid "Desktop effects…"
 msgstr "Эффекты рабочего стола…"
 
-#: kstyle/config/breezestyleconfig.cpp:3565
+#: kstyle/config/breezestyleconfig.cpp:3562
 msgid "Better Blur DX and KDE Rounded Corners are external projects: the Breeze NG installer installs Better Blur DX only if you ask. For problems with them, refer to their repositories."
 msgstr "Better Blur DX и KDE Rounded Corners — сторонние проекты: программа установки Breeze NG устанавливает Better Blur DX только по вашему запросу. При проблемах с ними обращайтесь в их репозитории."
 
-#: kstyle/config/breezestyleconfig.cpp:3573
+#: kstyle/config/breezestyleconfig.cpp:3570
 msgid "Going back"
 msgstr "Возврат"
 
-#: kstyle/config/breezestyleconfig.cpp:3574
+#: kstyle/config/breezestyleconfig.cpp:3571
 msgid "Restore"
 msgstr "Восстановить"
 
+#: kstyle/config/breezestyleconfig.cpp:3572
 #: kstyle/config/breezestyleconfig.cpp:3575
-#: kstyle/config/breezestyleconfig.cpp:3578
-#: kstyle/config/breezestyleconfig.cpp:3583
+#: kstyle/config/breezestyleconfig.cpp:3580
 msgid "Back to Breeze"
 msgstr "Вернуться к Breeze"
 
-#: kstyle/config/breezestyleconfig.cpp:3576
+#: kstyle/config/breezestyleconfig.cpp:3573
 msgid "Breeze NG's defaults"
 msgstr "Значения Breeze NG по умолчанию"
 
-#: kstyle/config/breezestyleconfig.cpp:3577
+#: kstyle/config/breezestyleconfig.cpp:3574
 msgid "Every page shows its defaults, kept with Apply. The accent and the icons are left alone."
 msgstr "На всех страницах отобразятся значения по умолчанию, они сохраняются кнопкой «Применить». Акцент и значки не меняются."
 
-#: kstyle/config/breezestyleconfig.cpp:3579
+#: kstyle/config/breezestyleconfig.cpp:3576
 msgid "KDE's application style and window decoration. Breeze NG stays installed."
 msgstr "Стиль приложений и оформление окон KDE. Breeze NG останется установленным."
 
-#: kstyle/config/breezestyleconfig.cpp:3584
+#: kstyle/config/breezestyleconfig.cpp:3581
 msgid "Switch the application style and the window decoration back to Breeze? Breeze NG stays installed."
 msgstr "Вернуть стиль приложений и оформление окон Breeze? Breeze NG останется установленным."
 
-#: kstyle/config/breezestyleconfig.cpp:3611
+#: kstyle/config/breezestyleconfig.cpp:3608
 msgid "Application style and window decoration · GPL-2.0-or-later · based on Breeze"
 msgstr "Стиль приложений и оформление окон · GPL-2.0-or-later · на основе Breeze"
 
-#: kstyle/config/breezestyleconfig.cpp:3624
+#: kstyle/config/breezestyleconfig.cpp:3621
 msgid "“Breeze NG's defaults” and “Back to Breeze” are on the Desktop page."
 msgstr "Кнопки «Значения Breeze NG по умолчанию» и «Вернуться к Breeze» находятся на странице «Рабочий стол»."
 
-#: kstyle/config/breezestyleconfig.cpp:3645
+#: kstyle/config/breezestyleconfig.cpp:3642
 #, qt-format
 msgid "The place of %1 program is remembered."
 msgid_plural "The places of %1 programs are remembered."
@@ -1428,13 +1432,21 @@ msgstr[0] "Запомнено положение окна %1 программы.
 msgstr[1] "Запомнены положения окон %1 программ."
 msgstr[2] "Запомнены положения окон %1 программ."
 
-#: kstyle/config/breezestyleconfig.cpp:3931
-#: kstyle/config/breezestyleconfig.cpp:3938
-#: kstyle/config/breezestyleconfig.cpp:3943
+#: kstyle/config/breezestyleconfig.cpp:3657
+msgid "Add a program…"
+msgstr "Добавить программу…"
+
+#: kstyle/config/breezestyleconfig.cpp:3658
+msgid "Remove"
+msgstr "Удалить"
+
+#: kstyle/config/breezestyleconfig.cpp:3972
+#: kstyle/config/breezestyleconfig.cpp:3979
+#: kstyle/config/breezestyleconfig.cpp:3984
 msgid "Some icons could not be written. Apply again to retry."
 msgstr "Не удалось записать некоторые значки. Нажмите «Применить» ещё раз, чтобы повторить."
 
-#: kstyle/config/breezestyleconfig.cpp:4112
+#: kstyle/config/breezestyleconfig.cpp:4153
 msgid "At once"
 msgstr "Сразу"
 
