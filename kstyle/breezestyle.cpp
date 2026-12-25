@@ -14,6 +14,7 @@
 #include "breezemdiwindowshadow.h"
 #include "breezemetrics.h"
 #include "breezemnemonics.h"
+#include "breezeownglass.h"
 #include "breezepropertynames.h"
 #include "breezeshadowhelper.h"
 #include "breezesplitterproxy.h"
@@ -389,6 +390,9 @@ Style::Style()
     , _animations(std::make_unique<Animations>())
     , _mnemonics(std::make_unique<Mnemonics>())
     , _blurHelper(std::make_unique<BlurHelper>(_helper))
+    , _ownGlass(std::make_unique<OwnGlass>([helper = _helper](const QWidget *window) {
+        return helper->windowActive(window);
+    }))
     , _windowManager(std::make_unique<WindowManager>())
     , _frameShadowFactory(std::make_unique<FrameShadowFactory>())
     , _mdiWindowShadowFactory(std::make_unique<MdiWindowShadowFactory>())
@@ -716,7 +720,11 @@ void Style::polish(QWidget *widget)
     // Breeze NG Aurora: a Qt Quick view inside a window (System Settings, Info Centre: their pages are Kirigami) is an
     // opaque block of the scheme's colours. Let the window's glass show through it, see ngGlassQuick()
     if (_helper->isAurora() && widget->inherits("QQuickWidget") && !qEnvironmentVariableIsSet("BREEZE_NG_NO_QUICK")) {
-        widget->setAttribute(Qt::WA_AlwaysStackOnTop);
+        // (with the system's Qt the view is taken off the top again once the Kirigami plugin has it paint its own piece of
+        // the glass, see OwnGlass; the style may polish it once more after that)
+        if (_ownGlass->polish(widget)) {
+            widget->setAttribute(Qt::WA_AlwaysStackOnTop);
+        }
         widget->setAttribute(Qt::WA_TranslucentBackground);
         addEventFilter(widget);
         ngScheduleGlassQuick(true);
@@ -821,6 +829,19 @@ void Style::polish(QWidget *widget)
         widget->setPalette(palette);
 #endif
 
+    } else if (widget->inherits("KDateTable") && _helper->isGlass()) {
+        // Breeze NG Glass: KDE's own table of days (Date & Time) fills the row of the days' names with the window's
+        // colour: an opaque band on the glass
+        if (!widget->property("_breeze_ng_calendar_palette").isValid()) {
+            widget->setProperty("_breeze_ng_calendar_palette", QVariant::fromValue(widget->palette()));
+            widget->setProperty("_breeze_ng_calendar_own", widget->testAttribute(Qt::WA_SetPalette));
+        }
+        QPalette palette = widget->palette();
+        for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+            palette.setColor(group, QPalette::Window, QColor(0, 0, 0, 0));
+        }
+        widget->setPalette(palette);
+
     } else if (_helper->isGlass() && (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTextEdit *>(widget) || qobject_cast<QPlainTextEdit *>(widget))) {
         // Breeze NG Glass: text selected in a field or an editor sits on the scheme's full accent (Glass gives a
         // selection the normal text colour, made for the light sheet of the views): white on it
@@ -921,6 +942,12 @@ void Style::polish(QWidget *widget)
         calendarPalette.setColor(QPalette::HighlightedText, calendarPalette.color(QPalette::WindowText));
         widget->setPalette(calendarPalette);
 
+    } else if (_helper->isAurora() && widget->metaObject() == &QWidget::staticMetaObject && widget->autoFillBackground()
+               && std::any_of(widget->children().cbegin(), widget->children().cend(), [](const QObject *child) { return child->inherits("KUrlNavigator"); })) {
+        // Breeze NG Aurora: the strip that holds a program's path (Gwenview's) filled itself: a dark band on the glass
+        widget->setAutoFillBackground(false);
+        widget->setProperty("_breeze_ng_unfilled", true);
+
     } else if (widget->inherits("QTipLabel")) {
         setTranslucentBackground(widget);
 
@@ -949,6 +976,7 @@ void Style::polish(QWidget *widget)
         widget->setAttribute(Qt::WA_StyledBackground);
     } else if (qobject_cast<QDialogButtonBox *>(widget)) {
         addEventFilter(widget);
+        ngFillSettingsPage(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
         if (widget->inherits("KPageDialog")) {
@@ -1308,6 +1336,7 @@ void Style::ngGlassQuick()
             view->parentWidget()->setProperty("_breeze_ng_side_card_host", true);
             addEventFilter(view->parentWidget());
             view->parentWidget()->update();
+            _ownGlass->changed(view);
         }
         if (debug && view) {
             for (const QWidget *w = view; w; w = w->parentWidget()) {
@@ -1696,6 +1725,7 @@ void Style::unpolish(QWidget *widget)
     _windowManager->unregisterWidget(widget);
     _splitterFactory->unregisterWidget(widget);
     _blurHelper->unregisterWidget(widget);
+    _ownGlass->unpolish(widget);
     _toolsAreaManager->unregisterWidget(widget);
 
     if (widget->property("_breeze_ng_calendar_palette").isValid()) {
@@ -1738,6 +1768,12 @@ void Style::unpolish(QWidget *widget)
     if (widget->property("_breeze_ng_unfilled").toBool()) {
         widget->setAutoFillBackground(true);
         widget->setProperty("_breeze_ng_unfilled", QVariant());
+    }
+    if (widget->property("_breeze_ng_page_filled").toBool()) {
+        if (widget->parentWidget()) {
+            widget->parentWidget()->setAutoFillBackground(false);
+        }
+        widget->setProperty("_breeze_ng_page_filled", QVariant());
     }
     if (widget->property("_breeze_ng_veil").toBool()) {
         if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->viewport() && !scrollArea->viewport()->property("_breeze_ng_unfilled").isValid()) {
@@ -3323,8 +3359,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             }
         }
         if (event->type() == QEvent::Paint && widget->property("_breeze_ng_glass").toBool()) {
-            // DestinationOver: the sheet goes under whatever a child may already have painted in this pass,
-            // and fills what is still transparent; it never dims the children.
             QPainter painter(widget);
             painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
             if (_helper->isAurora()) {
@@ -3338,7 +3372,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 _helper->cutCorners(&painter, widget);
                 return false;
             }
-            painter.setCompositionMode(QPainter::CompositionMode_DestinationOver);
+            // (Glass too: laid under what was there, the sheet piled up at every repaint, and the controls, cleared to one
+            // sheet, stood on paler squares)
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
             painter.fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
             return false;
         }
@@ -3424,8 +3460,23 @@ void Style::ngInsetPageDialog(QWidget *dialog)
 }
 
 //____________________________________________________________________________
+// Breeze NG Glass: System Settings (whose foot asks for its line, forceFrame) shows its Qt Quick pages solid: its pages
+// of widgets and the foot solid too, or they were see-through beside the rest of the window
+void Style::ngFillSettingsPage(QWidget *foot)
+{
+    QWidget *page = foot->parentWidget();
+    if (page && _helper->isGlass() && !_helper->isAurora() && foot->property(PropertyNames::forceFrame).toBool() && !page->isWindow() && !page->autoFillBackground()) {
+        page->setAutoFillBackground(true);
+        foot->setProperty("_breeze_ng_page_filled", true);
+    }
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterDialogButtonBox(QDialogButtonBox *widget, QEvent *event)
 {
+    if (event->type() == QEvent::DynamicPropertyChange) {
+        ngFillSettingsPage(widget); // (System Settings asks for the line after the foot was polished)
+    }
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
         auto paintEvent = static_cast<QPaintEvent *>(event);
@@ -3447,8 +3498,11 @@ bool Style::eventFilterDialogButtonBox(QDialogButtonBox *widget, QEvent *event)
 //____________________________________________________________________________
 bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
 {
-    if (event->type() == QEvent::Paint && _helper->isAurora() && widget->window()->property("_breeze_ng_glass").toBool()) {
-        return false; // Aurora: the header of a settings dialog is the window's glass, like the rest (no band, no line)
+    if (event->type() == QEvent::Paint && (_helper->isAurora() || (_helper->isGlass() && widget->objectName() == QLatin1String("KPageView::TitleWidget")))
+        && widget->window()->property("_breeze_ng_glass").toBool()) {
+        // Aurora: the header of a settings dialog is the window's glass, like the rest (no band, no line). Glass: over the
+        // page only, the search is on the solid list of pages
+        return false;
     }
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
@@ -3525,6 +3579,9 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
 
         if (_helper->isAurora() && !viewport->autoFillBackground()) {
             break; // Aurora: a view with no background of its own stands on the window's glass, its scroll bars too
+        }
+        if (auto page = qobject_cast<QScrollArea *>(scrollArea); page && _helper->isGlass() && !viewport->autoFillBackground() && page->widget() && !page->widget()->autoFillBackground()) {
+            break; // Glass: the same for a page of settings (KWrite's), whose scroll bar stood on a solid strip
         }
         // make sure proper background is rendered behind the containers
         QPainter painter(scrollArea);
@@ -4906,6 +4963,11 @@ QRect Style::tabWidgetTabContentsRect(const QStyleOption *option, const QWidget 
     if (documentMode) {
         // Breeze NG: no base line under the tabs, so no margin either: the page starts right under the tab bar
         // and the current tab is one surface with it
+        // (tabs on top: under the whole of them. The pane starts inside the tab bar, by its overlap: beside the last tab
+        // the page showed that much higher, a step in Konsole)
+        if (tabOption->shape == QTabBar::RoundedNorth || tabOption->shape == QTabBar::TriangularNorth) {
+            return rect.adjusted(0, Metrics::TabBar_BaseOverlap, 0, 0);
+        }
         return rect;
         // add margin only to the relevant side
         switch (tabOption->shape) {
@@ -7665,8 +7727,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         static const bool glassFixed = dlsym(RTLD_DEFAULT, "ng_qt_glass_blend") != nullptr;
         if (_helper->isAurora() && !glassFixed && _helper->isDark(palette) && control && control->property("_breeze_ng_in_widgets").toBool() && color.alpha() > 0 && color.alpha() < 255 && painter->device()) {
             const bool dark = _helper->isDark(palette);
-            const int set = StyleConfigData::auroraSidebarOpacity();
-            const qreal card = (set < 0 ? (dark ? 50 : 40) : qBound(0, set, 100)) / 100.0;
+            const qreal card = Helper::auroraSidebarOpacity(dark);
             const qreal under = 1.0 - (1.0 - card) * (1.0 - _helper->auroraVeilColor(palette, false).alphaF());
             const qreal dpr = painter->device()->devicePixelRatioF();
             QImage sheet((QSizeF(option->rect.size()) * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
@@ -8226,8 +8287,11 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
     // (Aurora: the primary action that cannot be used yet, see Helper::renderNgButtonFrame: its label in the accent, the
     // deep one on the light key, nearly white on the dark one)
-    if (_helper->isAurora() && !(option->state & State_Enabled) && !(option->state & State_On)) {
-        const QColor later = _helper->isDark(option->palette) ? QColor(255, 255, 255, 190) : _helper->auroraInk(option->palette);
+    // (Glass: its label in the text's own colour, a little faded; the disabled one could not be read)
+    if (_helper->isGlass() && !(option->state & State_Enabled) && !(option->state & State_On)) {
+        QColor faded = option->palette.color(QPalette::Active, QPalette::ButtonText);
+        faded.setAlpha(180);
+        const QColor later = !_helper->isAurora() ? faded : _helper->isDark(option->palette) ? QColor(255, 255, 255, 190) : _helper->auroraInk(option->palette);
         if (const auto original = qstyleoption_cast<const QStyleOptionButton *>(option); original && (original->features & QStyleOptionButton::DefaultButton)
             && !(original->features & QStyleOptionButton::Flat) && option->palette.color(QPalette::Disabled, QPalette::ButtonText) != later) {
             QStyleOptionButton copy(*original);
@@ -8255,8 +8319,8 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
 
-    // (Aurora's primary action that cannot be used yet: the colours chosen for it above, not faded once more)
-    const bool later(!enabled && !flat && !(state & State_On) && _helper->isAurora() && (buttonOption->features & QStyleOptionButton::DefaultButton));
+    // (the primary action that cannot be used yet: the colours chosen for it above, not faded once more)
+    const bool later(!enabled && !flat && !(state & State_On) && _helper->isGlass() && (buttonOption->features & QStyleOptionButton::DefaultButton));
 
     // content
     const bool hasText(!buttonOption->text.isEmpty());
@@ -12518,6 +12582,23 @@ void Breeze::Style::ngQuickCardsChanged(QObject *window)
         }
         host->update(view->geometry());
     }
+}
+
+QImage Breeze::Style::ngGlassUnder(QObject *window)
+{
+    return _helper->isAurora() ? _ownGlass->picture(window) : QImage();
+}
+
+void Breeze::Style::ngGlassUnderWanted(QObject *window)
+{
+    if (_helper->isAurora()) {
+        _ownGlass->wanted(window);
+    }
+}
+
+void Breeze::Style::ngGlassUnderRefuse(QObject *window)
+{
+    _ownGlass->refuse(window);
 }
 
 void Breeze::Style::ngPaintCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const

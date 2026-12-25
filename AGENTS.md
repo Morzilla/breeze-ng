@@ -17,6 +17,7 @@ The development branch is `ng`. Upstream is Breeze from invent.kde.org.
 ```
 kstyle/                     the widget style
 ├── breezestyle.cpp         drawing of every control, polish rules, event filters
+├── breezeownglass.cpp      Aurora with the system's Qt: the glass under Qt Quick views
 ├── breezehelper.cpp        colours and shapes: the looks, Aurora's veils, lights and selections, glass layers
 └── config/                 the settings window (breezengrc; Look, Glass, Lights and colour, Controls, Sidebars and views, Windows, Program start, Desktop, About)
 kdecoration/                the KWin window decoration (title bar, buttons, Aurora's lights behind the window)
@@ -66,6 +67,23 @@ protocol is not announced), so the shadow is the way to keep text readable. Dolp
 text it draws itself: keep the two in step. In Qt Quick windows (Aurora) the Kirigami plugin sets QtQuick's own
 `Text.Raised` with a `styleColor` on every `QQuickText` (`textShadows()` in ng/kirigami-platform/plugin.cpp), with
 the same choice and reckoning; `BREEZE_NG_QUICK_NO_SHADOW=1` switches it off for one application.
+
+### Qt Quick views inside windows of widgets, and the system's Qt
+
+Qt adds the opacity of a see-through view (`QQuickWidget`: System Settings' pages and sidebar, Info Center) to the
+window's instead of blending it over, so what such a view painted see-through came out grey and too solid. In Aurora the
+view therefore has nothing under it and paints its own piece of the glass: `GlassUnder` (ng/kirigami-platform/plugin.cpp),
+an item at the very bottom of the view, shows the picture that `OwnGlass` (kstyle/breezeownglass.cpp, through
+`Style::ngGlassUnder`) makes by rendering the widgets under the view, and `OwnGlass` watches them for changes. The
+picture is made before the view draws its frame, never during it: rendering a widget sends the window's waiting resizes
+first, and a second view would begin a frame inside the first (`QQuickRenderControl: Attempted to beginFrame()` in the
+log means just that). On the view's offscreen window, `_breeze_ng_glass_right` says that see-through paint comes out
+right there (`glassRight()`): cards, rows and text go by it. A view stays stacked on top of the window, grey as before,
+with Vulkan, when its program paints under the scene itself, in a window that is not glass, and in the cases of
+`OwnGlass::mustStack()`: a see-through widget lying over the view, a graphics effect, a native child window. With a
+corrected Qt Gui (`ng/qt-ng`, a developer option of the installers; symbol `ng_qt_glass_blend`) none of this runs. `BREEZE_NG_NO_OWN_GLASS=1` switches it off for one application, `BREEZE_NG_DEBUG_GLASSUNDER=1` logs
+each picture and what it cost, and why a view stays on top. The text of these views has no sub-pixel smoothing with any Qt
+(`greyView()` in the plugin).
 
 ### The settings window
 

@@ -44,6 +44,7 @@ set(breeze_PART_SRCS
     breezehelper.cpp
     breezemdiwindowshadow.cpp
     breezemnemonics.cpp
+    breezeownglass.cpp
     breezepropertynames.cpp
     breezeshadowhelper.cpp
     breezesplitterproxy.cpp

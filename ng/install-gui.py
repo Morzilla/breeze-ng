@@ -11,6 +11,7 @@ import glob
 import os
 import re
 import shutil
+import subprocess
 import sys
 import urllib.request
 
@@ -150,23 +151,34 @@ TEXT = {
     "menu_d": ("An application menu for the panel: pinned programs, last files, plain groups, one search",
                "Un menu delle applicazioni per il pannello: programmi fissati, ultimi file, gruppi chiari, una sola ricerca"),
     "qt": ("Corrected Qt", "Qt corretta"),
-    "qt_d": ("Your distribution's Qt with two corrections for see-through windows. A long build",
-             "La Qt della tua distribuzione con due correzioni per le finestre trasparenti. Compilazione lunga"),
+    "dev": ("Developer options", "Opzioni per sviluppatori"),
+    "tag_dev": ("DEV", "DEV"),
+    "tag_installed": ("installed", "installata"),
+    "qt_d": ("Not needed for the normal look: it is for developers and for trying the rare cases, and takes a quarter of an hour or more and 3 GB.",
+             "Non serve per l'aspetto normale: è per sviluppatori e per provare i casi rari, e richiede un quarto d'ora o più e 3 GB."),
+    "qt_have": ("Installed on this computer: it stays as it is. Once Breeze NG is up to date, the normal look does not need it. Uninstall, on the first page, removes it.",
+                "Installata su questo computer: resta com'è. Con Breeze NG aggiornato, per l'aspetto normale non serve. Disinstalla, nella prima pagina, la rimuove."),
+    "qt_off": ("Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it.",
+               "Installata su questo computer, ma spenta: non è in uso. Lo fa da sola dopo un accesso non riuscito. Spuntala per riaccenderla; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_stale": ("Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it.",
+                 "Installata su questo computer, ma per un'altra versione di Qt: non è in uso. Spuntala per ricompilarla; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_have_no": ("Installed on this computer, but not in use. Uninstall, on the first page, removes it.",
+                   "Installata su questo computer, ma non in uso. Disinstalla, nella prima pagina, la rimuove."),
     "qt_no": ("The corrections are made for Qt 6.10 to 6.12: this system has %s", "Le correzioni sono fatte per Qt da 6.10 a 6.12: questo sistema ha %s"),
     "qt_no_image": ("Not available on an image-based system", "Non disponibile su un sistema a immagine"),
-    "qt_n": ("With the glass looks some windows, the ones that mix ordinary controls with Qt Quick pages, come out grey instead of see-through, or show "
-             "old content through the glass. Two small corrections to Qt put that right.\n\n"
+    "qt_n": ("You do not need it for the normal look: Breeze NG looks right with your distribution's Qt. It is for developers, and for trying the rare cases that "
+             "stay grey: see-through controls over a Qt Quick page, pages that fade, programs that paint under the page themselves (video), and Vulkan when it is set by hand.\n\n"
              "This part builds Qt's drawing library and its Wayland part again, from your distribution's own source package (from Qt's own release where that cannot be had): it takes a quarter of an hour or more, "
              "and 3 GB of disk while it works. The result stays in your home folder; the system's Qt is not touched.\n\n"
-             "After every update of Qt the system's own is used again, until you run this installer once more. If a login does not stay up with "
+             "After every update of Qt the system's own is used again, until you tick this part here once more. If a login does not stay up with "
              "it, it switches itself off. It is new, tried on a few machines.\n\n"
              "A program that brings a Qt 6 of its own (some downloaded from their maker's site, some in Python) may not start while this is on. "
              "Start it with: env -u LD_LIBRARY_PATH program",
-             "Con gli aspetti a vetro alcune finestre, quelle che mescolano controlli normali e pagine Qt Quick, vengono grigie invece che trasparenti, oppure "
-             "mostrano contenuti vecchi attraverso il vetro. Due piccole correzioni a Qt sistemano la cosa.\n\n"
+             "Per l'aspetto normale non serve: Breeze NG viene bene con la Qt della tua distribuzione. È per sviluppatori, e per provare i rari casi che "
+             "restano grigi: controlli trasparenti sopra una pagina Qt Quick, pagine in dissolvenza, programmi che disegnano da sé sotto la pagina (video), e Vulkan attivato a mano.\n\n"
              "Questa parte ricompila la libreria di disegno di Qt e la sua parte per Wayland, dal pacchetto sorgente della tua distribuzione (dalla versione pubblicata da Qt dove non è disponibile): ci vuole un quarto d'ora o più, "
              "e 3 GB di disco mentre lavora. Il risultato resta nella tua home; la Qt di sistema non viene toccata.\n\n"
-             "Dopo ogni aggiornamento di Qt si torna a usare quella di sistema, finché non riesegui questo installer. Se un accesso non resta in piedi, "
+             "Dopo ogni aggiornamento di Qt si torna a usare quella di sistema, finché non spunti di nuovo questa parte qui. Se un accesso non resta in piedi, "
              "si spegne da sola. È nuova, provata su poche macchine.\n\n"
              "Un programma che si porta dietro una sua Qt 6 (alcuni scaricati dal sito di chi li fa, alcuni in Python) può non avviarsi mentre questa è attiva. "
              "Avvialo con: env -u LD_LIBRARY_PATH programma"),
@@ -325,6 +337,7 @@ TO_LIGHT = {
     "#292c31": "#ffffff", "#33373d": "#dcdfe4", "#26292e": "#ffffff", "#30343a": "#dcdfe4", "#3d4249": "#cfd3d9",  # sheets, buttons
     "#4f8fd0": "#2f7fd0", "#2a3340": "#e6f0fb", "#2f5f93": "#2f6fb5", "#3a71ab": "#3a7dc6", "#3f7fc0": "#2f7fd0",  # accent
     "#363a41": "#e6e8ec", "#a9adb5": "#555b63", "#213a2c": "#dcf3e3", "#7fd6a0": "#1c7a42", "#25354a": "#dbe9f9", "#8ab8ee": "#1f66b5",  # tags
+    "#33294a": "#ebe4fb", "#b9a5f2": "#6a45c0",  # the badge of the developer options
     "#c9cdd3": "#3f444b", "#8a8f97": "#6a7078", "#6f737a": "#a0a5ac", "#7fb4ea": "#1f66b5", "#3a3e45": "#cdd1d7",
     "#17181b": "#ffffff", "#2c2f34": "#d9dce1", "#b9bdc3": "#3f444b",  # the log
     "#5a6069": "#9aa0a8", "#2b2e33": "#ffffff", "#c5c9cf": "#4a5058", "#4a4e56": "#c3c7cd",  # tick boxes, arrows, dots
@@ -377,6 +390,11 @@ QFrame#tile QLabel#tag { background: #363a41; color: #a9adb5; border-radius: 8px
 QFrame#tile QLabel#tagsys { background: #3a3324; color: #e9c46a; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
 QFrame#tile QLabel#tagrec { background: #213a2c; color: #7fd6a0; border-radius: 9px; padding: 2px 9px; font-size: 8pt; font-weight: 600; }
 QFrame#tile QLabel#tagnew { background: #25354a; color: #8ab8ee; border-radius: 8px; padding: 1px 8px; font-size: 8pt; }
+QFrame#tile QLabel#tagdev, QPushButton#dev QLabel#tagdev { background: #33294a; color: #b9a5f2; border-radius: 8px; padding: 1px 8px; font-size: 8pt; font-weight: 600; }
+QPushButton#dev { background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 0; }
+QPushButton#dev:hover { background: #26292e; }
+QPushButton#dev:focus { border: 1px solid #4f8fd0; }
+QPushButton#dev QLabel { background: transparent; }
 QFrame#tile QLabel#third { color: #9ea2a8; font-size: 8.5pt; }
 QLabel#facts { background: #33301f; color: #e6dcc0; border-radius: 12px; padding: 12px 14px; }
 QLabel#lede { font-size: 12.5pt; color: #c9cdd3; }
@@ -582,7 +600,7 @@ def not_here():
     needs(("settings",), ("Plasma", plasma, (6, 8)), ("Qt", qt, (6, 11)), ("KDE Frameworks", frameworks, (6, 30)))
     needs(("menu",), ("KDE Frameworks", frameworks, (6, 33)))
     # (NEED_QT and NEED_KF there: every part that is built, which is all but the icons)
-    needs([part for part in ART if part != "icons"], ("Qt", qt, (6, 10)), ("KDE Frameworks", frameworks, (6, 23)))
+    needs([part for part in (*ART, "qt") if part != "icons"], ("Qt", qt, (6, 10)), ("KDE Frameworks", frameworks, (6, 23)))
     if os.path.exists("/run/ostree-booted"):
         no["qt"] = t("qt_no_image")
     elif older_than(qt, (6, 10)) or not older_than(qt, (6, 13)):
@@ -622,8 +640,6 @@ ART = {
     "menu": [("r", 14, 74, 132, 8, 4, "S"), ("r", 17, 75.5, 9, 5, 2, "a"), ("r", 17, 8, 92, 62, 8, "S"), ("r", 23, 14, 80, 8, 4, "F"), ("r", 23, 28, 20, 5, 2.5, "a")]
     + [("r", 23, 37 + i * 9, 17, 5, 2.5, "L") for i in range(3)] + [("r", 50 + i * 14, 28, 10, 10, 3, "abcd"[i]) for i in range(4)]
     + [("r", 50, 44 + i * 9, 52, 5, 2.5, "F") for i in range(3)],
-    "qt": [("r", 44, 28, 76, 52, 9, "F"), ("c", 60, 46, 13, "c"), ("c", 108, 62, 11, "b"), ("r", 26, 14, 84, 52, 9, "a", 0.42), ("c", 100, 23, 3, "S"), ("r", 34, 20, 30, 6, 3, "S"),
-           ("p", ((126, 24), (131, 30), (142, 16)), "d", 4)],
     "fsevents": [("r", 16, 30, 26, 22, 5, "F"), ("r", 118, 30, 26, 22, 5, "F"), ("r", 67, 58, 26, 20, 5, "F"),
                  ("p", ((10, 44), (40, 44), (48, 26), (60, 62), (70, 38), (78, 50), (100, 50), (108, 40), (118, 50), (150, 50)), "e", 3), ("c", 136, 20, 6, "b"), ("o", 136, 20, 10, "b", 1.5)],
     "effects": [("c", 52, 40, 22, "b"), ("r", 84, 20, 42, 42, 6, "a"), ("r", 40, 34, 84, 44, 14, "S", 0.78), ("r", 52, 46, 40, 6, 3, "L"), ("r", 52, 58, 60, 6, 3, "F")],
@@ -884,6 +900,63 @@ class Tile(QFrame):
             self.box.toggle()
 
 
+class DevHeader(QPushButton):
+    """The line that opens and closes the developer options: an arrow, the name of the group, its badge."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("dev")
+        self.setCheckable(True)
+        self.setAccessibleName(t("dev"))
+        self.setFixedHeight(36)
+        row = QHBoxLayout(self); row.setContentsMargins(31, 0, 12, 0); row.setSpacing(8)
+        for one in (label(t("dev"), "pointt", False), label(t("tag_dev"), "tagdev", False)):
+            one.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            row.addWidget(one, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.setMinimumWidth(row.sizeHint().width())
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor(c("#c5c9cf")), 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.translate(16, self.height() / 2)
+        p.rotate(90 if self.isChecked() else 0)
+        path = QPainterPath(); path.moveTo(-2.5, -4.5); path.lineTo(2, 0); path.lineTo(-2.5, 4.5)
+        p.drawPath(path)
+
+
+class DevRow(QFrame):
+    """A developer option: a box to tick, its badge, a line about it. Plainer than a tile: nobody has to look at it."""
+
+    def __init__(self, key, text, tags):
+        super().__init__()
+        self.setObjectName("tile")
+        self.setProperty("selected", False)
+        body = QVBoxLayout(self); body.setContentsMargins(12, 9, 12, 12); body.setSpacing(3)
+        head = QHBoxLayout(); head.setSpacing(6)
+        self.box = Check(t(key)); f = self.box.font(); f.setBold(True); self.box.setFont(f)
+        self.box.setMinimumHeight(26)
+        head.addWidget(self.box)
+        for name, kind in (("tag_dev", "tagdev"),) + tags:
+            head.addWidget(label(t(name), kind, False), 0, Qt.AlignmentFlag.AlignVCenter)
+        head.addStretch()
+        body.addLayout(head)
+        self.text = label(text, "dim"); self.text.setContentsMargins(31, 0, 0, 0)
+        body.addWidget(self.text)
+        self.box.toggled.connect(self.follow)
+
+    def follow(self, on=None):
+        self.setProperty("selected", self.box.isChecked() and self.box.isEnabled())
+        self.style().unpolish(self); self.style().polish(self)
+
+    def mousePressEvent(self, e):
+        if self.box.isEnabled():
+            self.box.toggle()
+
+
 class Card(QFrame):
     clicked = Signal()
 
@@ -948,6 +1021,21 @@ def left_behind(part):
 def installed_parts():
     home = os.path.expanduser("~")
     return [part for part, paths in ON_DISK if any(os.path.lexists(os.path.join(home, path)) for path in paths) or left_behind(part)]
+
+
+def corrected_qt():
+    """The corrected Qt on this computer: "" (none), "yes" (built for the installed Qt), "off" (the same, but switched
+    off, by itself or by hand) or "stale" (built for another Qt)."""
+    tool = os.path.expanduser("~/.local/qt-ng/qt-ng")
+    if not os.access(tool, os.X_OK):
+        return ""
+    try:
+        said = subprocess.run([tool, "status"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return "stale"
+    if "built:    yes, for the installed Qt" not in said.splitlines():
+        return "stale"
+    return "off" if any(line.startswith(("session:  off", "session:  switched off")) for line in said.splitlines()) else "yes"
 
 
 class Installer(QWidget):
@@ -1056,7 +1144,6 @@ class Installer(QWidget):
         # can the file change service work here? (the script knows: kernel and the home folder's filesystem)
         self.fsevents_no = ""
         try:
-            import subprocess
             check = subprocess.run(["bash", os.path.join(HERE, "install-desktop.sh"), "--check-fsevents"], capture_output=True, text=True, timeout=10)
             if check.returncode == 1:
                 self.fsevents_no = check.stdout.strip()
@@ -1072,7 +1159,6 @@ class Installer(QWidget):
                  ("kwin", (("tag_new", "tagnew"), ("tag_home", "tag")) if wayland else (("tag_unavailable", "tagsys"),), None),
                  ours("settings"), ours("monitor"), ours("menu"),
                  ("fsevents", service_tags, None),
-                 ("qt", (("tag_optional", "tag"), ("tag_home", "tag")), None),
                  ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
                  ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
         grid = QGridLayout(); grid.setSpacing(12)
@@ -1082,7 +1168,7 @@ class Installer(QWidget):
             if key in no:
                 tags = (("tag_unavailable", "tagsys"),)
             tile = Tile(key, tags, third)
-            tile.box.setChecked(key not in ("fsevents", "qt", "effects", "transcribe"))  # the service, the corrected Qt, the effects and the transcription are opt-in
+            tile.box.setChecked(key not in ("fsevents", "effects", "transcribe"))  # the service, the effects and the transcription are opt-in
             if key == "kwin" and not wayland:
                 tile.box.setChecked(False)
                 tile.box.setEnabled(False)
@@ -1094,7 +1180,7 @@ class Installer(QWidget):
             tile.follow()
             self.parts[key] = tile.box
             self.tiles[key] = tile
-            if key in ("qt", "effects", "transcribe"):
+            if key in ("effects", "transcribe"):
                 # ticking it shows what it is and what it is not, to accept or cancel
                 tile.box.toggled.connect(lambda on, k=key, b=tile.box: on and self.confirm_part(k, b))
             tile.box.toggled.connect(lambda _on: self.summary())
@@ -1124,9 +1210,33 @@ class Installer(QWidget):
         self.update_system = Check(t("update_system")); self.update_system.setChecked(False); self.update_system.setToolTip(t("update_system_tip"))
         self.deps.toggled.connect(self.update_system.setEnabled)
         v.addWidget(self.update_system)
+        self.developer_options(v)
         v.addStretch(1)
         self.depend()
         return w
+
+    def developer_options(self, v):
+        """What the normal look does not need, at the very end of the page: closed, never ticked by itself. Open where it
+        is installed (or with --dev), and there the line says so: nothing of it goes on or comes back unseen."""
+        have, no = corrected_qt(), self.no.get("qt")
+        text = t({"yes": "qt_have", "off": "qt_off", "stale": "qt_stale"}.get(have, "qt_d"))
+        if no:
+            text = no + ((". " + t("qt_have" if have == "yes" else "qt_have_no")) if have else "")
+        tags = ((("tag_installed", "tagnew"),) if have else ()) + ((("tag_unavailable", "tagsys"),) if no else (("tag_home", "tag"),))
+        row = DevRow("qt", text, tags)
+        row.box.setEnabled(not no)
+        row.box.toggled.connect(lambda on: on and self.confirm_part("qt", row.box))
+        row.box.toggled.connect(lambda _on: self.summary())
+        self.parts["qt"], self.tiles["qt"] = row.box, row
+        self.dev = DevHeader()
+        # (while the box is ticked it does not close: what is chosen stays in sight)
+        self.dev.toggled.connect(lambda on: self.dev.setChecked(True) if not on and row.box.isChecked() else row.setVisible(on))
+        v.addWidget(self.dev, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(row)
+        self.dev.setChecked(bool(have) or "--dev" in sys.argv)
+        row.setVisible(self.dev.isChecked())
+        # (it is at the end of a page that scrolls: opened, it comes into sight, once it has its place)
+        self.dev.clicked.connect(lambda on: on and QTimer.singleShot(50, lambda: self.pages.widget(1).ensureWidgetVisible(row)))
 
     def depend(self):
         """The service follows Recent Files; its notice shows while it is on."""
@@ -1172,6 +1282,7 @@ class Installer(QWidget):
             box.blockSignals(True)
             box.setChecked(False)
             box.blockSignals(False)
+            self.tiles[key].follow()  # (drawn as not chosen again: it did not hear of it)
 
     def page_look(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(12); v.setContentsMargins(0, 8, 0, 0)
@@ -1562,9 +1673,11 @@ def main():
     if "--tick" in sys.argv:  # ... with these parts ticked too (comma separated)
         for key in sys.argv[sys.argv.index("--tick") + 1].split(","):
             if key in w.parts and w.parts[key].isEnabled():
-                w.parts[key].blockSignals(key in ("effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
+                w.parts[key].blockSignals(key in ("qt", "effects", "transcribe")); w.parts[key].setChecked(True); w.parts[key].blockSignals(False)
                 w.tiles[key].follow()
         w.depend(); w.summary()
+    if "--end" in sys.argv:  # ... at the end of the page
+        QTimer.singleShot(200, lambda: (lambda bar: bar.setValue(bar.maximum()))(w.pages.currentWidget().verticalScrollBar()))
     if "--none" in sys.argv:  # ... or with nothing ticked
         for box in w.parts.values():
             box.setChecked(False)

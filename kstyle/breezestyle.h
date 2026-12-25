@@ -24,6 +24,7 @@
 #include <QFocusFrame>
 #include <QHash>
 #include <QIcon>
+#include <QImage>
 #include <QMdiSubWindow>
 #include <QStyleOption>
 #include <QWidget>
@@ -49,6 +50,7 @@ class SplitterFactory;
 class WidgetExplorer;
 class WindowManager;
 class BlurHelper;
+class OwnGlass; // Breeze NG
 class ToolsAreaManager;
 
 //* convenience typedef for base class
@@ -77,6 +79,11 @@ public:
     /// Breeze NG: the cards a view inside a window of widgets has (the Kirigami plugin's KcmCard, as rectangles in the
     /// view, property _breeze_ng_quick_cards of its offscreen window) changed: painted under the view, see eventFilter
     Q_INVOKABLE void ngQuickCardsChanged(QObject *window);
+    /// Breeze NG: what the widgets paint under the view that draws the given offscreen window, for the Kirigami plugin's
+    /// GlassUnder to paint at the bottom of the view; and the way back for a view that cannot have it. See OwnGlass
+    Q_INVOKABLE QImage ngGlassUnder(QObject *window);
+    Q_INVOKABLE void ngGlassUnderWanted(QObject *window);
+    Q_INVOKABLE void ngGlassUnderRefuse(QObject *window);
     void ngSliderGradient(QPainter *painter, const QRectF &fill, const QRectF &groove, const QPalette &palette, bool horizontal, bool reversed) const;
     /** the same, with the sides of the card that lie on the window's edges (Qt::Edges; used when SidebarFlush is on) */
     Q_INVOKABLE void ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const;
@@ -180,6 +187,7 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
     bool eventFilterDialogButtonBox(QDialogButtonBox *, QEvent *);
+    void ngFillSettingsPage(QWidget *foot);
     void ngInsetPageDialog(QWidget *);
     bool ngDrawnByThis(const QWidget *widget) const;
 
@@ -548,6 +556,9 @@ private:
     std::unique_ptr<Animations> _animations;
     std::unique_ptr<Mnemonics> _mnemonics;
     std::unique_ptr<BlurHelper> _blurHelper;
+
+    //* Breeze NG: the Qt Quick views that paint their own piece of the glass
+    std::unique_ptr<OwnGlass> _ownGlass;
     std::unique_ptr<WindowManager> _windowManager;
     std::unique_ptr<FrameShadowFactory> _frameShadowFactory;
     std::unique_ptr<MdiWindowShadowFactory> _mdiWindowShadowFactory;

@@ -6,8 +6,8 @@
 # the NG file dialog, Recent Files (what happened lately to your files), KWin NG (two effects of KWin's), Settings NG
 # (System Settings reorganised, Plasma 6.8 or later), System Monitor NG (what is using the computer), Menu NG (an
 # application menu), and optional: the system service that tells Recent Files what programs change anywhere in the home,
-# the distribution's Qt with two corrections for see-through windows, a third-party KWin effect, and speech to text on
-# this computer for Dolphin NG's "Transcribe".
+# a third-party KWin effect, and speech to text on this computer for Dolphin NG's "Transcribe". For developers: the
+# distribution's Qt with two corrections for see-through windows (--dev).
 #
 #   ng/install-desktop.sh                 from a clone of breeze-ng
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-desktop.sh)
@@ -18,7 +18,8 @@
 # Options (any of them skips the matching question):
 #   --yes                  no questions: install every part but the optional ones, do not switch the desktop
 #   --only LIST            parts to install, comma separated:
-#                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,qt,effects,transcribe
+#                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,effects,transcribe
+#                          and, for developers, qt
 #                          (kwin = KWin NG, two effects of KWin's: NG Launch, the pre-screen of a starting program
 #                          in place of the icon that bounces by the pointer, and NG Title Tone, the title bar
 #                          that continues the window: Wayland sessions only, in your home folder; "launch", the
@@ -29,13 +30,17 @@
 #                          folder (without its helper for the system's own processes, which runs as root);
 #                          menu = Menu NG, a widget for the panel beside KDE's application menu (left out where KDE
 #                          Frameworks are older than 6.33), in your home folder;
-#                          qt = the distribution's own Qt with two corrections for see-through windows, built from its
-#                          source package, or from Qt's own release where that cannot be had (long: a quarter of an hour or more) and used from your home folder, only
-#                          while the installed Qt is the one it was built for: opt-in, see ng/qt-ng;
 #                          fsevents = ng-fsevents, a system service that runs as root and is installed outside the
 #                          home folder, under /usr/local and /etc: opt-in;
 #                          effects = Better Blur DX, a third-party project: see --licence;
-#                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
+#                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence;
+#                          qt [dev] = the distribution's own Qt with two corrections for see-through windows. Not
+#                          needed for the normal look: for developers, and for trying the rare cases (see NG.md).
+#                          Built from the distribution's source package, or from Qt's own release where that cannot
+#                          be had (a quarter of an hour or more, 3 GB), and used from your home folder, only while the
+#                          installed Qt is the one it was built for: see ng/qt-ng)
+#   --dev                  show the developer options in the list of the parts too, not ticked (they also show when
+#                          they are installed). Without questions they are installed only by name: --only qt
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default aurora) and to the chosen icons
 #   --icons NAME           icon theme used when applying: NeoLine, NeoLine-White (default), NeoLine-Yellow,
 #                          Aurora-Filo, Aurora-Vetro, Aurora-Gemma, Aurora-Pieno, Aurora-Velo
@@ -69,10 +74,22 @@ SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-Wh
 # as root (pkexec from the graphical installer) there is nothing to elevate
 SUDO="sudo"; [ "$(id -u)" = 0 ] && SUDO=""
 JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 4) + 1) / 2 ))}"
+DEV=0 # (--dev: the developer options are in the list)
 
 # The parts, by the names --only takes. A new one goes here and, at the same place, in NAMES, NOTES and PICK below
-KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu qt effects transcribe)
-KEYS_TEXT=$(printf '%s, ' "${KEYS[@]}"); KEYS_TEXT="${KEYS_TEXT%, }"
+KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu effects transcribe qt)
+# The developer options among them: at the end, never ticked by default nor by "all", and in the list only with --dev or
+# when they are installed. By name (--only, --uninstall --only) they are parts like the others
+is_dev() { [ "$1" = qt ]; }
+qt_installed() { [ -x "$HOME/.local/qt-ng/qt-ng" ]; }
+qt_state() { # of the installed one: "yes" (built for the installed Qt), "off" (the same, but switched off) or "stale" (for another Qt)
+    local said
+    said=$("$HOME/.local/qt-ng/qt-ng" status 2>/dev/null) || true
+    case "$said" in *"built:    yes, for the installed Qt"*) ;; *) echo stale; return ;; esac
+    case "$said" in *"session:  off"*|*"session:  switched off"*) echo off ;; *) echo yes ;; esac
+}
+KEYS_TEXT=""
+for w in "${KEYS[@]}"; do KEYS_TEXT+="${KEYS_TEXT:+, }$w"; if is_dev "$w"; then KEYS_TEXT+=" [dev]"; fi; done
 
 # ---- colours, only on a terminal
 if [ -t 1 ]; then
@@ -98,7 +115,7 @@ NOTICES
   System Monitor NG             GPL-2.0-or-later, Copyright (c) 2026 Morzilla; it reads the figures with KDE's
                                 library libksysguard
   Menu NG                       GPL-2.0-or-later, Copyright (c) 2026 Morzilla
-  Qt (the optional part "qt")   LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only, Copyright (c) The Qt Company Ltd. and
+  Qt (developer option "qt")    LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only, Copyright (c) The Qt Company Ltd. and
                                 others: your distribution's sources (Qt's own release where they cannot be had),
                                 built on this computer with the two patches in ng/qt; not affiliated with The Qt Company
 
@@ -203,6 +220,7 @@ while [ $# -gt 0 ]; do
         --update-system) UPDATE_SYSTEM=1 ;;
         --preset) PRESET="$2"; shift ;;
         --only) ONLY="$2"; shift ;;
+        --dev) DEV=1 ;;
         --src) SRC="$2"; shift ;;
         --jobs) JOBS="$2"; shift ;;
         --licence|--license) notices; exit 0 ;;
@@ -502,7 +520,7 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 # ---- the parts (in the order of KEYS, at the top)
-NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "KWin NG" "Settings NG" "System Monitor NG" "Menu NG" "Corrected Qt" "Blur" "Transcription")
+NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "KWin NG" "Settings NG" "System Monitor NG" "Menu NG" "Blur" "Transcription" "Corrected Qt [dev]")
 NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon themes: NeoLine (colour, white, yellow) and Aurora (Filo, Vetro, Gemma)"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
@@ -511,10 +529,20 @@ NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "w
        "System Settings reorganised: nine categories, a home page and redrawn pages (Plasma 6.8 or later)"
        "what is using the computer, app by app; close it or slow it down (not the system's own processes)"
        "an application menu for the panel: pinned programs, last files, plain groups, one search (KDE Frameworks 6.33 or later)"
-       "your distribution's Qt with two corrections for see-through windows, in your home folder: a LONG build, and again after every update of Qt"
        "Better Blur DX, the blur behind the glass: a THIRD-PARTY project, installed system-wide (sudo)"
-       "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download")
-PICK=(1 1 1 1 1 0 1 1 1 1 0 0 0) # the system service, the corrected Qt (a long build), the third-party effects and the transcription (a large download) are opt-in
+       "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download"
+       "not needed for the normal look: for developers, and for trying the rare cases; a quarter of an hour or more, 3 GB")
+PICK=(1 1 1 1 1 0 1 1 1 1 0 0 0) # the system service, the third-party effects, the transcription (a large download) and the developer options are opt-in
+SHOWN=() # the places in KEYS of the parts that are in the list
+for i in "${!KEYS[@]}"; do if ! is_dev "${KEYS[$i]}" || [ "$DEV" = 1 ] || qt_installed; then SHOWN+=("$i"); fi; done
+if qt_installed; then
+    case "$(qt_state)" in
+        yes) note="INSTALLED, stays as it is" ;;
+        off) note="INSTALLED, but switched off; tick it to switch it on again" ;;
+        *) note="INSTALLED for another Qt, so not used; tick it to build it again" ;;
+    esac
+    for i in "${!KEYS[@]}"; do if [ "${KEYS[$i]}" = qt ]; then NOTES[$i]="$note. Not needed for the normal look: for developers"; fi; done
+fi
 pick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && { [ "${PICK[$i]}" = 1 ]; return; }; done; return 1; }
 unpick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && PICK[$i]=0; done; return 0; }
 any_pick() { local p; for p in "${PICK[@]}"; do [ "$p" = 1 ] && return 0; done; return 1; }
@@ -560,6 +588,10 @@ for i in "${!KEYS[@]}"; do
     why="${CANNOT[${KEYS[$i]}]:-}"
     [ -n "$why" ] || continue
     NOTES[$i]="NOT AVAILABLE HERE: $why"
+    if [ "${KEYS[$i]}" = qt ] && qt_installed; then
+        if [ "$(qt_state)" = yes ]; then NOTES[$i]+=". The one that is installed stays as it is: --uninstall --only qt removes it"
+        else NOTES[$i]+=". The one that is installed is not used: --uninstall --only qt removes it"; fi
+    fi
     # (with the list of the parts on the screen, its line there says it)
     if [ "${PICK[$i]}" = 1 ] && { [ -z "$TTY" ] || [ -n "$ONLY" ]; }; then
         name="${NAMES[$i]}"; [ "${KEYS[$i]}" = fsevents ] && name="Recent Files in real time"
@@ -567,6 +599,7 @@ for i in "${!KEYS[@]}"; do
     fi
 done
 cannot_out
+if [ "$DEV" = 1 ] && ! pick qt && [ -z "${CANNOT[qt]:-}" ] && { [ -z "$TTY" ] || [ -n "$ONLY" ]; }; then warn "--dev only shows the developer options in the list; the corrected Qt is installed by its name: --only qt"; fi
 any_pick || { echo "Nothing else was selected: nothing to do."; exit 0; }
 
 banner() {
@@ -600,14 +633,15 @@ transcribe_notice() {
 
 # a checklist: arrows or j/k move, space toggles, a = all, n = none, enter confirms
 checklist() {
-    local cur=0 key rest n=${#KEYS[@]} i
+    local cur=0 key rest n=${#SHOWN[@]} i line # (cur: the line in the list, i: the place in KEYS)
     printf '\n%sWhat do you want to install?%s  %s↑/↓ move · space toggle · a all · n none · enter confirm%s\n' "$B" "$R" "$D" "$R"
     while :; do
-        for i in "${!KEYS[@]}"; do
+        for line in "${!SHOWN[@]}"; do
+            i=${SHOWN[$line]}
             local mark="[ ]" pointer="  "
             [ "${PICK[$i]}" = 1 ] && mark="${GR}[x]${R}"
-            [ "$i" = "$cur" ] && pointer="${CY}> ${R}"
-            printf '\r\e[K%s%s %s%-17s%s %s%s%s\n' "$pointer" "$mark" "$B" "${NAMES[$i]}" "$R" "$D" "${NOTES[$i]}" "$R"
+            [ "$line" = "$cur" ] && pointer="${CY}> ${R}"
+            printf '\r\e[K%s%s %s%-18s%s %s%s%s\n' "$pointer" "$mark" "$B" "${NAMES[$i]}" "$R" "$D" "${NOTES[$i]}" "$R"
         done
         IFS= read -rsn1 -u 3 key || key=""
         case "$key" in
@@ -615,8 +649,8 @@ checklist() {
                    case "$rest" in '[A') cur=$(( (cur + n - 1) % n )) ;; '[B') cur=$(( (cur + 1) % n )) ;; esac ;;
             k) cur=$(( (cur + n - 1) % n )) ;;
             j) cur=$(( (cur + 1) % n )) ;;
-            ' ') PICK[$cur]=$(( 1 - PICK[$cur] )) ;;
-            a) for i in "${!KEYS[@]}"; do PICK[$i]=1; done ;; # (every part, however many there are)
+            ' ') i=${SHOWN[$cur]}; PICK[$i]=$(( 1 - PICK[$i] )) ;;
+            a) for i in "${!KEYS[@]}"; do is_dev "${KEYS[$i]}" || PICK[$i]=1; done ;; # (every part, however many there are; not the developer options)
             n) for i in "${!KEYS[@]}"; do PICK[$i]=0; done ;;
             '') break ;;
         esac
@@ -826,7 +860,7 @@ if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     printf '  It has Qt %s and KDE Frameworks %s; they need Qt %s and KDE Frameworks %s or later\n' "${HAVE_QT:-?}" "${HAVE_KF:-?}" "$NEED_QT" "$NEED_KF"
     printf '  (%s).\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-this distribution}")"
     printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service, KWin NG, Settings NG, System Monitor NG\n'
-    printf '  Menu NG, the corrected Qt and the blur are left out:\n'
+    printf '  Menu NG, the blur and the developer options are left out:\n'
     printf '  nothing of them is downloaded or built.\n'
     printf '  They should work on Kubuntu 26.04, Fedora 44 and later, and rolling distributions with a current Plasma.\n'
     # (everything but the icons, which are not built. Recent Files is shown by Dolphin NG and Dialog NG: without them it
@@ -1214,6 +1248,7 @@ launch_old_out
 
 # ---- 2. sources
 shell_word() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; } # a path as a literal for a shell script, whatever is in it
+FETCH_OLD="," # the sources that could not be brought up to date: the older copy is used
 fetch() { # name branch
     # the sources here are the installer's own copy: brought to the branch's last commit whatever happened to them (a
     # "git pull --ff-only" that failed left the old copy in place, and the old version was built again without a word)
@@ -1235,6 +1270,7 @@ fetch() { # name branch
         if git -C "$dir" fetch --quiet --depth 1 origin "$2" && git -C "$dir" reset --quiet --hard FETCH_HEAD; then
             ok "$1 updated to $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
         else
+            FETCH_OLD+="$1,"
             warn "$1 could NOT be updated: building the copy already there, $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null)"
         fi
     else
@@ -1254,6 +1290,7 @@ breeze_commit() { git -C "$BREEZE" log -1 --format='%h (%cd)' --date=format:'%Y-
 # end with its log, and the others are installed all the same.
 DONE=()
 FAILED=()
+failed() { local f; for f in "${FAILED[@]:-}"; do case "$f" in "$1"*) return 0 ;; esac; done; return 1; }
 LOGS="$SRC/logs"
 mkdir -p "$LOGS"
 rm -f "$LOGS/issues.txt"   # one "title<TAB>link" line per part that fails: the graphical installer offers them
@@ -1624,8 +1661,11 @@ build_qt() {
     for f in "$BREEZE"/ng/qt/*.patch; do cmp -s "$f" "$own/qt/${f##*/}" || same=0; done
     if [ "$same" = 1 ] && "$own/qt-ng" status 2>/dev/null | grep -x 'built:    yes, for the installed Qt' >/dev/null; then
         echo "already built for the installed Qt"
-        # (the script itself may be a newer one)
-        cp "$tool" "$own/.qt-ng.new" && chmod 755 "$own/.qt-ng.new" && mv -f "$own/.qt-ng.new" "$own/qt-ng" || return 1
+        # (the script itself may be a newer one; not when the sources are an older copy)
+        case "$FETCH_OLD" in
+            *,breeze-ng,*) ;;
+            *) cp "$tool" "$own/.qt-ng.new" && chmod 755 "$own/.qt-ng.new" && mv -f "$own/.qt-ng.new" "$own/qt-ng" || return 1 ;;
+        esac
     else
         SRC="$SRC/qt-ng" JOBS="$JOBS" "$tool" build || return 1
     fi
@@ -1635,12 +1675,35 @@ if want qt; then
     say "Corrected Qt (a quarter of an hour or more)"
     if ! want breeze && [ "$BREEZE" = "$SRC/breeze-ng" ]; then fetch breeze-ng ng || true; fi
     if part "Corrected Qt" qt-ng build_qt; then
-        ok "corrected Qt built and switched on"
+        ok "corrected Qt in place and switched on"
         echo "NG-RELOGIN"
-        DONE+=("Corrected Qt  from the next login. After an update of Qt the distribution's is used again, until you run this installer again")
+        DONE+=("Corrected Qt  from the next login. After an update of Qt the distribution's is used again, until this part is built again: --only qt")
         DONE+=("              off: ~/.local/qt-ng/qt-ng off   (a login that does not stay up switches it off by itself)")
         DONE+=("              a program that brings a Qt 6 of its own may not start with it: env -u LD_LIBRARY_PATH program")
     fi
+elif qt_installed; then
+    # Installed earlier and not asked for now: it stays, and is not built again unasked. Only its script, which looks after
+    # the login, follows this version, when it is one for the same corrections; and what state it is in is said at the end
+    tool="$BREEZE/ng/qt-ng" own="$HOME/.local/qt-ng"
+    # (the sources only when they are this run's: an older copy of them would bring an older script)
+    if { want breeze || [ "$BREEZE" != "$SRC/breeze-ng" ]; } && [[ "$FETCH_OLD" != *,breeze-ng,* ]] && [ -f "$tool" ] && bash -n "$tool" 2>/dev/null && ! cmp -s "$tool" "$own/qt-ng"; then
+        same=1
+        for f in "$BREEZE"/ng/qt/*.patch; do cmp -s "$f" "$own/qt/${f##*/}" || same=0; done
+        if [ "$same" = 1 ] && cp "$tool" "$own/.qt-ng.new" && chmod 755 "$own/.qt-ng.new" && mv -f "$own/.qt-ng.new" "$own/qt-ng"; then ok "corrected Qt [dev]: its script updated"; fi
+    fi
+    # (an older Breeze NG still needs it: "no longer" is said only when this run installed the current one)
+    if want breeze && ! failed "Breeze NG" && [[ "$FETCH_OLD" != *,breeze-ng,* ]]; then need="Breeze NG no longer needs it"
+    else need="Once Breeze NG is up to date it is not needed"; fi
+    case "$(qt_state)" in
+        yes) DONE+=("Corrected Qt  [dev] installed earlier, stays as it is. $need: --uninstall --only qt removes it") ;;
+        off)
+            DONE+=("Corrected Qt  [dev] installed earlier, but switched off, so not used now: the distribution's is. $need:")
+            DONE+=("              --uninstall --only qt removes it, ~/.local/qt-ng/qt-ng status says more, ~/.local/qt-ng/qt-ng on switches it on again") ;;
+        *)
+            DONE+=("Corrected Qt  [dev] installed earlier for another Qt, so not used now: the distribution's is. $need:")
+            if [ -z "${CANNOT[qt]:-}" ]; then DONE+=("              --uninstall --only qt removes it, --only qt builds it again")
+            else DONE+=("              --uninstall --only qt removes it"); fi ;;
+    esac
 fi
 
 # KWin NG (github.com/Morzilla/kwin-ng): two effects of KWin's, plugins built against the installed KWin, in a prefix of
@@ -1867,7 +1930,6 @@ if want effects; then
 fi
 
 # ---- a preset for the settings of Dolphin NG (the three of its settings page; Aurora Glass starts from Glass)
-failed() { local f; for f in "${FAILED[@]:-}"; do case "$f" in "$1"*) return 0 ;; esac; done; return 1; }
 case "$PRESET" in ""|classic|soft|glass|aurora) ;; *) warn "unknown preset: $PRESET (classic, soft, glass, aurora): the settings of Dolphin NG are left as they are"; PRESET="" ;; esac
 if [ -n "$PRESET" ] && want dolphin && ! failed "Dolphin NG"; then
     say "Dolphin NG preset: $PRESET"

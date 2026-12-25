@@ -58,7 +58,10 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QQuickItem>
+#include <QStandardPaths>
 #include <QQuickPaintedItem>
+#include <QSGImageNode>
+#include <QSGRendererInterface>
 #include <atomic>
 #include <QQuickWindow>
 #include <QRadialGradient>
@@ -97,7 +100,8 @@ struct Look {
     bool fullSelection = false; // selections in the full accent with white text
     bool accentTint = true; // the text tinged by the accent, as the widget style's palette (Breeze NG's AccentTint)
     int plasmaPanel = 85; // the density of Plasma's panel (AuroraPlasmaPanel)
-    int panelCorners = 14; // the radius of the panel's corners (AuroraPanelCorners: 6, 9 or 14; make-plasma-style.py PANEL_RADII)
+    int panelCorners = 14; // the radius of the panel's corners (AuroraPanelCorners: 6, 9, 14 or 18; make-plasma-style.py PANEL_RADII)
+    bool panelInk = false; // the programs' icons on the panel in its text's one colour (AuroraPanelIcons=ink), where they are line drawings
     int sliderStyle = 0; // [Style] SliderStyle: 0 full, 1 small sliders and switches, 2 slim sliders
     int ring = 1; // how rings are drawn (AuroraRing: 0 plain, 1 gradient, 2 glow, 3 ticks)
     int accentText = 0; // titles in the accent (Breeze NG's AccentText: 1 accent, 2 gradient titles, 3 secondary titles too)
@@ -272,6 +276,7 @@ void titleOnly(PlatformTheme *theme, int accentText, const QColor &secondLight)
 }
 
 bool qtGlassFixed(); // (below: Breeze NG's Qt Gui with the glass blending fixed)
+bool glassRight(const QQuickWindow *window); // (below: what this view paints see-through comes out as it should)
 
 void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
 {
@@ -336,8 +341,8 @@ void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
     // colour had 16 % more ink there than in Discover's own window (measured on a screenshot, 2026-12-03: 257 against
     // 221), and read as bold beside it. The dark text of a light scheme is that much lighter there.
     qreal lightness = text.lightnessF();
-    // (not with Breeze NG's Qt Gui, qtGlassFixed: the heaviness was the view's opacity added to the window's)
-    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow") && !qtGlassFixed()) {
+    // (not where the glass is right, glassRight: the heaviness was the view's opacity added to the window's)
+    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(item->window())) {
         lightness += (1.0 - lightness) * 0.16;
     }
     // (for a comparison: the tinted text's lightness set outright, BREEZE_NG_TEXT_LIGHTNESS=0.17)
@@ -432,8 +437,9 @@ Look readLook()
     look.plasmaPanel = qBound(0, common.readEntry("AuroraPlasmaPanel", 85), 100);
     {
         const int corners = common.readEntry("AuroraPanelCorners", 14);
-        look.panelCorners = corners <= 6 ? 6 : corners <= 9 ? 9 : 14;
+        look.panelCorners = corners <= 6 ? 6 : corners <= 9 ? 9 : corners <= 14 ? 14 : 18;
     }
+    look.panelInk = common.readEntry("AuroraPanelIcons", QString()) == QLatin1String("ink");
     look.ring = qBound(0, common.readEntry("AuroraRing", 1), 3);
     look.sliderStyle = qBound(0, KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Style")).readEntry("SliderStyle", 0), 2);
     const QString secondAccent = common.readEntry("AuroraSecondAccent", QString());
@@ -450,6 +456,11 @@ bool floats(const QObject *object)
 {
     bool floating = false;
     for (int depth = 0; object && depth < 64; object = object->parent(), ++depth) {
+        // (a window of its own, though made inside something that floats, does not: System Monitor's "Configure Columns"
+        // had solid bands on its glass)
+        if (object->inherits("QQuickWindow") && !object->inherits("PlasmaQuick::Dialog") && !object->inherits("PlasmaQuick::PlasmaWindow") && !object->inherits("QQuickPopupWindow")) {
+            return floating;
+        }
         // (by what it is as well as by its name: a dialog made in a file of its own is a type of that file's name,
         // the printers' "CUPS Server Settings" is a Kirigami.Dialog called Global, and it was left as glass over the
         // page, the page's text showing through it; 2026-12-21)
@@ -893,77 +904,30 @@ void inject(QQuickItem *item)
 // The lights of Aurora in a popup of Plasma (the launcher, the system tray, the calendar, a notification), as in the
 // windows: laid on the popup's own background (the Plasma style's sheet), under its content, inside its rounded
 // corners. The sheet itself stays the Plasma style's.
-// The panel's light (2026-12-18): faint halos of the two lights rising from its lower edge, wide and low as the panel
-// is, and a gloss: a sheen over the upper half, fading before the middle, and a line of light along the top edge that
-// fades out towards the ends. ("più glossy", "con degli aloni di luce, un po' stile Windows 11"; the first sheen,
-// 12 % of white, and a line of 32 % were "troppo glossy")
-void paintPanelGlow(QPainter *painter, const QRectF &rect, const Look &look)
+// The panel's glass (2026-12-24, the "Vetrina" mock-up): the tint of the launcher's, from the accent's blue at the start
+// to a violet next to it at the end, all along the panel, deep on a dark scheme and pale on a light one. No halos and no
+// gloss (those of 2026-12-18): a flat sheet and a fine lit edge.
+QLinearGradient panelTint(const QRectF &rect, const Look &look, qreal alpha)
 {
-    if (rect.width() < 1 || rect.height() < 1) {
-        return;
-    }
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(Qt::NoPen);
-    // the colours of the two lights, as paintAuroraLights
     const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
     const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
-    const qreal saturation = (highlight.hslSaturationF() < 0.15 ? highlight.hslSaturationF() : qBound(0.60, highlight.hslSaturationF() * 1.4, 0.95));
-    const QColor accent = QColor::fromHslF(hue, saturation, look.dark ? 0.62 : 0.76);
-    QColor second = QColor::fromHslF(std::fmod(hue + 0.17, 1.0), saturation, look.dark ? 0.64 : 0.78);
-    if (look.second.isValid()) {
-        second = QColor::fromHslF(look.second.hslHueF() < 0 ? hue : look.second.hslHueF(), (look.second.hslSaturationF() < 0.15 ? look.second.hslSaturationF() : qBound(0.60, look.second.hslSaturationF() * 1.4, 0.95)), look.dark ? 0.64 : 0.78);
-    }
-    const qreal strength = look.lights * (look.dark ? 1.0 : 0.8);
-    const bool vertical = rect.height() > rect.width();
-    const qreal along = vertical ? rect.height() : rect.width();
-    const qreal across = vertical ? rect.width() : rect.height();
-    auto halo = [&](qreal at, const QColor &colour, qreal alpha, qreal reach) {
-        if (alpha <= 0.0) {
-            return;
+    const bool grey = highlight.hslSaturationF() < 0.15; // (a grey accent: a grey glass)
+    // (the second light, if its colour was chosen and is not the accent's own, gives the hue of the other end)
+    qreal end = std::fmod(hue + 0.10, 1.0);
+    if (look.second.isValid() && look.second.hslHueF() >= 0) {
+        const qreal apart = std::abs(look.second.hslHueF() - hue);
+        if (std::min(apart, 1.0 - apart) > 0.05) {
+            end = look.second.hslHueF();
         }
-        // (an ellipse, wide along the panel, its centre a little past the lower edge: the light rises from it)
-        const QPointF centre = vertical ? QPointF(rect.right() + across * 0.15, rect.top() + along * at) : QPointF(rect.left() + along * at, rect.bottom() + across * 0.15);
-        const qreal rLong = qBound(140.0, along * reach, 460.0);
-        const qreal rShort = across * 1.35;
-        QRadialGradient gradient(QPointF(0, 0), 1.0);
-        QColor c = colour;
-        c.setAlphaF(qBound(0.0, alpha, 1.0));
-        gradient.setColorAt(0.0, c);
-        c.setAlphaF(qBound(0.0, alpha * 0.55, 1.0));
-        gradient.setColorAt(0.35, c);
-        c.setAlphaF(qBound(0.0, alpha * 0.18, 1.0));
-        gradient.setColorAt(0.7, c);
-        c.setAlphaF(0.0);
-        gradient.setColorAt(1.0, c);
-        painter->save();
-        painter->translate(centre);
-        painter->scale(vertical ? rShort : rLong, vertical ? rLong : rShort);
-        painter->setBrush(gradient);
-        painter->drawEllipse(QPointF(0, 0), 1.0, 1.0);
-        painter->restore();
-    };
-    const qreal a = (look.dark ? 0.22 : 0.16) * strength * look.accentStrength;
-    const qreal b = (look.dark ? 0.18 : 0.13) * strength * look.secondStrength;
-    halo(look.accentRight ? 0.80 : 0.20, accent, a, 0.24);
-    halo(0.55, second, b, 0.20);
-    halo(look.accentRight ? 0.12 : 0.88, accent, a * 0.6, 0.16);
-    // the gloss
-    const qreal top = look.dark ? 0.05 : 0.18;
-    QLinearGradient sheen(rect.topLeft(), vertical ? rect.topRight() : rect.bottomLeft());
-    sheen.setColorAt(0.0, QColor::fromRgbF(1, 1, 1, top));
-    sheen.setColorAt(0.40, QColor::fromRgbF(1, 1, 1, top * 0.35));
-    sheen.setColorAt(0.52, QColor::fromRgbF(1, 1, 1, top * 0.08));
-    sheen.setColorAt(1.0, QColor::fromRgbF(1, 1, 1, 0));
-    painter->fillRect(rect, sheen);
-    const qreal line = look.dark ? 0.16 : 0.45;
-    QLinearGradient edge(rect.topLeft(), vertical ? rect.bottomLeft() : rect.topRight());
-    edge.setColorAt(0.0, QColor::fromRgbF(1, 1, 1, 0));
-    edge.setColorAt(0.18, QColor::fromRgbF(1, 1, 1, line));
-    edge.setColorAt(0.82, QColor::fromRgbF(1, 1, 1, line));
-    edge.setColorAt(1.0, QColor::fromRgbF(1, 1, 1, 0));
-    painter->fillRect(vertical ? QRectF(rect.left() + 1, rect.top(), 1, rect.height()) : QRectF(rect.left(), rect.top() + 1, rect.width(), 1), edge);
-    painter->restore();
+    }
+    QColor first = QColor::fromHslF(std::fmod(hue + 0.035, 1.0), grey ? 0.06 : look.dark ? 0.44 : 0.58, look.dark ? 0.345 : 0.885);
+    QColor last = QColor::fromHslF(end, grey ? 0.06 : look.dark ? 0.36 : 0.52, look.dark ? 0.345 : 0.885);
+    first.setAlphaF(alpha);
+    last.setAlphaF(alpha);
+    QLinearGradient tint(rect.topLeft(), rect.height() > rect.width() ? rect.bottomLeft() : rect.topRight());
+    tint.setColorAt(0.0, first);
+    tint.setColorAt(1.0, last);
+    return tint;
 }
 
 class PlasmaLights : public QQuickPaintedItem
@@ -985,6 +949,16 @@ public:
         if (background->metaObject()->indexOfSignal("enabledBordersChanged()") >= 0) {
             connect(background, SIGNAL(enabledBordersChanged()), this, SLOT(update()));
         }
+        // (a popup's background keeps its borders in the frame inside it)
+        const auto parts = m_sheet ? background->childItems() : QList<QQuickItem *>();
+        for (QQuickItem *part : parts) {
+            if (part->property("imagePath").toString().endsWith(QLatin1String("dialogs/background"))
+                && part->metaObject()->indexOfSignal("enabledBordersChanged()") >= 0) {
+                m_frame = part;
+                connect(part, SIGNAL(enabledBordersChanged()), this, SLOT(update()));
+                break;
+            }
+        }
         connect(background, &QQuickItem::widthChanged, this, fit);
         connect(background, &QQuickItem::heightChanged, this, fit);
         fit();
@@ -996,44 +970,56 @@ public:
         const QRectF rect(0, 0, width(), height());
         QPainterPath shape;
         if (!m_sheet) {
-            // (a floating panel has all four borders and round corners: the overlay keeps inside them)
+            // (a floating panel has all four borders and round corners: the glass keeps inside them. The corners are those
+            // of the Plasma style's panel, the ones chosen in the settings: with the 14 px of before for every panel, the
+            // glass of a panel with smaller corners kept round ones inside its square outline, a different tone in each
+            // corner, 2026-12-19)
             const QQuickItem *frame = parentItem();
             const QVariant borders = frame ? frame->property("enabledBorders") : QVariant();
-            if (borders.isValid() && borders.toInt() == 15) {
+            const int sides = borders.isValid() ? borders.toInt() : 0;
+            const qreal corner = m_look->panelCorners;
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            if (sides == 15) {
                 QPainterPath round;
-                // (the corners of the Plasma style's panel, the ones chosen in the settings: with the 14 px of before for
-                // every panel, the glass of a panel with smaller corners kept round ones inside its square outline, a
-                // different tone in each corner, 2026-12-19)
-                const qreal corner = m_look->panelCorners - 1;
-                round.addRoundedRect(rect.adjusted(1, 1, -1, -1), corner, corner);
-                painter->setRenderHint(QPainter::Antialiasing, true);
+                round.addRoundedRect(rect, corner, corner);
                 painter->setClipPath(round);
             }
-            // a panel: its mask at the density of the settings, then the lights and the grain, as a popup of the panel
-            // (2026-12-18, asked for: a dark grey on a dark scheme and lighter on a light one, "glossy/3d". The mask
-            // was the window's colour lifted towards white by 22 % on a dark scheme, over a Plasma style sheet as
-            // see-through and as white: a lighter glass, blue over a blue wallpaper. The windows' lights, from the top
-            // corners and as large as a window, made it bluer still: halos of the two lights instead, faint, rising
-            // from the lower edge, and a gloss)
             colours(*m_look);
-            const QColor window = QGuiApplication::palette().color(QPalette::Window);
-            const qreal lift = m_look->dark ? 0.0 : 0.55;
-            QColor mask = QColor::fromRgbF(window.redF() + (1.0 - window.redF()) * lift, window.greenF() + (1.0 - window.greenF()) * lift,
-                                           window.blueF() + (1.0 - window.blueF()) * lift);
-            // (the Plasma style's own panel sheet is the floor, 40 %, the least the settings offer, readable without this
-            // plugin: the mask adds what is missing to the density of the settings, by default 85 %. With the sheet at
-            // 85 % every density under it painted the same; review. make-plasma-style.py, translucent
+            // (the Plasma style's own panel sheet is the floor, 40 % of the scheme's background, the least the settings
+            // offer, readable without this plugin: the tint adds what is missing to the density of the settings. With the
+            // sheet at 85 % every density under it painted the same; review. make-plasma-style.py, translucent
             // panel-background: keep the two in step)
             const qreal floor = 0.40;
-            mask.setAlphaF(qBound(0.0, (m_look->plasmaPanel / 100.0 - floor) / (1.0 - floor), 1.0));
-            painter->fillRect(rect, mask);
-            paintPanelGlow(painter, rect, *m_look);
+            const qreal density = qBound(0.0, (m_look->plasmaPanel / 100.0 - floor) / (1.0 - floor), 1.0);
+            // (at the least density a hint of the tint all the same: the bare floor is a grey sheet)
+            painter->fillRect(rect, panelTint(rect, *m_look, qMax(density, 0.12)));
+            // the lit edge: the style's own line of near white, and more of it, most on a light scheme, where the style draws one
+            {
+                const QColor light = m_look->dark ? QColor::fromRgbF(0.84, 0.89, 1, 0.11) : QColor::fromRgbF(1, 1, 1, 0.50);
+                if (sides == 15) {
+                    painter->setPen(QPen(light, 1));
+                    painter->setBrush(Qt::NoBrush);
+                    painter->drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), corner - 0.5, corner - 0.5);
+                } else { // (KSvg's borders: 1 top, 2 bottom, 4 left, 8 right)
+                    if (sides & 1) painter->fillRect(QRectF(0, 0, rect.width(), 1), light);
+                    if (sides & 2) painter->fillRect(QRectF(0, rect.height() - 1, rect.width(), 1), light);
+                    if (sides & 4) painter->fillRect(QRectF(0, 0, 1, rect.height()), light);
+                    if (sides & 8) painter->fillRect(QRectF(rect.width() - 1, 0, 1, rect.height()), light);
+                }
+            }
             if (m_look->grain > 0) {
                 painter->fillRect(rect, QBrush(BreezeNg::auroraGrainImage(m_look->grain)));
             }
             return;
         }
-        shape.addRoundedRect(rect.adjusted(1, 1, -1, -1), m_radius - 1, m_radius - 1);
+        // (where the popup touches the panel or the screen's edge Plasma takes that border away, and the corners there are
+        // square: round ones left the bare blur in them, a grey patch on each side, his screenshot of 2026-12-25. The
+        // rounded shape goes on past that edge, where the clip of the item cuts it)
+        const QVariant borders = m_frame ? m_frame->property("enabledBorders") : QVariant();
+        const int sides = borders.isValid() ? borders.toInt() : 15; // (KSvg's borders: 1 top, 2 bottom, 4 left, 8 right)
+        const qreal past = 2 * m_radius;
+        const QRectF round = rect.adjusted(sides & 4 ? 1 : -past, sides & 1 ? 1 : -past, sides & 8 ? -1 : past, sides & 2 ? -1 : past);
+        shape.addRoundedRect(round, m_radius - 1, m_radius - 1);
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setClipPath(shape);
         // the window's glass, as AuroraBackdrop lays it: over the Plasma style's faint sheet (make-plasma-style.py
@@ -1048,6 +1034,7 @@ public:
 
 private:
     Look *m_look; // (the plugin's own: a change of the settings reaches what is already shown)
+    QPointer<QQuickItem> m_frame; // (a popup's: the Plasma style's sheet, which knows the borders)
     qreal m_radius;
     bool m_sheet;
 };
@@ -1177,6 +1164,148 @@ bool qtGlassFixed()
     return fixed;
 }
 
+// told when Breeze NG's settings change (the titles' option): the themes already handed out lay their colours again
+class LookNotifier : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+Q_SIGNALS:
+    void changed();
+};
+
+// Whether what a view inside a window of widgets paints see-through comes out right on screen: with Breeze NG's Qt Gui,
+// or because the view paints its own piece of the window's glass (GlassUnder)
+bool glassRight(const QQuickWindow *window)
+{
+    return qtGlassFixed() || (window && window->property("_breeze_ng_glass_right").toBool());
+}
+
+// With the system's Qt Gui: the bottom of a view inside a window of widgets, the very piece of glass that the widgets
+// would have painted under it. The opacity of a view is added to that of the window under it, not blended over it; with
+// nothing under it there is nothing to add to, and all the view paints comes out as it should. The widget style makes the
+// picture, takes the view off the top of the window, and asks for a new picture when something under it changes (OwnGlass
+// in kstyle/breezeownglass.h, through Style::ngGlassUnder).
+// Only with OpenGL: drawn in software the view is blended right already; with Vulkan (chosen by hand) the widgets of
+// such a window come out too dark with any Qt, and right views would show beside them, so all stays as it was.
+// BREEZE_NG_NO_OWN_GLASS=1 leaves everything as it was before, for a comparison
+class GlassUnder : public QQuickItem
+{
+    Q_OBJECT
+public:
+    static void on(QQuickWindow *window, LookNotifier *notifier)
+    {
+        static const bool off = qEnvironmentVariableIsSet("BREEZE_NG_NO_OWN_GLASS");
+        if (off || qtGlassFixed() || window->property("_breeze_ng_glass_asked").toBool()) {
+            return;
+        }
+        const QObject *style = widgetStyle();
+        if (!style) {
+            return;
+        }
+        window->setProperty("_breeze_ng_glass_asked", true);
+        if (style->metaObject()->indexOfMethod("ngGlassUnder(QObject*)") < 0) {
+            return; // (a widget style older than this plugin, in the middle of an update)
+        }
+        const auto api = window->rendererInterface()->graphicsApi();
+        if (api == QSGRendererInterface::Software) {
+            window->setProperty("_breeze_ng_glass_right", true);
+        } else if (api == QSGRendererInterface::OpenGL) {
+            // (taken for granted until the style says no, which it can only say once the view is shown: the colours of the
+            // text are chosen before)
+            window->setProperty("_breeze_ng_glass_right", true);
+            window->setProperty("_breeze_ng_glass_item", QVariant::fromValue(QPointer<QObject>(new GlassUnder(window, notifier))));
+            QMetaObject::invokeMethod(const_cast<QObject *>(style), "ngGlassUnderWanted", Qt::DirectConnection, Q_ARG(QObject *, window));
+        }
+    }
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
+    {
+        QElapsedTimer clock;
+        clock.start();
+        QImage under;
+        if (QObject *style = widgetStyle()) {
+            // (a program that paints under the scene itself, a video player's picture: the glass would lie over it)
+            if (paintedUnder()) {
+                QMetaObject::invokeMethod(style, "ngGlassUnderRefuse", Qt::DirectConnection, Q_ARG(QObject *, window()));
+            } else {
+                QMetaObject::invokeMethod(style, "ngGlassUnder", Qt::DirectConnection, Q_RETURN_ARG(QImage, under), Q_ARG(QObject *, window()));
+            }
+        }
+        if (const bool right = window()->property("_breeze_ng_glass_right").toBool(); right != m_right) {
+            // the cards, the rows and the text go by it
+            m_right = right;
+            QMetaObject::invokeMethod(m_notifier, &LookNotifier::changed, Qt::QueuedConnection);
+        }
+        if (under.isNull()) {
+            delete old;
+            m_shown = 0;
+            return nullptr;
+        }
+        auto *node = static_cast<QSGImageNode *>(old);
+        // (the same picture again: asked for in case, nothing to send to the graphics card)
+        const size_t mark = qHashMulti(0, qHashBits(under.constBits(), under.sizeInBytes()), under.width(), under.offset().x(), under.offset().y(), under.devicePixelRatio());
+        const bool same = node && mark == m_shown;
+        if (!same) {
+            m_shown = mark;
+            if (!node) {
+                node = window()->createImageNode();
+                node->setOwnsTexture(true);
+                node->setFiltering(QSGTexture::Nearest);
+            }
+            node->setTexture(window()->createTextureFromImage(under, QQuickWindow::TextureHasAlphaChannel));
+            node->setRect(QRectF(QPointF(under.offset()), QSizeF(under.size()) / under.devicePixelRatio()));
+            node->setSourceRect(QRectF(QPointF(), QSizeF(under.size())));
+        }
+        static const bool debug = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_GLASSUNDER");
+        if (debug) {
+            qWarning("breeze-ng glass under: %s %dx%d, taken in %.2f ms", same ? "same" : "new", under.width(), under.height(), clock.nsecsElapsed() / 1e6);
+        }
+        return node;
+    }
+
+private:
+    GlassUnder(QQuickWindow *window, LookNotifier *notifier)
+        : QQuickItem(window->contentItem())
+        , m_notifier(notifier)
+    {
+        setObjectName(QStringLiteral("breeze-ng-glass-under"));
+        setFlag(ItemHasContents);
+        setZ(-1e9);
+        auto fit = [this, window] {
+            setSize(QSizeF(window->width(), window->height()));
+            update();
+        };
+        connect(window, &QWindow::widthChanged, this, fit);
+        connect(window, &QWindow::heightChanged, this, fit);
+        fit();
+    }
+
+    static QObject *widgetStyle()
+    {
+        return QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+    }
+
+    bool paintedUnder() const
+    {
+        // (QObject::isSignalConnected is protected: reached through a class that may name it)
+        struct Open : public QObject {
+            static auto connected()
+            {
+                return &Open::isSignalConnected;
+            }
+        };
+        const QObject *shown = window();
+        return (shown->*Open::connected())(QMetaMethod::fromSignal(&QQuickWindow::beforeRendering))
+            || (shown->*Open::connected())(QMetaMethod::fromSignal(&QQuickWindow::beforeRenderPassRecording));
+    }
+
+    LookNotifier *m_notifier;
+    size_t m_shown = 0;
+    bool m_right = true;
+};
+
 class KcmCard : public QQuickPaintedItem
 {
 public:
@@ -1189,6 +1318,7 @@ public:
         setAntialiasing(true);
         setObjectName(QStringLiteral("breeze-ng-kcm-card"));
         QObject::connect(notifier, SIGNAL(changed()), this, SLOT(update()));
+        connect(static_cast<LookNotifier *>(notifier), &LookNotifier::changed, this, &KcmCard::schedule); // (who paints it may have changed, see glassRight)
         // (the card is the host's rectangle less the margins: a negative one makes it reach out of the host. With
         // margins that reach out, a form's: what its rows lay past its width too, Animations' buttons beside the
         // selects stood out of the card)
@@ -1342,7 +1472,7 @@ public:
         // a view inside a window of widgets (System Settings): its see-through paint is added to the window's glass,
         // not laid over it, and a card turned a solid grey there (his screenshot, 2026-12-21). The widget style paints
         // it under the view instead, on the glass itself (published(), Style::ngQuickCardsChanged)
-        if (window() && window()->inherits("QQuickWidgetOffscreenWindow") && !qtGlassFixed()) {
+        if (window() && window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(window())) {
             return;
         }
         QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
@@ -1384,13 +1514,13 @@ private:
     // style is told when they change
     static void publish(QQuickWindow *window)
     {
-                // (with Breeze NG's Qt Gui, qtGlassFixed: the cards are painted by Qt Quick itself, nothing to publish)
-        if (!window->inherits("QQuickWidgetOffscreenWindow") || qtGlassFixed()) {
+        // (where the glass is right, glassRight: the cards are painted by Qt Quick itself, nothing to publish)
+        if (!window->inherits("QQuickWidgetOffscreenWindow") || (glassRight(window) && !window->property("_breeze_ng_quick_cards").isValid())) {
             return;
         }
         QList<QPair<QRectF, QRectF>> found; // (the whole card, the part of it shown)
         for (KcmCard *card : std::as_const(cards())) {
-            if (card->window() != window || !card->isVisible() || !card->parentItem() || !card->parentItem()->isVisible()) {
+            if (glassRight(window) || card->window() != window || !card->isVisible() || !card->parentItem() || !card->parentItem()->isVisible()) {
                 continue;
             }
             QRectF rect = card->mapRectToScene(QRectF(0, 0, card->width(), card->height()));
@@ -2288,8 +2418,12 @@ void sideRowAir(QObject *owner, QObject *notifier)
             }
             // (a row of a sidebar drawn inside a window of widgets: told to the widget style, which paints its
             // selection otherwise there. See Style::drawPanelItemViewItemPrimitive)
-            if (side && node->inherits("QQuickItemDelegate") && !node->property("_breeze_ng_in_widgets").isValid()) {
-                node->setProperty("_breeze_ng_in_widgets", node->window() && node->window()->inherits("QQuickWidgetOffscreenWindow"));
+            // (and only where that selection's opacity would be added to the window's, see glassRight)
+            if (side && node->inherits("QQuickItemDelegate")) {
+                const bool added = node->window() && node->window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(node->window());
+                if (const QVariant before = node->property("_breeze_ng_in_widgets"); !before.isValid() || before.toBool() != added) {
+                    node->setProperty("_breeze_ng_in_widgets", added);
+                }
             }
             if (node->inherits("QQuickItemDelegate") && (side || drawerRow(node)) && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
@@ -3296,16 +3430,6 @@ private:
     bool m_told = false;
 };
 
-// told when Breeze NG's settings change (the titles' option): the themes already handed out lay their colours again
-class LookNotifier : public QObject
-{
-    Q_OBJECT
-public:
-    using QObject::QObject;
-Q_SIGNALS:
-    void changed();
-};
-
 // The sizes of the settings (SliderStyle) for Plasma's own sliders and switches: the Plasma style has a picture for each
 // beside the full one, "widgets/slider-small" for "widgets/slider", and here every part of the control is given it.
 // Returns the picture's object (to read its hints from), or nothing where the style has no such picture: the parts
@@ -3466,8 +3590,8 @@ void auroraGradientColours(const Look &look, QColor *first, QColor *second)
 // tray) in the accent's gradient, as the sliders' filled part, laid over the Plasma style's one-colour sheet of the
 // same shape (make-plasma-style.py: widgets/tasks focus, widgets/tabbar active tab). Without this plugin the sheet
 // stays. (2026-12-18, asked for: "sul pannello plasma, puoi utilizzare i gradienti dei colori accent?")
-// A task's sheet stays the style's own, the scheme's background under the icon; the gradient is its edge and its mark
-// only: a full sheet of it hid the dark icons (2026-12-22)
+// A task's tile stays the style's own, a thin sheet of ink or of the accent; what is laid here is the mark only, short
+// and in one calm tone (2026-12-24, the "Vetrina" mock-up; before, a gradient in the tile's edge and marks)
 class ChosenGradient : public QQuickPaintedItem
 {
 public:
@@ -3496,6 +3620,13 @@ public:
             connect(frame, SIGNAL(basePrefixChanged()), this, SLOT(update()));
         }
         QObject::connect(notifier, SIGNAL(changed()), this, SLOT(update()));
+        // (a second window of a program makes its task a group while it is shown: the mark is the style's then)
+        if (const QObject *model = m_task ? taskModel() : nullptr) {
+            const QMetaProperty group = model->metaObject()->property(model->metaObject()->indexOfProperty("IsGroupParent"));
+            if (group.hasNotifySignal()) {
+                connect(model, group.notifySignal(), this, metaObject()->method(metaObject()->indexOfSlot("update()")));
+            }
+        }
         fit();
     }
 
@@ -3508,7 +3639,6 @@ public:
         if (prefix.isEmpty()) {
             prefix = m_frame->property("prefix").toStringList().value(0);
         }
-        const bool hovered = m_task && prefix.endsWith(QLatin1String("hover"));
         // (a task's own state, under the pointer too: the task manager lays the "hover" picture over it then, and the
         // active task under the pointer lost its gradient, 2026-12-18. Its frame keeps the state in basePrefix
         // ("focus", "normal", "minimized"…); the location ("north-"…) stays read from the prefix in use)
@@ -3526,19 +3656,23 @@ public:
         // applications of other desktops have, so that it reads beside a launcher with no window (2026-12-18: "le
         // applicazioni aperte ma in seconod piano si vedono poco")
         if (m_task && !prefix.endsWith(QLatin1String("focus"))) {
-            if (prefix.endsWith(QLatin1String("normal")) || prefix.endsWith(QLatin1String("hover")) || prefix.endsWith(QLatin1String("minimized"))) {
-                paintMark(painter, prefix, prefix.endsWith(QLatin1String("minimized")) ? 0.55 : 0.95, hovered ? 12.0 : 8.0);
+            if (prefix.endsWith(QLatin1String("normal")) || prefix.endsWith(QLatin1String("minimized")) || prefix.endsWith(QLatin1String("attention"))) {
+                paintMark(painter, prefix, prefix.endsWith(QLatin1String("minimized")) ? 0.50 : 0.80, 6.0);
             }
             return;
         }
+        if (m_task) {
+            paintMark(painter, prefix, 1.0, 15.0);
+            return;
+        }
         // (the tray's highlight is shown only when an applet is open)
-        if (!m_task && !prefix.contains(QLatin1String("active-tab"))) {
+        if (!prefix.contains(QLatin1String("active-tab")) || m_frame->property("imagePath").toString().endsWith(QLatin1String("panel-chosen"))) {
             return;
         }
         // the shape the Plasma style draws there: inside its band, with its radius
         const bool across = prefix.startsWith(QLatin1String("east")) || prefix.startsWith(QLatin1String("west"));
-        const QMarginsF band = m_task ? QMarginsF(4, 4, 4, 4) : across ? QMarginsF(3, 8, 3, 8) : QMarginsF(8, 3, 8, 3);
-        const qreal radius = m_task ? 9.0 : 7.0;
+        const QMarginsF band = across ? QMarginsF(3, 8, 3, 8) : QMarginsF(8, 3, 8, 3);
+        const qreal radius = 7.0;
         const QRectF shape = QRectF(0, 0, width(), height()).marginsRemoved(band);
         if (shape.width() < 2 || shape.height() < 2) {
             return;
@@ -3546,7 +3680,7 @@ public:
         QColor first;
         QColor second;
         auroraGradientColours(*m_look, &first, &second);
-        const qreal alpha = m_task ? (hovered ? 0.04 : 0.14) : 0.66; // (a task: a veil only, off under the pointer)
+        const qreal alpha = 0.66;
         first.setAlphaF(alpha);
         second.setAlphaF(alpha);
         QLinearGradient gradient(shape.topLeft(), shape.bottomRight());
@@ -3556,42 +3690,47 @@ public:
         painter->setPen(Qt::NoPen);
         painter->setBrush(gradient);
         painter->drawRoundedRect(shape, radius, radius);
-        if (m_task) {
-            first.setAlphaF(0.95);
-            second.setAlphaF(0.95);
-            gradient.setColorAt(0, first);
-            gradient.setColorAt(1, second);
-            painter->setBrush(Qt::NoBrush);
-            painter->setPen(QPen(gradient, 1.5));
-            painter->drawRoundedRect(shape.adjusted(0.75, 0.75, -0.75, -0.75), radius - 0.75, radius - 0.75);
-            paintMark(painter, prefix, 1.0, 16.0);
-        }
     }
 
     // the mark of a task, on the side of the panel's edge, inside the style's band
+    const QObject *taskModel() const
+    {
+        const QQuickItem *task = m_frame ? m_frame->parentItem() : nullptr;
+        return task ? task->property("model").value<QObject *>() : nullptr;
+    }
+
     void paintMark(QPainter *painter, const QString &prefix, qreal alpha, qreal length)
     {
-        const QRectF inner = QRectF(0, 0, width(), height()).adjusted(4, 4, -4, -4);
+        // (a task with more windows has the style's own sign there, two short marks: widgets/tasks group-expander)
+        const QObject *model = taskModel();
+        if (model && model->property("IsGroupParent").toBool()) {
+            return;
+        }
+        // (the style's band above and below its tile, or beside it on a panel at the side, make-plasma-style.py
+        // TASK_BAND, and 2 px more)
+        const qreal off = 6.0 + 2.0;
         const qreal thick = 3.0;
+        const QRectF whole(0, 0, width(), height());
         QRectF mark;
         if (prefix.startsWith(QLatin1String("east")) || prefix.startsWith(QLatin1String("west"))) {
-            const qreal x = prefix.startsWith(QLatin1String("east")) ? inner.right() - thick - 2 : inner.left() + 2;
-            mark = QRectF(x, inner.center().y() - length / 2, thick, length);
+            const qreal x = prefix.startsWith(QLatin1String("east")) ? whole.right() - off - thick : whole.left() + off;
+            mark = QRectF(x, whole.center().y() - length / 2, thick, length);
         } else {
-            const qreal y = prefix.startsWith(QLatin1String("north")) ? inner.top() + 2 : inner.bottom() - thick - 2;
-            mark = QRectF(inner.center().x() - length / 2, y, length, thick);
+            const qreal y = prefix.startsWith(QLatin1String("north")) ? whole.top() + off : whole.bottom() - off - thick;
+            mark = QRectF(whole.center().x() - length / 2, y, length, thick);
         }
+        // (the text's ink, as the style's own sign of a group; the active one in the accent's hue, near white on a dark
+        // scheme and deep on a light one: 4.5:1 and more on the glass)
+        const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+        const qreal hue = highlight.hslHueF() < 0 ? 0.58 : highlight.hslHueF();
+        QColor tone = QColor::fromHslF(hue, highlight.hslSaturationF() < 0.15 ? 0.05 : m_look->dark ? 0.90 : 0.58, m_look->dark ? 0.86 : 0.39);
+        if (!prefix.endsWith(QLatin1String("focus"))) {
+            tone = QGuiApplication::palette().color(QPalette::Active, QPalette::WindowText);
+        }
+        tone.setAlphaF(alpha);
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
-        QColor first;
-        QColor second;
-        auroraGradientColours(*m_look, &first, &second);
-        first.setAlphaF(alpha);
-        second.setAlphaF(alpha);
-        QLinearGradient gradient(mark.topLeft(), mark.bottomRight());
-        gradient.setColorAt(0, first);
-        gradient.setColorAt(1, second);
-        painter->setBrush(gradient);
+        painter->setBrush(tone);
         painter->drawRoundedRect(mark, thick / 2, thick / 2);
     }
 
@@ -3599,6 +3738,219 @@ private:
     QPointer<QQuickItem> m_frame;
     const Look *m_look;
     bool m_task;
+};
+
+// The icon of a program on the panel in the panel's one ink (AuroraPanelIcons=ink): white glyphs on a dark glass, dark
+// ones on a light one, whatever the colours of the icon theme. Only an icon that is a line drawing, as NeoLine's: one
+// that fills its place would be a blot, and keeps its colours.
+class PanelGlyph : public QObject
+{
+    Q_OBJECT
+public:
+    PanelGlyph(QQuickItem *icon, const Look *look, LookNotifier *notifier)
+        : QObject(icon)
+        , m_icon(icon)
+        , m_look(look)
+    {
+        setObjectName(QStringLiteral("breeze-ng-panel-glyph"));
+        connect(notifier, &LookNotifier::changed, this, &PanelGlyph::lay);
+        connect(icon, SIGNAL(sourceChanged()), this, SLOT(lay()));
+        lay();
+    }
+
+    static QQuickItem *iconOf(QQuickItem *task)
+    {
+        QList<QQuickItem *> queue = task->childItems();
+        for (int i = 0; i < queue.size() && i < 60; ++i) {
+            // (Kirigami.Icon, the only one with these; in the task's own box, not the sign of a program that plays)
+            if (queue.at(i)->property("isMask").isValid() && queue.at(i)->property("source").isValid()
+                && !queue.at(i)->parentItem()->property("indicatorScale").isValid()) {
+                return queue.at(i);
+            }
+            queue += queue.at(i)->childItems();
+        }
+        return nullptr;
+    }
+
+public Q_SLOTS:
+    void lay()
+    {
+        const bool ink = m_look->aurora && m_look->panelInk && lineDrawing(picture(m_icon));
+        if (m_icon->property("isMask").toBool() != ink) {
+            m_icon->setProperty("isMask", ink); // (with no colour of its own, Kirigami takes the text's of the panel)
+            if (ink) {
+                // (the lighter picture of an icon under the pointer made a dark glyph on a light glass pale grey: the
+                // tile shows the pointer)
+                QQmlProperty(m_icon, QStringLiteral("active")).write(false);
+            }
+        }
+    }
+
+    // the picture of a Kirigami.Icon, to be looked at
+    static QImage picture(const QQuickItem *item)
+    {
+        const QVariant source = item->property("source");
+        const QIcon icon = source.canConvert<QIcon>() && source.metaType().id() != QMetaType::QString ? source.value<QIcon>() : QIcon::fromTheme(source.toString());
+        return icon.pixmap(QSize(48, 48), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+    }
+
+    static bool lineDrawing(const QImage &image)
+    {
+        if (image.isNull()) {
+            return false;
+        }
+        int solid = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            const auto *row = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                solid += qAlpha(row[x]) > 110;
+            }
+        }
+        return solid < 0.36 * image.width() * image.height(); // (NeoLine's are under 0.30, a filled disc 0.6)
+    }
+
+private:
+    QQuickItem *m_icon; // (its parent)
+    const Look *m_look;
+};
+
+// The icon of a widget on the panel (the menu's button, the tray's). Under the pointer Plasma draws an icon lighter: on a light
+// glass a coloured one, the menu's four rings or a low battery, went pale and all but vanished. There it keeps its colours.
+// And with AuroraPanelIcons=ink a line drawing in the accent's own hue, as the menu's button, takes a deep accent on a light
+// scheme and a pale one on a dark scheme, more so under the pointer: 3:1 and more on the tile of an open widget too, where
+// the plain accent had 1.9:1 and 2.4:1.
+class PanelAppletIcon : public QObject
+{
+    Q_OBJECT
+public:
+    PanelAppletIcon(QQuickItem *icon, const Look *look, LookNotifier *notifier)
+        : QObject(icon)
+        , m_icon(icon)
+        , m_look(look)
+    {
+        setObjectName(QStringLiteral("breeze-ng-panel-glyph"));
+        connect(notifier, &LookNotifier::changed, this, &PanelAppletIcon::study);
+        connect(icon, SIGNAL(sourceChanged()), this, SLOT(study()));
+        connect(icon, SIGNAL(activeChanged()), this, SLOT(lay()));
+        const auto children = icon->childItems();
+        for (QQuickItem *child : children) {
+            if (child->property("containsMouse").isValid()) { // (the mouse area of a widget that is one icon)
+                m_mouse = child;
+                connect(child, SIGNAL(hoveredChanged()), this, SLOT(lay()));
+                break;
+            }
+        }
+        study();
+    }
+
+public Q_SLOTS:
+    void study()
+    {
+        m_accent = m_look->aurora && m_look->panelInk && (m_laid || !m_icon->property("isMask").toBool()) && accentDrawing();
+        lay();
+    }
+
+    void lay()
+    {
+        const bool light = m_look->aurora && QGuiApplication::palette().color(QPalette::Window).lightnessF() >= 0.5;
+        // (written from here the property keeps its binding: on a dark scheme the pointer lights the other icons as ever)
+        if ((light || m_accent) && m_icon->property("active").toBool()) {
+            m_icon->setProperty("active", false);
+        }
+        if (m_accent) {
+            const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+            const bool hovered = m_mouse && m_mouse->property("containsMouse").toBool();
+            m_icon->setProperty("color", QColor::fromHslF(qMax(0.0f, highlight.hslHueF()), light ? 0.58 : 0.85, light ? (hovered ? 0.28 : 0.39) : (hovered ? 0.88 : 0.76)));
+            m_icon->setProperty("isMask", true);
+            m_laid = true;
+        } else if (m_laid) {
+            m_icon->setProperty("isMask", false);
+            m_icon->setProperty("color", QColor(Qt::transparent));
+            m_laid = false;
+        }
+    }
+
+private:
+    // a line drawing whose colour is the accent's, or beside it (not the red of a battery, nor the text's ink)
+    bool accentDrawing() const
+    {
+        const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
+        const QImage image = PanelGlyph::picture(m_icon);
+        if (highlight.hslSaturationF() < 0.15 || !PanelGlyph::lineDrawing(image)) {
+            return false;
+        }
+        qreal red = 0, green = 0, blue = 0, all = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            const auto *row = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                const qreal a = qAlpha(row[x]) / 255.0;
+                red += a * qRed(row[x]);
+                green += a * qGreen(row[x]);
+                blue += a * qBlue(row[x]);
+                all += a * 255.0;
+            }
+        }
+        if (all <= 0) {
+            return false;
+        }
+        const QColor mean = QColor::fromRgbF(qMin(1.0, red / all), qMin(1.0, green / all), qMin(1.0, blue / all));
+        const qreal apart = std::abs(mean.hslHueF() - highlight.hslHueF());
+        return mean.hslSaturationF() > 0.40 && std::min(apart, 1.0 - apart) < 0.08;
+    }
+
+    QQuickItem *m_icon; // (its parent)
+    QPointer<QQuickItem> m_mouse;
+    const Look *m_look;
+    bool m_accent = false;
+    bool m_laid = false;
+};
+
+// How far a program is with its work, on its task: the tile filled from its start in a little more ink. The task manager
+// lays a frame of the style as wide as the part done, and a frame narrower than its two corners comes out crushed: here
+// the whole tile, cut at that width.
+class PanelProgress : public QQuickPaintedItem
+{
+public:
+    PanelProgress(QQuickItem *frame, QObject *notifier)
+        : QQuickPaintedItem(frame->parentItem())
+        , m_frame(frame)
+    {
+        setAntialiasing(true);
+        setObjectName(QStringLiteral("breeze-ng-panel-progress"));
+        QQuickItem *whole = frame->parentItem();
+        auto fit = [this, whole] {
+            setSize(whole->size());
+            update();
+        };
+        connect(whole, &QQuickItem::widthChanged, this, fit);
+        connect(whole, &QQuickItem::heightChanged, this, fit);
+        connect(frame, &QQuickItem::widthChanged, this, fit);
+        connect(notifier, SIGNAL(changed()), this, SLOT(update()));
+        frame->setVisible(false);
+        fit();
+    }
+
+    void paint(QPainter *painter) override
+    {
+        if (!m_frame) {
+            return;
+        }
+        const QString prefix = m_frame->property("usedPrefix").toString() + m_frame->property("prefix").toStringList().join(QLatin1Char(' '));
+        const bool side = prefix.contains(QLatin1String("east")) || prefix.contains(QLatin1String("west"));
+        const QRectF tile = QRectF(0, 0, width(), height()).marginsRemoved(side ? QMarginsF(6, 3, 6, 3) : QMarginsF(3, 6, 3, 6)); // (TASK_BAND, TASK_R)
+        QPainterPath path;
+        path.addRoundedRect(tile, 12, 12);
+        const qreal done = tile.width() * qBound(0.0, m_frame->width() / qMax(1.0, width()), 1.0);
+        const bool mirrored = m_frame->x() > 0.5;
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setClipRect(QRectF(mirrored ? tile.right() - done : tile.left(), 0, done, height()));
+        QColor ink = QGuiApplication::palette().color(QPalette::Active, QPalette::WindowText);
+        ink.setAlphaF(0.20);
+        painter->fillPath(path, ink);
+    }
+
+private:
+    QPointer<QQuickItem> m_frame;
 };
 
 class SliderGradient : public QQuickPaintedItem
@@ -3887,6 +4239,64 @@ public Q_SLOTS:
 
 public:
 
+    // The same for what does not go by the application's font, in a view inside a window of widgets: the fonts Kirigami's
+    // themes hand out, and those of Qt Quick's controls, which come from the platform theme and go down from a control to
+    // all that is in it (the page titles and the sidebar of System Settings had coloured rims on a light scheme)
+    static void greyView(PlatformTheme *theme, QQuickItem *item)
+    {
+        static const bool off = qEnvironmentVariableIsSet("BREEZE_NG_SUBPIXEL_TEXT");
+        if (off) {
+            return;
+        }
+        QQuickItem *top = nullptr;
+        for (QQuickItem *up = item; up; up = up->parentItem()) {
+            if (!up->inherits("QQuickControl") && !up->inherits("QQuickLabel")) {
+                continue;
+            }
+            if (up->property("font").value<QFont>().styleStrategy() & QFont::NoSubpixelAntialias) {
+                top = nullptr; // (it has it from above already)
+                break;
+            }
+            top = up;
+        }
+        if (top) {
+            // (only this is asked of it: the rest stays as the control has it, by the font's resolve mask)
+            QFont font = top->property("font").value<QFont>();
+            font.setStyleStrategy(QFont::StyleStrategy(font.styleStrategy() | QFont::NoSubpixelAntialias));
+            top->setProperty("font", font);
+        }
+        if (theme->property("_breeze_ng_grey_fonts").toBool()) {
+            return;
+        }
+        theme->setProperty("_breeze_ng_grey_fonts", true);
+        // (the setters are for a platform's plugin, protected: reached through a class that may name them)
+        struct Open : public PlatformTheme {
+            static auto small()
+            {
+                return &Open::setSmallFont;
+            }
+            static auto plain()
+            {
+                return &Open::setDefaultFont;
+            }
+        };
+        auto apply = [theme] {
+            auto grey = [](QFont font) {
+                font.setStyleStrategy(QFont::StyleStrategy(font.styleStrategy() | QFont::NoSubpixelAntialias));
+                return font;
+            };
+            if (const QFont font = theme->smallFont(); !(font.styleStrategy() & QFont::NoSubpixelAntialias)) {
+                (theme->*Open::small())(grey(font));
+            }
+            if (const QFont font = theme->defaultFont(); !(font.styleStrategy() & QFont::NoSubpixelAntialias)) {
+                (theme->*Open::plain())(grey(font));
+            }
+        };
+        apply();
+        QObject::connect(theme, &PlatformTheme::smallFontChanged, theme, apply, Qt::QueuedConnection);
+        QObject::connect(theme, &PlatformTheme::defaultFontChanged, theme, apply, Qt::QueuedConnection);
+    }
+
     PlatformTheme *createPlatformTheme(QObject *parent) override
     {
         PlatformPluginFactory *factory = real();
@@ -4022,6 +4432,12 @@ private:
                 continue;
             }
             QPluginLoader loader(file);
+            // (not another copy of this plugin, one in the user's folder before the system's: each took the other for the
+            // desktop style's own and asked it without end, and Plasma stopped as it started, 2026-12-24. Read from the
+            // file, without loading it)
+            if (loader.metaData().value(QStringLiteral("className")).toString() == QLatin1String("BreezeNgKirigamiFactory")) {
+                continue;
+            }
             if (auto factory = qobject_cast<PlatformPluginFactory *>(loader.instance())) {
                 m_real = factory;
                 break;
@@ -4269,20 +4685,52 @@ private:
         if (!task && !(path.endsWith(QLatin1String("widgets/tabbar")) && depth > 3)) {
             return;
         }
+        if (task && frame->property("prefix").toStringList().value(0).contains(QLatin1String("progress"))) {
+            if (frame->parentItem() && !frame->parentItem()->findChild<QQuickItem *>(QStringLiteral("breeze-ng-panel-progress"), Qt::FindDirectChildrenOnly)) {
+                new PanelProgress(frame, m_notifier);
+            }
+            return;
+        }
         new ChosenGradient(frame, &m_look, m_notifier, task);
+        if (task && frame->parentItem()) {
+            // (the icon is made beside the frame, a moment after it)
+            QTimer::singleShot(0, frame, [this, frame] {
+                QQuickItem *icon = frame->parentItem() ? PanelGlyph::iconOf(frame->parentItem()) : nullptr;
+                if (icon && !icon->findChild<QObject *>(QStringLiteral("breeze-ng-panel-glyph"), Qt::FindDirectChildrenOnly)) {
+                    new PanelGlyph(icon, &m_look, m_notifier);
+                }
+            });
+        }
     }
 
-    static void panelHighlights(QQuickWindow *window)
+    void panelHighlights(QQuickWindow *window)
     {
         QPointer<QQuickWindow> guard(window);
-        auto shrink = [guard] {
+        // (a Plasma style from before that picture: the tab, smaller, as it was)
+        const bool softTile = !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/desktoptheme/breeze-ng-aurora/widgets/panel-chosen.svgz")).isEmpty();
+        auto shrink = [this, guard, softTile] {
             if (!guard) {
                 return;
             }
+            QQuickWindow *const window = guard;
             std::function<void(QQuickItem *, int)> visit = [&](QQuickItem *node, int depth) {
                 // (inside an applet only: the same asset, laid by the panel itself near the root, is its keyboard focus
                 // indicator, which keeps its size)
-                if (depth > 3 && node->property("imagePath").toString().endsWith(QLatin1String("widgets/tabbar")) && !node->property("_breeze_ng_shrunk").toBool()) {
+                const bool tab = depth > 3 && node->property("imagePath").toString().endsWith(QLatin1String("widgets/tabbar")) && !node->property("_breeze_ng_shrunk").toBool();
+                if (tab && softTile) {
+                    // the soft tile of the active program (make-plasma-style.py, widgets/panel-chosen): in its picture a
+                    // band of 11 px beside it, which the tray's highlight reaches past the icon's cell by itself; an
+                    // applet's own is as long as the applet, and is let past its ends by as much
+                    node->setProperty("_breeze_ng_shrunk", true);
+                    QQmlProperty(node, QStringLiteral("imagePath")).write(QStringLiteral("widgets/panel-chosen"));
+                    const bool across = window->height() > window->width();
+                    QQmlProperty start(node, across ? QStringLiteral("anchors.topMargin") : QStringLiteral("anchors.leftMargin"));
+                    QQmlProperty end(node, across ? QStringLiteral("anchors.bottomMargin") : QStringLiteral("anchors.rightMargin"));
+                    if (node->property("containerMargins").isValid() && node->metaObject()->indexOfProperty("highlightedItem") < 0) {
+                        start.write(-11);
+                        end.write(-11);
+                    }
+                } else if (tab) {
                     node->setProperty("_breeze_ng_shrunk", true);
                     node->setTransformOrigin(QQuickItem::Center);
                     node->setScale(0.78);
@@ -4295,7 +4743,12 @@ private:
                         right.write(right.read().toReal() - 8);
                     }
                 }
-                if (depth < 30) {
+                if (node->property("isMask").isValid() && node->property("source").isValid() && node->property("active").isValid()
+                    && !node->findChild<QObject *>(QStringLiteral("breeze-ng-panel-glyph"), Qt::FindDirectChildrenOnly)) {
+                    new PanelAppletIcon(node, &m_look, m_notifier);
+                }
+                // (not into a task: its icon is PanelGlyph's)
+                if (depth < 30 && !node->property("audioStreams").isValid()) {
                     const auto children = node->childItems();
                     for (QQuickItem *child : children) {
                         visit(child, depth + 1);
@@ -4681,6 +5134,10 @@ private:
                         itemWindow->setProperty("_breeze_ng_clear", true);
                         itemWindow->setColor(Qt::transparent);
                     }
+                    if (look.aurora && itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow")) {
+                        GlassUnder::on(itemWindow, m_notifier);
+                        greyView(guard, item);
+                    }
                     // the text shadow, in any window the item is shown in: a Qt Quick window, or the one a view inside
                     // a window of widgets (System Settings) is drawn in offscreen
                     if (itemWindow) {
@@ -4890,6 +5347,8 @@ private:
                 guard->setProperty("_breeze_ng_glass", veil ? 5 : 6);
                 cardShadow(owner);
                 messageGlass(owner);
+                navigationTab(owner);
+                subtitleInk(owner);
                 return;
             }
             const bool view = guard->colorSet() == PlatformTheme::View && !window;
@@ -4935,6 +5394,8 @@ private:
             }
             cardShadow(owner);
             messageGlass(owner);
+            navigationTab(owner);
+            subtitleInk(owner);
             // the window this item is shown in: its glass is set up here too, when the window's own theme came
             // first in a way that missed it (the Welcome Center was seen with a plain white window: QQuickWindow's
             // own default colour, no sheet and no lights, under a title bar that had them)
@@ -5042,16 +5503,82 @@ private:
         QTimer::singleShot(300, card, fade);
     }
 
+    // The second line of Kirigami's rows (TitleSubtitle) is the text's colour mixed with a quarter of the background's.
+    // Ours is see-through, and its opacity was mixed in as well: faded twice, thin on a dark scheme
+    static void subtitleInk(QObject *owner)
+    {
+        auto row = qobject_cast<QQuickItem *>(owner);
+        if (!row || qstrncmp(row->metaObject()->className(), "TitleSubtitle", 13) != 0 || row->property("_breeze_ng_subtitle").toBool()) {
+            return;
+        }
+        const int index = row->metaObject()->indexOfProperty("subtitleColor");
+        const QMetaMethod changed = index >= 0 ? row->metaObject()->property(index).notifySignal() : QMetaMethod();
+        if (!changed.isValid()) {
+            return;
+        }
+        row->setProperty("_breeze_ng_subtitle", true);
+        auto apply = [row] {
+            const QColor mixed = row->property("subtitleColor").value<QColor>();
+            if (mixed.alpha() < 128 || mixed.alpha() == 255 || QGuiApplication::palette().color(QPalette::Window).lightnessF() >= 0.5) {
+                return;
+            }
+            const auto children = row->childItems();
+            for (QQuickItem *child : children) {
+                if (child->inherits("QQuickText") && child->property("color").value<QColor>().rgba() == mixed.rgba()) {
+                    child->setProperty("color", QColor(mixed.red(), mixed.green(), mixed.blue())); // (Kirigami's binding stays)
+                }
+            }
+        };
+        auto relay = new Relay(row, apply);
+        // (queued: the text takes the new colour by a binding of its own)
+        QObject::connect(row, changed, relay, relay->metaObject()->method(relay->metaObject()->indexOfSlot("fire()")), Qt::QueuedConnection);
+        QTimer::singleShot(0, row, apply);
+    }
+
+    // The chosen tab of Kirigami's navigation bar ("Focus" in Window Behavior) is a square block with an outline: round,
+    // as the version in ng/native/kirigami-controls, which no package installs, and with no outline
+    static void navigationTab(QObject *owner)
+    {
+        auto ground = qobject_cast<QQuickItem *>(owner);
+        QObject *tab = ground;
+        for (int depth = 0; tab && depth < 3 && qstrncmp(tab->metaObject()->className(), "NavigationTabButton", 19) != 0; ++depth) {
+            tab = tab->parent();
+        }
+        if (!tab || tab == ground || tab->property("background").value<QObject *>() != ground) {
+            return;
+        }
+        const auto children = ground->childItems();
+        for (QQuickItem *child : children) {
+            if (child->inherits("QQuickRectangle")) {
+                child->setProperty("radius", 12.0);
+                // (the button's own; the other is the ring of the keyboard's focus, 3 px)
+                if (auto *border = child->property("border").value<QObject *>(); border && border->property("width").toReal() <= 1.0) {
+                    border->setProperty("width", 0);
+                }
+            }
+        }
+    }
+
     // Kirigami's inline message (the coloured strip: "codec not found", "restart needed") draws a block of its
     // kind's colour and, over it, the page's background to leave only a border: with a see-through background the
     // whole block shows, solid. Thin the block out instead: a sheet of glass tinted with the colour of its kind.
+    // (by its superclasses too: System Settings puts the message of a page in a type derived from it)
+    static bool isMessage(const QObject *object)
+    {
+        for (const QMetaObject *type = object->metaObject(); type; type = type->superClass()) {
+            if (qstrncmp(type->className(), "InlineMessage", 13) == 0) { // (asked for every item: no copies of the names)
+                return true;
+            }
+        }
+        return false;
+    }
     static void messageGlass(QObject *owner)
     {
         QObject *message = owner;
-        for (int depth = 0; message && depth < 4 && !QByteArray(message->metaObject()->className()).startsWith("InlineMessage"); ++depth) {
+        for (int depth = 0; message && depth < 4 && !isMessage(message); ++depth) {
             message = message->parent();
         }
-        if (!message || !QByteArray(message->metaObject()->className()).startsWith("InlineMessage") || message->property("_breeze_ng_glass").toBool()) {
+        if (!message || !isMessage(message) || message->property("_breeze_ng_glass").toBool()) {
             return;
         }
         QPointer<QObject> guard(message);
