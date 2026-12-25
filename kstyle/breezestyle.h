@@ -180,6 +180,7 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
     bool eventFilterDialogButtonBox(QDialogButtonBox *, QEvent *);
+    void ngFillSettingsPage(QWidget *foot);
     void ngInsetPageDialog(QWidget *);
     bool ngDrawnByThis(const QWidget *widget) const;
 

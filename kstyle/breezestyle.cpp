@@ -949,6 +949,7 @@ void Style::polish(QWidget *widget)
         widget->setAttribute(Qt::WA_StyledBackground);
     } else if (qobject_cast<QDialogButtonBox *>(widget)) {
         addEventFilter(widget);
+        ngFillSettingsPage(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
         if (widget->inherits("KPageDialog")) {
@@ -1738,6 +1739,12 @@ void Style::unpolish(QWidget *widget)
     if (widget->property("_breeze_ng_unfilled").toBool()) {
         widget->setAutoFillBackground(true);
         widget->setProperty("_breeze_ng_unfilled", QVariant());
+    }
+    if (widget->property("_breeze_ng_page_filled").toBool()) {
+        if (widget->parentWidget()) {
+            widget->parentWidget()->setAutoFillBackground(false);
+        }
+        widget->setProperty("_breeze_ng_page_filled", QVariant());
     }
     if (widget->property("_breeze_ng_veil").toBool()) {
         if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->viewport() && !scrollArea->viewport()->property("_breeze_ng_unfilled").isValid()) {
@@ -3323,8 +3330,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             }
         }
         if (event->type() == QEvent::Paint && widget->property("_breeze_ng_glass").toBool()) {
-            // DestinationOver: the sheet goes under whatever a child may already have painted in this pass,
-            // and fills what is still transparent; it never dims the children.
             QPainter painter(widget);
             painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
             if (_helper->isAurora()) {
@@ -3338,7 +3343,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 _helper->cutCorners(&painter, widget);
                 return false;
             }
-            painter.setCompositionMode(QPainter::CompositionMode_DestinationOver);
+            // (Glass too: laid under what was there, the sheet piled up at every repaint, and the controls, cleared to one
+            // sheet, stood on paler squares)
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
             painter.fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
             return false;
         }
@@ -3424,8 +3431,23 @@ void Style::ngInsetPageDialog(QWidget *dialog)
 }
 
 //____________________________________________________________________________
+// Breeze NG Glass: System Settings (whose foot asks for its line, forceFrame) shows its Qt Quick pages solid: its pages
+// of widgets and the foot solid too, or they were see-through beside the rest of the window
+void Style::ngFillSettingsPage(QWidget *foot)
+{
+    QWidget *page = foot->parentWidget();
+    if (page && _helper->isGlass() && !_helper->isAurora() && foot->property(PropertyNames::forceFrame).toBool() && !page->isWindow() && !page->autoFillBackground()) {
+        page->setAutoFillBackground(true);
+        foot->setProperty("_breeze_ng_page_filled", true);
+    }
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterDialogButtonBox(QDialogButtonBox *widget, QEvent *event)
 {
+    if (event->type() == QEvent::DynamicPropertyChange) {
+        ngFillSettingsPage(widget); // (System Settings asks for the line after the foot was polished)
+    }
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
         auto paintEvent = static_cast<QPaintEvent *>(event);
@@ -3447,8 +3469,11 @@ bool Style::eventFilterDialogButtonBox(QDialogButtonBox *widget, QEvent *event)
 //____________________________________________________________________________
 bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
 {
-    if (event->type() == QEvent::Paint && _helper->isAurora() && widget->window()->property("_breeze_ng_glass").toBool()) {
-        return false; // Aurora: the header of a settings dialog is the window's glass, like the rest (no band, no line)
+    if (event->type() == QEvent::Paint && (_helper->isAurora() || (_helper->isGlass() && widget->objectName() == QLatin1String("KPageView::TitleWidget")))
+        && widget->window()->property("_breeze_ng_glass").toBool()) {
+        // Aurora: the header of a settings dialog is the window's glass, like the rest (no band, no line). Glass: over the
+        // page only, the search is on the solid list of pages
+        return false;
     }
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
