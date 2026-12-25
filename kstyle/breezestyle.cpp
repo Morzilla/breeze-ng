@@ -14,6 +14,7 @@
 #include "breezemdiwindowshadow.h"
 #include "breezemetrics.h"
 #include "breezemnemonics.h"
+#include "breezeownglass.h"
 #include "breezepropertynames.h"
 #include "breezeshadowhelper.h"
 #include "breezesplitterproxy.h"
@@ -389,6 +390,9 @@ Style::Style()
     , _animations(std::make_unique<Animations>())
     , _mnemonics(std::make_unique<Mnemonics>())
     , _blurHelper(std::make_unique<BlurHelper>(_helper))
+    , _ownGlass(std::make_unique<OwnGlass>([helper = _helper](const QWidget *window) {
+        return helper->windowActive(window);
+    }))
     , _windowManager(std::make_unique<WindowManager>())
     , _frameShadowFactory(std::make_unique<FrameShadowFactory>())
     , _mdiWindowShadowFactory(std::make_unique<MdiWindowShadowFactory>())
@@ -716,7 +720,11 @@ void Style::polish(QWidget *widget)
     // Breeze NG Aurora: a Qt Quick view inside a window (System Settings, Info Centre: their pages are Kirigami) is an
     // opaque block of the scheme's colours. Let the window's glass show through it, see ngGlassQuick()
     if (_helper->isAurora() && widget->inherits("QQuickWidget") && !qEnvironmentVariableIsSet("BREEZE_NG_NO_QUICK")) {
-        widget->setAttribute(Qt::WA_AlwaysStackOnTop);
+        // (with the system's Qt the view is taken off the top again once the Kirigami plugin has it paint its own piece of
+        // the glass, see OwnGlass; the style may polish it once more after that)
+        if (_ownGlass->polish(widget)) {
+            widget->setAttribute(Qt::WA_AlwaysStackOnTop);
+        }
         widget->setAttribute(Qt::WA_TranslucentBackground);
         addEventFilter(widget);
         ngScheduleGlassQuick(true);
@@ -1328,6 +1336,7 @@ void Style::ngGlassQuick()
             view->parentWidget()->setProperty("_breeze_ng_side_card_host", true);
             addEventFilter(view->parentWidget());
             view->parentWidget()->update();
+            _ownGlass->changed(view);
         }
         if (debug && view) {
             for (const QWidget *w = view; w; w = w->parentWidget()) {
@@ -1716,6 +1725,7 @@ void Style::unpolish(QWidget *widget)
     _windowManager->unregisterWidget(widget);
     _splitterFactory->unregisterWidget(widget);
     _blurHelper->unregisterWidget(widget);
+    _ownGlass->unpolish(widget);
     _toolsAreaManager->unregisterWidget(widget);
 
     if (widget->property("_breeze_ng_calendar_palette").isValid()) {
@@ -12572,6 +12582,16 @@ void Breeze::Style::ngQuickCardsChanged(QObject *window)
         }
         host->update(view->geometry());
     }
+}
+
+QImage Breeze::Style::ngGlassUnder(QObject *window)
+{
+    return _helper->isAurora() ? _ownGlass->picture(window) : QImage();
+}
+
+void Breeze::Style::ngGlassUnderRefuse(QObject *window)
+{
+    _ownGlass->refuse(window);
 }
 
 void Breeze::Style::ngPaintCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const

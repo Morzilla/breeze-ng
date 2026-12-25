@@ -60,6 +60,8 @@
 #include <QQuickItem>
 #include <QStandardPaths>
 #include <QQuickPaintedItem>
+#include <QSGImageNode>
+#include <QSGRendererInterface>
 #include <atomic>
 #include <QQuickWindow>
 #include <QRadialGradient>
@@ -274,6 +276,7 @@ void titleOnly(PlatformTheme *theme, int accentText, const QColor &secondLight)
 }
 
 bool qtGlassFixed(); // (below: Breeze NG's Qt Gui with the glass blending fixed)
+bool glassRight(const QQuickWindow *window); // (below: what this view paints see-through comes out as it should)
 
 void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
 {
@@ -338,8 +341,8 @@ void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
     // colour had 16 % more ink there than in Discover's own window (measured on a screenshot, 2026-12-03: 257 against
     // 221), and read as bold beside it. The dark text of a light scheme is that much lighter there.
     qreal lightness = text.lightnessF();
-    // (not with Breeze NG's Qt Gui, qtGlassFixed: the heaviness was the view's opacity added to the window's)
-    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow") && !qtGlassFixed()) {
+    // (not where the glass is right, glassRight: the heaviness was the view's opacity added to the window's)
+    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(item->window())) {
         lightness += (1.0 - lightness) * 0.16;
     }
     // (for a comparison: the tinted text's lightness set outright, BREEZE_NG_TEXT_LIGHTNESS=0.17)
@@ -1161,6 +1164,148 @@ bool qtGlassFixed()
     return fixed;
 }
 
+// told when Breeze NG's settings change (the titles' option): the themes already handed out lay their colours again
+class LookNotifier : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+Q_SIGNALS:
+    void changed();
+};
+
+// Whether what a view inside a window of widgets paints see-through comes out right on screen: with Breeze NG's Qt Gui,
+// or because the view paints its own piece of the window's glass (GlassUnder)
+bool glassRight(const QQuickWindow *window)
+{
+    return qtGlassFixed() || (window && window->property("_breeze_ng_glass_right").toBool());
+}
+
+// With the system's Qt Gui: the bottom of a view inside a window of widgets, the very piece of glass that the widgets
+// would have painted under it. The opacity of a view is added to that of the window under it, not blended over it; with
+// nothing under it there is nothing to add to, and all the view paints comes out as it should. The widget style makes the
+// picture, takes the view off the top of the window, and asks for a new picture when something under it changes (OwnGlass
+// in kstyle/breezeownglass.h, through Style::ngGlassUnder).
+// Only with OpenGL: drawn in software the view is blended right already; with Vulkan (chosen by hand) the widgets of
+// such a window come out too dark with any Qt, and right views would show beside them, so all stays as it was.
+// BREEZE_NG_NO_OWN_GLASS=1 leaves everything as it was before, for a comparison
+class GlassUnder : public QQuickItem
+{
+    Q_OBJECT
+public:
+    static void on(QQuickWindow *window, LookNotifier *notifier)
+    {
+        static const bool off = qEnvironmentVariableIsSet("BREEZE_NG_NO_OWN_GLASS");
+        if (off || qtGlassFixed() || window->property("_breeze_ng_glass_asked").toBool()) {
+            return;
+        }
+        const QObject *style = widgetStyle();
+        if (!style) {
+            return;
+        }
+        window->setProperty("_breeze_ng_glass_asked", true);
+        if (style->metaObject()->indexOfMethod("ngGlassUnder(QObject*)") < 0) {
+            return; // (a widget style older than this plugin, in the middle of an update)
+        }
+        const auto api = window->rendererInterface()->graphicsApi();
+        if (api == QSGRendererInterface::Software) {
+            window->setProperty("_breeze_ng_glass_right", true);
+        } else if (api == QSGRendererInterface::OpenGL) {
+            // (taken for granted until the style says no, which it can only say once the view is shown: the colours of the
+            // text are chosen before)
+            window->setProperty("_breeze_ng_glass_right", true);
+            window->setProperty("_breeze_ng_glass_item", QVariant::fromValue(QPointer<QObject>(new GlassUnder(window, notifier))));
+        }
+    }
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
+    {
+        QElapsedTimer clock;
+        clock.start();
+        QImage under;
+        if (QObject *style = widgetStyle()) {
+            // (a program that paints under the scene itself, a video player's picture: the glass would lie over it)
+            if (paintedUnder()) {
+                QMetaObject::invokeMethod(style, "ngGlassUnderRefuse", Qt::DirectConnection, Q_ARG(QObject *, window()));
+            } else {
+                QMetaObject::invokeMethod(style, "ngGlassUnder", Qt::DirectConnection, Q_RETURN_ARG(QImage, under), Q_ARG(QObject *, window()));
+            }
+        }
+        if (const bool right = window()->property("_breeze_ng_glass_right").toBool(); right != m_right) {
+            // the cards, the rows and the text go by it
+            m_right = right;
+            QMetaObject::invokeMethod(m_notifier, &LookNotifier::changed, Qt::QueuedConnection);
+        }
+        if (under.isNull()) {
+            delete old;
+            m_shown = 0;
+            return nullptr;
+        }
+        auto *node = static_cast<QSGImageNode *>(old);
+        const qreal painted = clock.nsecsElapsed() / 1e6;
+        // (the same picture again: asked for in case, nothing to send to the graphics card)
+        const size_t mark = qHashMulti(0, qHashBits(under.constBits(), under.sizeInBytes()), under.width(), under.offset().x(), under.offset().y(), under.devicePixelRatio());
+        const bool same = node && mark == m_shown;
+        if (!same) {
+            m_shown = mark;
+            if (!node) {
+                node = window()->createImageNode();
+                node->setOwnsTexture(true);
+                node->setFiltering(QSGTexture::Nearest);
+            }
+            node->setTexture(window()->createTextureFromImage(under, QQuickWindow::TextureHasAlphaChannel));
+            node->setRect(QRectF(QPointF(under.offset()), QSizeF(under.size()) / under.devicePixelRatio()));
+            node->setSourceRect(QRectF(QPointF(), QSizeF(under.size())));
+        }
+        static const bool debug = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_GLASSUNDER");
+        if (debug) {
+            qWarning("breeze-ng glass under: %s %dx%d, painted in %.2f ms, all %.2f ms", same ? "same" : "new", under.width(), under.height(), painted, clock.nsecsElapsed() / 1e6);
+        }
+        return node;
+    }
+
+private:
+    GlassUnder(QQuickWindow *window, LookNotifier *notifier)
+        : QQuickItem(window->contentItem())
+        , m_notifier(notifier)
+    {
+        setObjectName(QStringLiteral("breeze-ng-glass-under"));
+        setFlag(ItemHasContents);
+        setZ(-1e9);
+        auto fit = [this, window] {
+            setSize(QSizeF(window->width(), window->height()));
+            update();
+        };
+        connect(window, &QWindow::widthChanged, this, fit);
+        connect(window, &QWindow::heightChanged, this, fit);
+        fit();
+    }
+
+    static QObject *widgetStyle()
+    {
+        return QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+    }
+
+    bool paintedUnder() const
+    {
+        // (QObject::isSignalConnected is protected: reached through a class that may name it)
+        struct Open : public QObject {
+            static auto connected()
+            {
+                return &Open::isSignalConnected;
+            }
+        };
+        const QObject *shown = window();
+        return (shown->*Open::connected())(QMetaMethod::fromSignal(&QQuickWindow::beforeRendering))
+            || (shown->*Open::connected())(QMetaMethod::fromSignal(&QQuickWindow::beforeRenderPassRecording));
+    }
+
+    LookNotifier *m_notifier;
+    size_t m_shown = 0;
+    bool m_right = true;
+};
+
 class KcmCard : public QQuickPaintedItem
 {
 public:
@@ -1173,6 +1318,7 @@ public:
         setAntialiasing(true);
         setObjectName(QStringLiteral("breeze-ng-kcm-card"));
         QObject::connect(notifier, SIGNAL(changed()), this, SLOT(update()));
+        connect(static_cast<LookNotifier *>(notifier), &LookNotifier::changed, this, &KcmCard::schedule); // (who paints it may have changed, see glassRight)
         // (the card is the host's rectangle less the margins: a negative one makes it reach out of the host. With
         // margins that reach out, a form's: what its rows lay past its width too, Animations' buttons beside the
         // selects stood out of the card)
@@ -1326,7 +1472,7 @@ public:
         // a view inside a window of widgets (System Settings): its see-through paint is added to the window's glass,
         // not laid over it, and a card turned a solid grey there (his screenshot, 2026-12-21). The widget style paints
         // it under the view instead, on the glass itself (published(), Style::ngQuickCardsChanged)
-        if (window() && window()->inherits("QQuickWidgetOffscreenWindow") && !qtGlassFixed()) {
+        if (window() && window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(window())) {
             return;
         }
         QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
@@ -1368,13 +1514,13 @@ private:
     // style is told when they change
     static void publish(QQuickWindow *window)
     {
-                // (with Breeze NG's Qt Gui, qtGlassFixed: the cards are painted by Qt Quick itself, nothing to publish)
-        if (!window->inherits("QQuickWidgetOffscreenWindow") || qtGlassFixed()) {
+        // (where the glass is right, glassRight: the cards are painted by Qt Quick itself, nothing to publish)
+        if (!window->inherits("QQuickWidgetOffscreenWindow") || (glassRight(window) && !window->property("_breeze_ng_quick_cards").isValid())) {
             return;
         }
         QList<QPair<QRectF, QRectF>> found; // (the whole card, the part of it shown)
         for (KcmCard *card : std::as_const(cards())) {
-            if (card->window() != window || !card->isVisible() || !card->parentItem() || !card->parentItem()->isVisible()) {
+            if (glassRight(window) || card->window() != window || !card->isVisible() || !card->parentItem() || !card->parentItem()->isVisible()) {
                 continue;
             }
             QRectF rect = card->mapRectToScene(QRectF(0, 0, card->width(), card->height()));
@@ -2272,8 +2418,12 @@ void sideRowAir(QObject *owner, QObject *notifier)
             }
             // (a row of a sidebar drawn inside a window of widgets: told to the widget style, which paints its
             // selection otherwise there. See Style::drawPanelItemViewItemPrimitive)
-            if (side && node->inherits("QQuickItemDelegate") && !node->property("_breeze_ng_in_widgets").isValid()) {
-                node->setProperty("_breeze_ng_in_widgets", node->window() && node->window()->inherits("QQuickWidgetOffscreenWindow"));
+            // (and only where that selection's opacity would be added to the window's, see glassRight)
+            if (side && node->inherits("QQuickItemDelegate")) {
+                const bool added = node->window() && node->window()->inherits("QQuickWidgetOffscreenWindow") && !glassRight(node->window());
+                if (const QVariant before = node->property("_breeze_ng_in_widgets"); !before.isValid() || before.toBool() != added) {
+                    node->setProperty("_breeze_ng_in_widgets", added);
+                }
             }
             if (node->inherits("QQuickItemDelegate") && (side || drawerRow(node)) && (!node->property("_breeze_ng_air").toBool() || node->property("leftInset").toReal() != node->property("_breeze_ng_air_at").toReal()
                                                            || node->property("topInset").toReal() != 1.0 || node->property("bottomInset").toReal() != 1.0)) {
@@ -3278,16 +3428,6 @@ private:
     bool m_broken = false;
     int m_looks = 0;
     bool m_told = false;
-};
-
-// told when Breeze NG's settings change (the titles' option): the themes already handed out lay their colours again
-class LookNotifier : public QObject
-{
-    Q_OBJECT
-public:
-    using QObject::QObject;
-Q_SIGNALS:
-    void changed();
 };
 
 // The sizes of the settings (SliderStyle) for Plasma's own sliders and switches: the Plasma style has a picture for each
@@ -4935,6 +5075,9 @@ private:
                     if (itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow") && !itemWindow->property("_breeze_ng_clear").toBool()) {
                         itemWindow->setProperty("_breeze_ng_clear", true);
                         itemWindow->setColor(Qt::transparent);
+                    }
+                    if (look.aurora && itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow")) {
+                        GlassUnder::on(itemWindow, m_notifier);
                     }
                     // the text shadow, in any window the item is shown in: a Qt Quick window, or the one a view inside
                     // a window of widgets (System Settings) is drawn in offscreen
