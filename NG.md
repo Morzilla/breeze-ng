@@ -230,7 +230,8 @@ Italian, like the session).
 ## Everything at once
 
 [`ng/install-desktop.sh`](ng/install-desktop.sh) installs the whole desktop this style belongs to: [Dolphin NG](https://github.com/Morzilla/dolphin-ng),
-Breeze NG, the [NeoLine icons](https://github.com/Morzilla/neoline-icons), the [NG file dialog](https://github.com/Morzilla/dialog-ng), [Recent Files](https://github.com/Morzilla/ng-recent) and [KWin NG](https://github.com/Morzilla/kwin-ng), dependencies included. It asks what to
+Breeze NG, the [NeoLine icons](https://github.com/Morzilla/neoline-icons), the [NG file dialog](https://github.com/Morzilla/dialog-ng), [Recent Files](https://github.com/Morzilla/ng-recent), [KWin NG](https://github.com/Morzilla/kwin-ng),
+[Settings NG](https://github.com/Morzilla/settings-ng), [System Monitor NG](https://github.com/Morzilla/system-monitor-ng) and [Menu NG](https://github.com/Morzilla/menu-ng), dependencies included. It asks what to
 install and whether to switch the desktop to it; `--yes` runs it without questions, `--help` lists the options,
 `--licence` prints the notices (the installer is MIT; Breeze NG and Dolphin NG stay GPL).
 
@@ -270,6 +271,10 @@ asked. With nothing ticked there is no going on.
 | **Dialog NG** | The Open/Save window of every KDE application ([repository](https://github.com/Morzilla/dialog-ng)); builds one KIO library | `~/.local/dialog-ng` | yes |
 | **Recent Files** | What happened to your files, and with which application, shown by Dolphin NG and Dialog NG ([repository](https://github.com/Morzilla/ng-recent)) | `~/.local/ng-recent` | yes |
 | **KWin NG** | Two effects of KWin's: NG Launch, a starting program shows the shape of its window at once, and NG Title Tone, title bars continue the window ([repository](https://github.com/Morzilla/kwin-ng)). Wayland sessions only: elsewhere the tile is off | `~/.local/kwin-ng`, and one file in `~/.config/plasma-workspace/env` | yes |
+| **Settings NG** | System Settings reorganised: nine categories, a home page and redrawn pages ([repository](https://github.com/Morzilla/settings-ng)). Plasma 6.8 or later: elsewhere the tile is off | `~/.local/settings-ng`, beside System Settings | yes |
+| **System Monitor NG** | What is using the computer, app by app; close it or slow it down ([repository](https://github.com/Morzilla/system-monitor-ng)). Not the system's own processes: [why](#settings-ng-and-system-monitor-ng) | `~/.local/system-monitor-ng`, beside KDE's System Monitor | yes |
+| **Menu NG** | An application menu for the panel: pinned programs, last files, plain groups, one search ([repository](https://github.com/Morzilla/menu-ng)). KDE Frameworks 6.33 or later: elsewhere the tile is off | `~/.local/menu-ng`, beside KDE's application menu | yes |
+| **Corrected Qt** | Your distribution's own Qt with two corrections for see-through windows: [what and how](#the-corrected-qt). Qt 6.10 to 6.12 | `~/.local/qt-ng` | no |
 | **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
 | **Blur** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), the KWin effect the screenshots rely on. A third-party project | system-wide | no (recommended) |
 | **Transcription** | Speech to text, offline, for Dolphin NG's "Transcribe": [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a 550 MB speech model. Third-party projects | `~/.local/src`, `~/.local/share/ng-transcribe` | no |
@@ -294,9 +299,9 @@ every detail can be changed later from the settings. The desktop is switched to 
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
 
-To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `fsevents`, `transcribe`; `launch`, the name of the part `kwin` until December 2026, is still understood).
+To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `settings`, `monitor`, `menu`, `qt`, `fsevents`, `transcribe`; `launch`, the name of the part `kwin` until December 2026, is still understood).
 It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, Recent Files, KWin NG's
-effects, sources and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
+effects, Settings NG, System Monitor NG, Menu NG, the corrected Qt, sources and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
 root, with its journal. The two KWin effects are system files: it prints the command that removes them.
 
 Tested from a fresh install, as a normal user with sudo, in November 2026, with the parts it picked by default then
@@ -316,6 +321,50 @@ which leaves them out when KWin is no longer the version they were built for: af
 installer again with `--only kwin`. Installing it takes the first NG Launch away. Tried on Fedora 45 with KWin
 6.8.4: `--only kwin` builds, installs and enables both; the session had not been restarted with them when this was
 written.
+
+#### Settings NG and System Monitor NG
+
+Both are programs of their own in the menu, beside KDE's, which stay as they are; each is in a folder of its own
+(`~/.local/settings-ng`, `~/.local/system-monitor-ng`) and adds its launcher to `~/.local/share/applications`.
+
+**Settings NG** needs Plasma 6.8, Qt 6.11 and KDE Frameworks 6.30 or later: on an older system it is left out, and the
+installer says so. The history of the settings that change is a small service of your session, off until you switch it on
+in its page *Check-up*; uninstalling stops it and takes it away, and keeps the history itself, in
+`~/.local/state/ng-settings`.
+
+**System Monitor NG** shows the system's own processes, but installed this way it has no *Administrator* button to
+manage them. That takes a small helper that runs as root, and in your home folder any program you run could change it
+and wait for the next time you type the password. So the installer leaves it out. To have it, install the monitor in a
+folder that belongs to root, as its [README](https://github.com/Morzilla/system-monitor-ng#building) says.
+
+#### Menu NG
+
+From the next login: right click on the application menu in the panel > *Show Alternatives* > *Menu NG*. KDE's own menu
+stays installed and comes back the same way. The installer does not touch the panel, neither to put it there nor to
+take it away: before uninstalling it, choose *Application Launcher* again.
+
+#### The corrected Qt
+
+With Glass and Aurora Glass a window that mixes ordinary controls with Qt Quick pages (System Settings is one) can come
+out grey instead of see-through, and a window that turns to glass after it was made can show old content behind it on
+Wayland. Both are in Qt, and two small patches ([ng/qt](ng/qt)) put them right. The rest of the desktop works without.
+
+[`ng/qt-ng`](ng/qt-ng) builds only the two libraries concerned, Qt Gui and the Wayland client, from the source package
+of the very Qt that is installed (from Qt's own release of that version where the package cannot be had: `status` says
+which) and with the same features; compares them with the system's (name, symbols, features), tries
+them with a small program, and only then puts them in `~/.local/qt-ng`. It takes a quarter of an hour or more and 3 GB
+while it builds. The session loads them from the next login, and
+
+- only while the installed Qt is the one they were built for: after an update of Qt the system's is used again, until you
+  run the installer once more;
+- a login that does not stay up for a minute and a half with them switches them off by itself, and says so;
+- by hand: `~/.local/qt-ng/qt-ng off`, `on`, `status`, `remove`; from a text console too (Ctrl+Alt+F3).
+
+One limit: the session's libraries come before those a program brings with it. A program with a Qt 6 of its own (some
+downloaded from their maker's site, some in Python) may not start while the correction is on: start it with
+`env -u LD_LIBRARY_PATH program`, or switch the correction off.
+
+It is new, tried on a few machines, and off until you tick it.
 
 For every user of the computer instead of only yourself, there is a third script. It builds as you and copies into
 the system with sudo: the style and Dolphin NG under `/opt/ng`, icons, colour scheme and global themes under
@@ -399,7 +448,8 @@ Every file states its own in an SPDX header, and the full texts are in [`LICENSE
 | The installers ([`ng/install-gui.sh`](ng/install-gui.sh), [`install-gui.py`](ng/install-gui.py), [`install-desktop.sh`](ng/install-desktop.sh), [`install-system.sh`](ng/install-system.sh)) | MIT |
 
 The installers build other projects, each under its own licence: Dolphin NG (GPL-2.0-or-later, a fork of Dolphin),
-the NeoLine icons (MIT), Dialog NG (LGPL-2.0-or-later, a patch on KDE's KIO), and, only if you choose it, Better Blur DX
+the NeoLine icons (MIT), Dialog NG (LGPL-2.0-or-later, a patch on KDE's KIO), Settings NG (GPL-2.0-or-later, with files
+under LGPL-2.0-only and GPL-2.0-only, a fork of System Settings), System Monitor NG and Menu NG (GPL-2.0-or-later), and, only if you choose them, your distribution's Qt with two patches (LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only) and Better Blur DX
 (GPL-3.0, an external project not written or maintained here). `bash ~/.local/src/breeze-ng/ng/install-desktop.sh --licence`
 prints all the notices.
 

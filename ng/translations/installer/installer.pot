@@ -58,7 +58,7 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "welcome_points"
-msgid "File manager, style, icons, Open/Save window, Recent Files: each one on its own."
+msgid "File manager, style, icons, Open/Save window, settings, system monitor: each one on its own."
 msgstr ""
 
 #: ng/install-gui.py
@@ -158,12 +158,72 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "kwin_d"
-msgid "Two effects of KWin's: a starting program shows the shape of its window at once, and title bars continue the window"
+msgid "Two effects: a starting program shows its window's shape at once, title bars continue the window"
 msgstr ""
 
 #: ng/install-gui.py
 msgctxt "kwin_no"
 msgid "Wayland sessions only: not available in this one"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "settings"
+msgid "Settings NG"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "too_old"
+msgid "Needs %s or later: this system has %s"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "settings_d"
+msgid "System Settings reorganised: nine categories, a home page and redrawn pages"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "monitor"
+msgid "System Monitor NG"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "monitor_d"
+msgid "What is using the computer, app by app; close it or slow it down (not the system's own processes)"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "menu"
+msgid "Menu NG"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "menu_d"
+msgid "An application menu for the panel: pinned programs, last files, plain groups, one search"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt"
+msgid "Corrected Qt"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_d"
+msgid "Your distribution's Qt with two corrections for see-through windows. A long build"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_no"
+msgid "The corrections are made for Qt 6.10 to 6.12: this system has %s"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_no_image"
+msgid "Not available on an image-based system"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_n"
+msgid "With the glass looks some windows, the ones that mix ordinary controls with Qt Quick pages, come out grey instead of see-through, or show old content through the glass. Two small corrections to Qt put that right.\n\nThis part builds Qt's drawing library and its Wayland part again, from your distribution's own source package (from Qt's own release where that cannot be had): it takes a quarter of an hour or more, and 3 GB of disk while it works. The result stays in your home folder; the system's Qt is not touched.\n\nAfter every update of Qt the system's own is used again, until you run this installer once more. If a login does not stay up with it, it switches itself off. It is new, tried on a few machines.\n\nA program that brings a Qt 6 of its own (some downloaded from their maker's site, some in Python) may not start while this is on. Start it with: env -u LD_LIBRARY_PATH program"
 msgstr ""
 
 #: ng/install-gui.py
@@ -628,7 +688,7 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "uninstall_ask"
-msgid "Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources from your home folder, and go back to Breeze?\n\nYour settings files are kept."
+msgid "Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n\nYour settings files are kept."
 msgstr ""
 
 #: ng/install-gui.py

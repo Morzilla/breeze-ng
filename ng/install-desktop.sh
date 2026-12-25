@@ -3,25 +3,37 @@
 # Copyright (c) 2026 Morzilla
 #
 # The NG desktop installer: Dolphin NG, the Breeze NG style and window decoration, the NeoLine icons,
-# the NG file dialog, Recent Files (what happened lately to your files), and optional: the system service that
-# tells Recent Files what programs change anywhere in the home, two third-party KWin effects, and speech to text on
+# the NG file dialog, Recent Files (what happened lately to your files), KWin NG (two effects of KWin's), Settings NG
+# (System Settings reorganised, Plasma 6.8 or later), System Monitor NG (what is using the computer), Menu NG (an
+# application menu), and optional: the system service that tells Recent Files what programs change anywhere in the home,
+# the distribution's Qt with two corrections for see-through windows, a third-party KWin effect, and speech to text on
 # this computer for Dolphin NG's "Transcribe".
 #
 #   ng/install-desktop.sh                 from a clone of breeze-ng
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-desktop.sh)
 #
-# Run without options it asks what to install (everything is preselected) and whether to switch the desktop
-# to it. Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are.
+# Run without options it asks what to install (everything but the optional parts is preselected) and whether to switch
+# the desktop to it. Nothing of your distribution is replaced: its Dolphin and its Breeze stay as they are.
 #
 # Options (any of them skips the matching question):
-#   --yes                  no questions: install every part, do not switch the desktop
-#   --only LIST            parts to install, comma separated: dolphin,breeze,icons,dialog,recent,kwin,fsevents,effects,transcribe
+#   --yes                  no questions: install every part but the optional ones, do not switch the desktop
+#   --only LIST            parts to install, comma separated:
+#                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,qt,effects,transcribe
 #                          (kwin = KWin NG, two effects of KWin's: NG Launch, the pre-screen of a starting program
 #                          in place of the icon that bounces by the pointer, and NG Title Tone, the title bar
 #                          that continues the window: Wayland sessions only, in your home folder; "launch", the
 #                          part's name until 2026-12, is still understood;
-#                          recent = ng-recent, in your home folder; fsevents = ng-fsevents, a system service that
-#                          runs as root and is installed outside the home folder, under /usr/local and /etc: opt-in;
+#                          recent = ng-recent, in your home folder; settings = Settings NG, a program of its own
+#                          beside System Settings (left out where Plasma is older than 6.8), in your home folder;
+#                          monitor = System Monitor NG, a program of its own beside System Monitor, in your home
+#                          folder (without its helper for the system's own processes, which runs as root);
+#                          menu = Menu NG, a widget for the panel beside KDE's application menu (left out where KDE
+#                          Frameworks are older than 6.33), in your home folder;
+#                          qt = the distribution's own Qt with two corrections for see-through windows, built from its
+#                          source package, or from Qt's own release where that cannot be had (long: a quarter of an hour or more) and used from your home folder, only
+#                          while the installed Qt is the one it was built for: opt-in, see ng/qt-ng;
+#                          fsevents = ng-fsevents, a system service that runs as root and is installed outside the
+#                          home folder, under /usr/local and /etc: opt-in;
 #                          effects = Better Blur DX, a third-party project: see --licence;
 #                          transcribe = whisper.cpp and a 550 MB speech model, run on this computer: see --licence)
 #   --apply [soft|glass|aurora]  switch the desktop to Breeze NG (default aurora) and to the chosen icons
@@ -46,12 +58,21 @@
 #                          when it was installed, is removed too (that asks for your password).
 #
 # This script is MIT licensed (text below, in notices()). The software it builds has its own licences.
+
+# For tests, not for use: NG_SOURCES builds a part from another branch of its repository, or from a clone on this
+# computer (its last commit: what is not committed is not built, and the clone is only read). By the repository's name,
+# comma separated:
+#   NG_SOURCES="settings-ng=session-page,system-monitor-ng=/path/to/a/clone" ng/install-desktop.sh --only settings,monitor
 set -euo pipefail
 
 SRC="$HOME/.local/src" UNINSTALL=0 DEPS=1 APPLY="" APPLY_SET=0 ICONS="NeoLine-White" ICON_THEMES="" ICON_ACCENT=0 ONLY="" YES=0 PRESET="" DEPS_ONLY=0 SETUP=0
 # as root (pkexec from the graphical installer) there is nothing to elevate
 SUDO="sudo"; [ "$(id -u)" = 0 ] && SUDO=""
 JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 4) + 1) / 2 ))}"
+
+# The parts, by the names --only takes. A new one goes here and, at the same place, in NAMES, NOTES and PICK below
+KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu qt effects transcribe)
+KEYS_TEXT=$(printf '%s, ' "${KEYS[@]}"); KEYS_TEXT="${KEYS_TEXT%, }"
 
 # ---- colours, only on a terminal
 if [ -t 1 ]; then
@@ -72,11 +93,19 @@ NOTICES
   NeoLine icons                 MIT License, Copyright (c) 2026 Morzilla
   Dolphin NG                    GPL-2.0-or-later: a fork of Dolphin, Copyright (c) the KDE community
   Breeze NG                     GPL-2.0-or-later: a fork of Breeze, Copyright (c) the KDE community
+  Settings NG                   GPL-2.0-or-later, with files under LGPL-2.0-only and GPL-2.0-only: a fork of
+                                System Settings, Copyright (c) the KDE community
+  System Monitor NG             GPL-2.0-or-later, Copyright (c) 2026 Morzilla; it reads the figures with KDE's
+                                library libksysguard
+  Menu NG                       GPL-2.0-or-later, Copyright (c) 2026 Morzilla
+  Qt (the optional part "qt")   LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only, Copyright (c) The Qt Company Ltd. and
+                                others: your distribution's sources (Qt's own release where they cannot be had),
+                                built on this computer with the two patches in ng/qt; not affiliated with The Qt Company
 
-  Dolphin NG and Breeze NG are derivative works of KDE software. They stay under the GNU General Public
+  Dolphin NG, Breeze NG and Settings NG are derivative works of KDE software. They stay under the GNU General Public
   License and cannot be relicensed: their sources, with the full licence texts, are in the repositories this
   script downloads. They are independent forks, not affiliated with or endorsed by KDE e.V.; "KDE", "Plasma",
-  "Dolphin" and "Breeze" are names and trademarks of their respective owners.
+  "Dolphin", "Breeze" and "System Settings" are names and trademarks of their respective owners.
 
   The quick actions of Dolphin NG call programs that must be installed separately and have their own licences
   (ImageMagick, FFmpeg, Poppler, Ark, bsdtar). Package repositories of some distributions ship FFmpeg builds
@@ -178,7 +207,7 @@ while [ $# -gt 0 ]; do
         --jobs) JOBS="$2"; shift ;;
         --licence|--license) notices; exit 0 ;;
         --uninstall) UNINSTALL=1 ;;
-        -h|--help) sed -n '5,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) awk 'NR < 5 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die "unknown option: $1 (see --help)" ;;
     esac
     shift
@@ -262,6 +291,26 @@ as_root() {
 
 # ---- uninstall: everything the parts put in the home folder, and the desktop back to Breeze
 # With --only LIST the uninstall takes away those parts alone (--uninstall --only kwin); without it, everything.
+# The service that keeps the history of the settings (Settings NG): off until its page switches it on, which makes a link
+# to the unit in our prefix. Only that link is acted on: the unit of a package of Settings NG is the package's.
+history_service() { # restart (after an update, where it runs) | remove
+    local units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" unit=ng-settings-history.service link ours=()
+    for link in "$units/$unit" "$units"/*.wants/"$unit"; do
+        [ -L "$link" ] || continue
+        # (the page writes the path with the links in it resolved: a home folder reached through one)
+        case "$(readlink "$link")" in "$HOME/.local/settings-ng/"*|"$(readlink -f "$HOME")/.local/settings-ng/"*) ours+=("$link") ;; esac
+    done
+    # (the first of them is what gives the name to our unit: without it systemd knows another one by that name, or none)
+    if [ "${ours[0]:-}" = "$units/$unit" ]; then
+        if [ "$1" = restart ]; then systemctl --user daemon-reload 2>/dev/null && systemctl --user try-restart "$unit" 2>/dev/null
+        else systemctl --user disable --now "$unit" >/dev/null 2>&1; fi
+    fi
+    if [ "$1" = remove ] && [ "${#ours[@]}" -gt 0 ]; then
+        rm -f "${ours[@]}" # (without a session of systemd's to ask they are still there, and would point to nothing)
+        systemctl --user daemon-reload 2>/dev/null
+    fi
+    return 0
+}
 gone() { [ -z "$ONLY" ] && return 0; case ",$ONLY," in *",$1,"*) return 0 ;; esac; return 1; }
 uninstall() {
     if [ -z "$ONLY" ]; then say "Uninstalling the NG desktop"; else say "Uninstalling: $ONLY"; fi
@@ -327,6 +376,43 @@ uninstall() {
             "$HOME/.config/autostart/ng-recent-status.desktop"
         ok "Recent Files removed (KDE's own list is back from the next login)"
     fi
+    if gone settings; then
+        # (the link to its categories and its launcher also when the prefix was removed by other means: a launcher left
+        # in the menu would point to a program that is not there)
+        history_service remove || true
+        # (a real folder of that name is not ours: it stays, and must not stop the rest)
+        [ ! -L "$share/ng-settings" ] || rm -f "$share/ng-settings"
+        rm -f "$share/applications/org.ng.settings.desktop"
+        if [ -d "$HOME/.local/settings-ng" ]; then
+            rm -rf "$HOME/.local/settings-ng"
+            ok "Settings NG removed (System Settings was never touched)"
+            [ ! -d "${XDG_STATE_HOME:-$HOME/.local/state}/ng-settings" ] || ok "its history of the settings that changed stays in ${XDG_STATE_HOME:-$HOME/.local/state}/ng-settings"
+        fi
+    fi
+    if gone monitor; then
+        # (the launcher only when it is ours: one that starts a copy installed elsewhere stays)
+        grep -qsF ".local/system-monitor-ng/bin/ng-system-monitor" "$share/applications/org.ng.systemmonitor.desktop" && rm -f "$share/applications/org.ng.systemmonitor.desktop"
+        if [ -d "$HOME/.local/system-monitor-ng" ]; then
+            rm -rf "$HOME/.local/system-monitor-ng"
+            ok "System Monitor NG removed (KDE's System Monitor was never touched)"
+        fi
+    fi
+    if gone menu && { [ -d "$HOME/.local/menu-ng" ] || [ -e "$HOME/.config/plasma-workspace/env/menu-ng.sh" ]; }; then
+        rm -rf "$HOME/.local/menu-ng" "$HOME/.config/plasma-workspace/env/menu-ng.sh"
+        ok "Menu NG removed (KDE's application menu was never touched)"
+        # (the panel is Plasma's own file, which a running Plasma writes over: said, not done)
+        if grep -qsx 'plugin=org.morzilla.ngmenu' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then
+            warn "it is still in your panel: before you log out, right click on it > Show Alternatives > Application Launcher"
+        fi
+    fi
+    if gone qt && [ -x "$HOME/.local/qt-ng/qt-ng" ]; then
+        if SRC="$SRC/qt-ng" "$HOME/.local/qt-ng/qt-ng" remove >/dev/null; then ok "corrected Qt removed (the distribution's was never touched)"
+        else warn "the corrected Qt could not be removed; by hand: $HOME/.local/qt-ng/qt-ng remove"; fi
+    elif gone qt; then
+        # (what a build that failed or was stopped left: the sources, in a folder that is marked as ours)
+        if [ -e "$SRC/qt-ng/.qt-ng" ]; then rm -rf "$SRC/qt-ng"; ok "what was left of building the corrected Qt removed"; fi
+        rmdir "$HOME/.local/qt-ng" 2>/dev/null || true
+    fi
     if gone kwin && { [ -d "$HOME/.local/ng-launch" ] || [ -d "$HOME/.local/kwin-ng" ]; }; then
         # (the first NG Launch too, a session program with a script and an effect of KWin's in JavaScript)
         pkill -u "$(id -u)" -x ng-launch 2>/dev/null || true
@@ -362,7 +448,7 @@ uninstall() {
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
     if [ -z "$ONLY" ]; then
-        rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/logs"
+        rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/settings-ng" "$SRC/system-monitor-ng" "$SRC/menu-ng" "$SRC/logs"
         [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
         rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
         ok "sources and logs removed"
@@ -372,6 +458,9 @@ uninstall() {
         gone icons && rm -rf "$SRC/neoline-icons"
         gone dialog && rm -rf "$SRC/dialog-ng" "$SRC/dialog-ng-src"
         gone recent && rm -rf "$SRC/ng-recent"
+        gone settings && rm -rf "$SRC/settings-ng"
+        gone monitor && rm -rf "$SRC/system-monitor-ng"
+        gone menu && rm -rf "$SRC/menu-ng"
         gone fsevents && [ "${keep_fsevents:-0}" != 1 ] && rm -rf "$SRC/ng-fsevents"
         gone breeze && rm -rf "$SRC/breeze-ng"
         gone recent && [ -e /usr/local/libexec/ng-fseventsd ] && ! gone fsevents && warn "the file change service is still installed and has no use without Recent Files: --uninstall --only fsevents removes it"
@@ -393,7 +482,7 @@ if [ "$UNINSTALL" = 1 ]; then
     if [ -n "$ONLY" ]; then
         IFS=',' read -ra asked <<<"$ONLY"
         for w in "${asked[@]}"; do
-            case "$w" in dolphin|breeze|icons|dialog|recent|kwin|fsevents|effects|transcribe) ;; *) die "unknown part: $w (dolphin, breeze, icons, dialog, recent, kwin, fsevents, effects, transcribe)" ;; esac
+            case " ${KEYS[*]} " in *" $w "*) ;; *) die "unknown part: $w ($KEYS_TEXT)" ;; esac
         done
     fi
     if [ "$YES" != 1 ]; then
@@ -403,7 +492,7 @@ if [ "$UNINSTALL" = 1 ]; then
             exit 1
         fi
         if [ -n "$ONLY" ]; then printf '%sRemove these parts of the NG desktop: %s? [y/N]%s ' "$B" "$ONLY" "$R"
-        else printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"; fi
+        else printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"; fi
         read -r -u 4 answer || answer=""
         exec 4<&-
         case "$answer" in y|Y|yes|s|S|si|sì) ;; *) echo "Nothing removed."; exit 0 ;; esac
@@ -412,45 +501,73 @@ if [ "$UNINSTALL" = 1 ]; then
     exit 0
 fi
 
-# ---- the parts
-KEYS=(dolphin breeze icons dialog recent kwin fsevents effects transcribe)
-NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "KWin NG" "  in real time" "Blur" "Transcription")
+# ---- the parts (in the order of KEYS, at the top)
+NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "KWin NG" "Settings NG" "System Monitor NG" "Menu NG" "Corrected Qt" "Blur" "Transcription")
 NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon themes: NeoLine (colour, white, yellow) and Aurora (Filo, Vetro, Gemma)"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
-       "two effects of KWin's (Wayland): a starting program shows its window's shape at once, and title bars continue the window"
        "a SYSTEM SERVICE (root, outside the home folder) that sees what changes anywhere in the home; needs Recent Files"
+       "two effects of KWin's (Wayland): a starting program shows its window's shape at once, and title bars continue the window"
+       "System Settings reorganised: nine categories, a home page and redrawn pages (Plasma 6.8 or later)"
+       "what is using the computer, app by app; close it or slow it down (not the system's own processes)"
+       "an application menu for the panel: pinned programs, last files, plain groups, one search (KDE Frameworks 6.33 or later)"
+       "your distribution's Qt with two corrections for see-through windows, in your home folder: a LONG build, and again after every update of Qt"
        "Better Blur DX, the blur behind the glass: a THIRD-PARTY project, installed system-wide (sudo)"
        "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download")
-PICK=(1 1 1 1 1 1 0 0 0) # the system service, the third-party effects and the transcription (a large download) are opt-in
+PICK=(1 1 1 1 1 0 1 1 1 1 0 0 0) # the system service, the corrected Qt (a long build), the third-party effects and the transcription (a large download) are opt-in
 pick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && { [ "${PICK[$i]}" = 1 ]; return; }; done; return 1; }
 unpick() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$1" ] && PICK[$i]=0; done; return 0; }
 any_pick() { local p; for p in "${PICK[@]}"; do [ "$p" = 1 ] && return 0; done; return 1; }
 if [ -n "$ONLY" ]; then
-    PICK=(0 0 0 0 0 0 0 0 0)
+    for i in "${!KEYS[@]}"; do PICK[$i]=0; done
     IFS=',' read -ra wanted <<<"$ONLY"
     for w in "${wanted[@]}"; do
         found=0
         for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = "$w" ] && PICK[$i]=1 && found=1; done
-        [ "$found" = 1 ] || die "unknown part: $w (dolphin, breeze, icons, dialog, recent, kwin, fsevents, effects, transcribe)"
+        [ "$found" = 1 ] || die "unknown part: $w ($KEYS_TEXT)"
     done
-fi
-
-# the file change service only where it can work: elsewhere it is not offered, and a request for it is left out
-FSE_NO=$(fsevents_cannot)
-if [ -n "$FSE_NO" ]; then
-    for i in "${!KEYS[@]}"; do
-        [ "${KEYS[$i]}" = fsevents ] || continue
-        NOTES[$i]="NOT AVAILABLE HERE: $(fsevents_why "$FSE_NO")"
-        [ "${PICK[$i]}" = 1 ] && warn "Recent Files in real time is left out: $(fsevents_why "$FSE_NO")"
-        PICK[$i]=0
-    done
-    any_pick || { echo "Nothing else was selected: nothing to do."; exit 0; }
 fi
 
 # questions are read from the terminal, also when the script itself comes from a pipe
 TTY=""
 if [ "$YES" = 0 ] && { exec 3</dev/tty; } 2>/dev/null; then TTY=1; fi
+
+lib_version() { # library base name -> its version, from the installed library's file name
+    basename "$(readlink -f /usr/lib*/"$1".so.[0-9] /usr/lib/*/"$1".so.[0-9] 2>/dev/null | head -n1)" 2>/dev/null | sed -n 's/.*\.so\.//p'
+}
+older() { [ -n "$1" ] && [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
+HAVE_QT=$(lib_version libQt6Core); HAVE_KF=$(lib_version libKF6CoreAddons); HAVE_PLASMA=$(lib_version libPlasma)
+too_old_for() { # the lowest Plasma, Qt and KDE Frameworks a part needs: what is missing, in words; nothing when it can be built
+    if older "$HAVE_PLASMA" "$1"; then echo "it needs Plasma $1 or later, this system has Plasma $HAVE_PLASMA"
+    elif older "$HAVE_QT" "$2"; then echo "it needs Qt $2 or later, this system has Qt $HAVE_QT"
+    elif older "$HAVE_KF" "$3"; then echo "it needs KDE Frameworks $3 or later, this system has $HAVE_KF"; fi
+}
+# What this computer cannot have, and why: not offered, and left out with a word when it was asked for (by name, or by
+# --yes). The file change service only where it can work; Settings NG starts from System Settings 6.8 and has Plasma
+# 6.8's screens page: an older Plasma cannot build it (the numbers are those of its CMakeLists.txt)
+# (System Monitor NG asks for less than the threshold for every part, NEED_QT and NEED_KF below: Qt 6.8, KDE Frameworks
+# 6.20, and libksysguard and KWayland, which come with Plasma; it builds on Plasma 6.6)
+declare -A CANNOT=()
+FSE_NO=$(fsevents_cannot)
+[ -z "$FSE_NO" ] || CANNOT[fsevents]=$(fsevents_why "$FSE_NO")
+CANNOT[settings]=$(too_old_for 6.8 6.11 6.30)
+CANNOT[menu]=$(too_old_for 6.0 6.8 6.33)
+# (the corrections are made for these versions; what else can stand in the way is told by "qt-ng can", when it is there)
+if [ -e /run/ostree-booted ]; then CANNOT[qt]="this is an image-based system, where the tools to build Qt cannot simply be installed"
+elif [ -z "$HAVE_QT" ] || older "$HAVE_QT" 6.10 || ! older "$HAVE_QT" 6.13; then CANNOT[qt]="the corrections are made for Qt 6.10 to 6.12, this system has ${HAVE_QT:-none}"; fi
+cannot_out() { local i; for i in "${!KEYS[@]}"; do [ -z "${CANNOT[${KEYS[$i]}]:-}" ] || PICK[$i]=0; done; }
+for i in "${!KEYS[@]}"; do
+    why="${CANNOT[${KEYS[$i]}]:-}"
+    [ -n "$why" ] || continue
+    NOTES[$i]="NOT AVAILABLE HERE: $why"
+    # (with the list of the parts on the screen, its line there says it)
+    if [ "${PICK[$i]}" = 1 ] && { [ -z "$TTY" ] || [ -n "$ONLY" ]; }; then
+        name="${NAMES[$i]}"; [ "${KEYS[$i]}" = fsevents ] && name="Recent Files in real time"
+        warn "$name is left out: $why"
+    fi
+done
+cannot_out
+any_pick || { echo "Nothing else was selected: nothing to do."; exit 0; }
 
 banner() {
     printf '\n%s' "$MA"
@@ -490,7 +607,7 @@ checklist() {
             local mark="[ ]" pointer="  "
             [ "${PICK[$i]}" = 1 ] && mark="${GR}[x]${R}"
             [ "$i" = "$cur" ] && pointer="${CY}> ${R}"
-            printf '\r\e[K%s%s %s%-14s%s %s%s%s\n' "$pointer" "$mark" "$B" "${NAMES[$i]}" "$R" "$D" "${NOTES[$i]}" "$R"
+            printf '\r\e[K%s%s %s%-17s%s %s%s%s\n' "$pointer" "$mark" "$B" "${NAMES[$i]}" "$R" "$D" "${NOTES[$i]}" "$R"
         done
         IFS= read -rsn1 -u 3 key || key=""
         case "$key" in
@@ -499,11 +616,11 @@ checklist() {
             k) cur=$(( (cur + n - 1) % n )) ;;
             j) cur=$(( (cur + 1) % n )) ;;
             ' ') PICK[$cur]=$(( 1 - PICK[$cur] )) ;;
-            a) PICK=(1 1 1 1 1 1 1 1) ;;
-            n) PICK=(0 0 0 0 0 0 0 0) ;;
+            a) for i in "${!KEYS[@]}"; do PICK[$i]=1; done ;; # (every part, however many there are)
+            n) for i in "${!KEYS[@]}"; do PICK[$i]=0; done ;;
             '') break ;;
         esac
-        [ -n "$FSE_NO" ] && for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = fsevents ] && PICK[$i]=0; done
+        cannot_out
         printf '\e[%dA' "$n"
     done
 }
@@ -704,22 +821,17 @@ safe_pkgs() { # manager (dnf or apt-get), command and packages (without -y)
 # the highest of the lowest the sources ask for (their CMakeLists.txt; Dolphin NG's 6.23 for KDE Frameworks, Breeze NG
 # would do with 6.22): one threshold for all, raise them here when those are raised.
 NEED_QT=6.10 NEED_KF=6.23
-lib_version() { # library base name -> its version, from the installed library's file name
-    basename "$(readlink -f /usr/lib*/"$1".so.6 /usr/lib/*/"$1".so.6 2>/dev/null | head -n1)" 2>/dev/null | sed -n 's/.*\.so\.//p'
-}
-older() { [ -n "$1" ] && [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
-HAVE_QT=$(lib_version libQt6Core); HAVE_KF=$(lib_version libKF6CoreAddons)
 if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     say "This system is too old for the parts that are built"
     printf '  It has Qt %s and KDE Frameworks %s; they need Qt %s and KDE Frameworks %s or later\n' "${HAVE_QT:-?}" "${HAVE_KF:-?}" "$NEED_QT" "$NEED_KF"
     printf '  (%s).\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-this distribution}")"
-    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service and the KWin effects are left out:\n'
+    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service, KWin NG, Settings NG, System Monitor NG\n'
+    printf '  Menu NG, the corrected Qt and the blur are left out:\n'
     printf '  nothing of them is downloaded or built.\n'
     printf '  They should work on Kubuntu 26.04, Fedora 44 and later, and rolling distributions with a current Plasma.\n'
-    # (Recent Files is shown by Dolphin NG and Dialog NG: without them it and its service have no use)
-    for i in "${!KEYS[@]}"; do
-        case "${KEYS[$i]}" in dolphin|breeze|dialog|recent|kwin|fsevents|effects|transcribe) PICK[$i]=0 ;; esac
-    done
+    # (everything but the icons, which are not built. Recent Files is shown by Dolphin NG and Dialog NG: without them it
+    # and its service have no use)
+    for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = icons ] || PICK[$i]=0; done
     if ! any_pick; then
         echo
         echo "Nothing else was selected: nothing to do. (The NeoLine icons can be installed on their own: --only icons.)"
@@ -730,11 +842,51 @@ fi
 
 # The icons alone are not built: they are drawn by a Python script. No development packages for them, only git and
 # Python, which are checked for and asked of the user when missing
-if [ "$DEPS" = 1 ] && want icons && ! want dolphin && ! want breeze && ! want dialog && ! want recent && ! want kwin && ! want fsevents && ! want effects && ! want transcribe; then
+only_icons() { local i; for i in "${!KEYS[@]}"; do [ "${KEYS[$i]}" = icons ] || [ "${PICK[$i]}" = 0 ] || return 1; done; want icons; }
+if [ "$DEPS" = 1 ] && only_icons; then
     DEPS=0
     [ "$DEPS_ONLY" = 1 ] && { ok "the icons need no build dependencies"; exit 0; }
     command -v git >/dev/null && command -v python3 >/dev/null || die "the icons need git and python3: install them with your package manager and run this again."
 fi
+
+# What Settings NG and System Monitor NG are built with, as their CMakeLists.txt ask for it (Settings NG's list is that of
+# its redrawn pages too, which are coming one after the other): CMake packages, and pkg-config's modules. Checked before
+# building; dnf and zypper install them by these names, "cmake(...)" and "pkgconfig(...)", apt and pacman by the packages'
+SETTINGS_NEEDS=(Qt6QuickWidgets Qt6Quick Qt6Qml KF6Auth KF6Crash KF6ItemViews KF6ItemModels KF6KCMUtils KF6I18n KF6KIO KF6Service KF6IconThemes
+    KF6WidgetsAddons KF6WindowSystem KF6XmlGui KF6DBusAddons KF6Config KF6GuiAddons KF6Kirigami KF6KirigamiPlatform KF6JobWidgets KF6Runner
+    KF6ColorScheme KF6CoreAddons KF6NetworkManagerQt KNightTime PlasmaActivities PlasmaActivitiesStats KF6Screen PlasmaQuick
+    module:xkbcommon module:xkbregistry module:libcanberra module:icu-i18n)
+MONITOR_NEEDS=(Qt6Quick Qt6QuickControls2 Qt6Qml Qt6Widgets Qt6Network KF6Config KF6CoreAddons KF6DBusAddons KF6I18n KF6Kirigami KF6Service
+    KF6WindowSystem KSysGuard KWayland module:libudev)
+MENU_NEEDS=(Qt6Quick Qt6Qml Qt6Widgets KF6Config KF6CoreAddons KF6GuiAddons KF6IconThemes KF6KIO KF6Notifications KF6Runner KF6Service KF6Svg
+    Plasma PlasmaQuick PlasmaActivities PlasmaActivitiesStats LibKWorkspace)
+capabilities() { # CMake packages and "module:name" of pkg-config: as rpm capabilities, into the array CAPS
+    local name
+    CAPS=('cmake(Qt6GuiPrivate)') # (Qt's private headers, not asked for by either: with them a window opens where it was left)
+    for name in "$@"; do
+        case "$name" in module:*) CAPS+=("pkgconfig(${name#module:})") ;; *) CAPS+=("cmake($name)") ;; esac
+    done
+}
+# What a part only uses when it runs. Asked for only where it is not there: naming an installed package can upgrade it,
+# and with it Plasma. Without one of them the part works, less what that one gives: a warning, not a failure.
+run_time() { # title, package manager, packages
+    local title="$1" manager="$2" name absent=()
+    shift 2
+    for name in "$@"; do
+        case "$manager" in
+            dnf|zypper) rpm -q --whatprovides "$name" ;;
+            apt-get) dpkg-query -W -f '${Status}' "$name" | grep -q 'ok installed' ;;
+            pacman) pacman -T "$name" ;;
+        esac >/dev/null 2>&1 || absent+=("$name")
+    done
+    [ "${#absent[@]}" -gt 0 ] || return 0
+    case "$manager" in
+        pacman) pac_safe "${absent[@]}" ;;
+        zypper) zyp_safe "${absent[@]}" ;;
+        *) safe_pkgs "$manager" install "${absent[@]}" ;;
+    esac || warn "$title: not installed, and used by it when it runs: ${absent[*]}"
+    return 0
+}
 
 DEPS_MISSING=0 # (a required set of packages that could not be installed: --deps-only then says so with its status)
 if [ "$DEPS" = 1 ]; then
@@ -779,6 +931,31 @@ if [ "$DEPS" = 1 ]; then
             fi
         fi
         want recent && { safe_pkgs dnf install kf6-kio-devel kf6-kstatusnotifieritem-devel || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
+        if want settings; then
+            capabilities "${SETTINGS_NEEDS[@]}"
+            safe_pkgs dnf install "${CAPS[@]}" || { warn "settings: Settings NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "Settings NG" dnf plasma-pa plasma-nm kf6-prison kf6-bluez-qt kf6-kitemmodels kf6-kirigami kf6-kcmutils kf6-qqc2-desktop-style plasma5support \
+                kscreen plasma-workspace plasma-desktop kwin knighttime kscreenlocker powerdevil bluedevil upower kde-cli-tools kf6-kservice \
+                xkeyboard-config iso-codes tzdata ocean-sound-theme
+        fi
+        if want monitor; then
+            capabilities "${MONITOR_NEEDS[@]}"
+            safe_pkgs dnf install "${CAPS[@]}" || { warn "monitor: System Monitor NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "System Monitor NG" dnf kf6-kirigami kf6-qqc2-desktop-style ksystemstats
+        fi
+        if want menu; then
+            capabilities "${MENU_NEEDS[@]}"
+            safe_pkgs dnf install "${CAPS[@]}" || { warn "menu: Menu NG's development files were not installed"; DEPS_MISSING=1; }
+            # (optional: with it a program can be uninstalled from its menu)
+            safe_pkgs dnf install 'cmake(AppStreamQt)' || true
+        fi
+        # (what the distribution builds Qt Gui and the Wayland client with, less the databases and the rest of Qt)
+        want qt && { safe_pkgs dnf install cmake ninja-build gcc-c++ patch perl rpm-build 'dnf-command(download)' procps-ng binutils xz qt6-qtbase-private-devel \
+            vulkan-headers vulkan-loader-devel libxkbcommon-devel libxkbcommon-x11-devel xcb-util-devel xcb-util-cursor-devel xcb-util-image-devel \
+            xcb-util-keysyms-devel xcb-util-renderutil-devel xcb-util-wm-devel libX11-devel libSM-devel libICE-devel dbus-devel glib2-devel harfbuzz-devel \
+            freetype-devel fontconfig-devel libpng-devel libjpeg-turbo-devel libglvnd-devel mesa-libgbm-devel libdrm-devel wayland-devel at-spi2-core-devel \
+            double-conversion-devel libb2-devel pcre2-devel libicu-devel zlib-devel libzstd-devel systemd-devel mtdev-devel \
+            || { warn "qt: what Qt is built with was not installed"; DEPS_MISSING=1; }; }
         want kwin && { safe_pkgs dnf install kwin-devel kdecoration-devel libepoxy-devel libdrm-devel wayland-devel vulkan-loader-devel qt6-qtdeclarative-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kservice-devel kf6-kwindowsystem-devel || warn "KWin NG: its development files were not installed (KWin's, which must match the installed KWin, and KDecoration, epoxy)"; }
         if want effects; then
             # what the two READMEs list for Fedora; the X11 session needs the X11 flavour of the KWin headers.
@@ -813,6 +990,38 @@ if [ "$DEPS" = 1 ]; then
         want breeze && { safe_pkgs apt-get install libkirigami-dev || safe_pkgs apt-get install libkf6kirigami-dev || warn "Kirigami's development files were not installed: Aurora for Qt Quick applications will be left out"; }
         want recent && { safe_pkgs apt-get install libkf6kio-dev libkf6statusnotifieritem-dev || warn "recent: KIO's or KStatusNotifierItem's development files were not installed"; }
         want kwin && { safe_pkgs apt-get install kwin-dev libkdecorations3-dev libepoxy-dev libdrm-dev libwayland-dev libvulkan-dev qt6-declarative-dev libkf6config-dev libkf6coreaddons-dev libkf6service-dev libkf6windowsystem-dev || warn "KWin NG: its development files were not installed (KWin's, which must match the installed KWin, and KDecoration, epoxy)"; }
+        if want settings; then
+            safe_pkgs apt-get install pkgconf qt6-base-dev qt6-base-private-dev qt6-declarative-dev libkf6auth-dev libkf6crash-dev libkf6itemviews-dev \
+                libkf6itemmodels-dev libkf6kcmutils-dev libkf6i18n-dev libkf6kio-dev libkf6service-dev libkf6iconthemes-dev libkf6widgetsaddons-dev \
+                libkf6windowsystem-dev libkf6xmlgui-dev libkf6dbusaddons-dev libkf6config-dev libkf6guiaddons-dev libkirigami-dev libkf6jobwidgets-dev \
+                libkf6runner-dev libkf6colorscheme-dev libkf6coreaddons-dev libkf6networkmanagerqt-dev knighttime-dev libplasmaactivities-dev \
+                libplasmaactivitiesstats-dev libkscreen-dev libplasma-dev libxkbcommon-dev libxkbregistry-dev libcanberra-dev libicu-dev \
+                || { warn "settings: Settings NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "Settings NG" apt-get plasma-pa plasma-nm qml6-module-org-kde-prison qml6-module-org-kde-bluezqt qml6-module-org-kde-kitemmodels \
+                qml6-module-org-kde-kcmutils qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-org-kde-plasma-plasma5support \
+                qml6-module-qtcore qml6-module-qtquick-dialogs qml6-module-qtquick-shapes kscreen plasma-workspace plasma-desktop kwin-wayland knighttime \
+                libkscreenlocker6 powerdevil bluedevil upower kde-cli-tools libkf6service-bin xkb-data iso-codes tzdata ocean-sound-theme
+        fi
+        if want monitor; then
+            safe_pkgs apt-get install pkgconf qt6-base-dev qt6-base-private-dev qt6-declarative-dev libkf6config-dev libkf6coreaddons-dev libkf6dbusaddons-dev \
+                libkf6i18n-dev libkirigami-dev libkf6service-dev libkf6windowsystem-dev libksysguard-dev kwayland-dev libudev-dev \
+                || { warn "monitor: System Monitor NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "System Monitor NG" apt-get qml6-module-org-kde-kirigami qml6-module-org-kde-desktop qml6-module-qtcore qml6-module-qtquick-controls \
+                qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-shapes ksystemstats
+        fi
+        if want menu; then
+            safe_pkgs apt-get install qt6-base-dev qt6-declarative-dev libkf6config-dev libkf6coreaddons-dev libkf6guiaddons-dev libkf6iconthemes-dev \
+                libkf6kio-dev libkf6notifications-dev libkf6runner-dev libkf6service-dev libkf6svg-dev libplasma-dev libplasmaactivities-dev \
+                libplasmaactivitiesstats-dev plasma-workspace-dev || { warn "menu: Menu NG's development files were not installed"; DEPS_MISSING=1; }
+            safe_pkgs apt-get install libappstreamqt-dev || true
+        fi
+        want qt && { safe_pkgs apt-get install ca-certificates curl cmake ninja-build g++ patch perl dpkg-dev pkgconf procps xz-utils qt6-base-private-dev \
+            qt6-wayland-dev qt6-wayland-private-dev libvulkan-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-cursor-dev libxcb-glx0-dev \
+            libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev libxcb-randr0-dev libxcb-render-util0-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-shm0-dev libxcb-sync-dev libxcb-util-dev libxcb-xfixes0-dev libxcb-xinerama0-dev libxcb-xinput-dev libxcb-xkb-dev libx11-dev \
+            libx11-xcb-dev libsm-dev libice-dev libdbus-1-dev libglib2.0-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev libpng-dev libjpeg-dev \
+            libgl-dev libegl-dev libgbm-dev libdrm-dev libwayland-dev libatspi2.0-dev libdouble-conversion-dev libb2-dev libpcre2-dev libicu-dev \
+            zlib1g-dev libzstd-dev libmtdev-dev libmd4c-dev libmd4c-html0-dev || { warn "qt: what Qt is built with was not installed"; DEPS_MISSING=1; }; }
         want dialog && { safe_pkgs apt-get install qt6-base-dev-tools; safe_pkgs apt-get build-dep kf6-kio || safe_pkgs apt-get build-dep kio || warn "dialog: could not install the build dependencies of KIO"; }
         if want effects; then
             safe_pkgs apt-get install kwin-dev qt6-base-private-dev qt6-base-dev-tools qt6-tools-dev libkf6kcmutils-dev libkf6configwidgets-dev libdrm-dev \
@@ -866,33 +1075,126 @@ if [ "$DEPS" = 1 ]; then
             kdecoration kwindowsystem kconfigwidgets kguiaddons ki18n kiconthemes kcoreaddons kcolorscheme frameworkintegration kirigami \
             || { warn "the build dependencies were not installed"; DEPS_MISSING=1; }
         want recent && { pac_safe kstatusnotifieritem || true; }
+        if want settings; then
+            pac_safe qt6-base qt6-declarative kauth kcrash kitemviews kitemmodels kcmutils ki18n kio kservice kiconthemes kwidgetsaddons kwindowsystem kxmlgui \
+                kdbusaddons kconfig kguiaddons kirigami kjobwidgets krunner kcolorscheme kcoreaddons networkmanager-qt knighttime plasma-activities \
+                plasma-activities-stats libkscreen libplasma libxkbcommon libcanberra icu || { warn "settings: Settings NG's packages were not installed"; DEPS_MISSING=1; }
+            run_time "Settings NG" pacman plasma-pa plasma-nm prison bluez-qt qqc2-desktop-style plasma5support kscreen plasma-workspace plasma-desktop kwin \
+                kscreenlocker powerdevil bluedevil upower kde-cli-tools xkeyboard-config iso-codes tzdata ocean-sound-theme
+        fi
+        if want monitor; then
+            pac_safe qt6-base qt6-declarative kconfig kcoreaddons kdbusaddons ki18n kirigami kservice kwindowsystem libksysguard kwayland systemd-libs \
+                || { warn "monitor: System Monitor NG's packages were not installed"; DEPS_MISSING=1; }
+            run_time "System Monitor NG" pacman qqc2-desktop-style ksystemstats
+        fi
+        want menu && { pac_safe qt6-base qt6-declarative kconfig kcoreaddons kguiaddons kiconthemes kio knotifications krunner kservice ksvg libplasma \
+            plasma-activities plasma-activities-stats plasma-workspace appstream-qt || { warn "menu: Menu NG's packages were not installed"; DEPS_MISSING=1; }; }
+        want qt && { pac_safe base-devel cmake ninja git curl procps-ng qt6-base vulkan-headers libxkbcommon-x11 xcb-util-cursor xcb-util-image xcb-util-keysyms \
+            xcb-util-renderutil xcb-util-wm mtdev wayland mesa libglvnd at-spi2-core renderdoc || { warn "qt: what Qt is built with was not installed"; DEPS_MISSING=1; }; }
         want kwin && { pac_safe kwin kdecoration libepoxy libdrm wayland vulkan-headers qt6-declarative kconfig kcoreaddons kservice kwindowsystem || true; }
         if want effects; then
             pac_safe qt6-tools vulkan-headers kwin || true
             [ "$SESSION" = x11 ] && command -v kwin_x11 >/dev/null && { pac_safe kwin-x11 || true; }
         fi
     elif command -v zypper >/dev/null; then
-        $SUDO zypper install -y git cmake gcc-c++ extra-cmake-modules python3 poppler-tools qt6-multimedia-devel qt6-svg-devel ImageMagick ffmpeg \
-            || warn "some build tools were not installed"
+        # Simulated first: a named install goes to the newest version, and may upgrade Plasma's or KDE Frameworks' own
+        # libraries without asking. Then the whole system is updated first, when that is agreed to (asked once on a
+        # terminal; --update-system without questions), and the step is simulated again: what would still upgrade or
+        # remove something is not installed
+        ZYP_ASKED=0
+        zyp_plan() { # packages; into "plan": what installing them would upgrade or remove. Fails when it cannot be known
+            local out status=0
+            out=$($SUDO env LC_ALL=C zypper --non-interactive install --dry-run "$@" 2>&1) || status=$?
+            # (read whatever the status is: with one repository out of reach it is 106, and the plan is good)
+            plan=$(grep -iE -A2 "going to be (upgraded|downgraded|removed)" <<<"$out") || plan=""
+            # (from 100 on zypper's status is news, not a failure)
+            if [ -z "$plan" ] && [ "$status" -ge 1 ] && [ "$status" -lt 100 ]; then
+                warn "zypper could not work out how to install these (status $status; nothing was changed):"
+                # (from the first "Problem:" on, where there is one: the end of it is only what zypper proposes)
+                if grep -q "Problem:" <<<"$out"; then
+                    sed -n '/Problem:/,$p' <<<"$out" | head -n 40 | sed 's/^/      /' || true
+                else
+                    tail -n 12 <<<"$out" | sed 's/^/      /'
+                fi
+                PKGS_WHY=unknown
+                return 1
+            fi
+        }
+        zyp_safe() {
+            local plan="" update=up
+            PKGS_WHY=""
+            zyp_plan "$@" || return 1
+            if [ -n "$plan" ]; then
+                warn "installing these would upgrade or remove packages of your system:"
+                printf '%s\n' "$plan" | sed -n '1,12s/^/      /p'
+                grep -qiE 'tumbleweed|slowroll' /etc/os-release && update=dup
+                if { [ -n "$TTY" ] && [ "$YES" = 0 ] && [ "$ZYP_ASKED" = 0 ] && ZYP_ASKED=1 && ask "  Update the whole system first (zypper $update)?" y; } \
+                    || { [ -z "$TTY" ] && [ "${UPDATE_SYSTEM:-0}" = 1 ] && [ "$ZYP_ASKED" = 0 ] && ZYP_ASKED=1; }; then
+                    # (from 100 on zypper's status is news, a restart is needed for one, not a failure)
+                    $SUDO zypper --non-interactive "$update" || [ $? -ge 100 ] || { warn "the system could not be updated (see above): nothing was installed"; return 1; }
+                    zyp_plan "$@" || return 1
+                    if [ -n "$plan" ]; then
+                        PKGS_WHY=declined
+                        warn "nothing was installed: with the system updated, these would still upgrade or remove packages:"
+                        printf '%s\n' "$plan" | sed -n '1,12s/^/      /p'
+                        return 1
+                    fi
+                else
+                    PKGS_WHY=declined
+                    warn "nothing was installed: update the system (sudo zypper $update) and run this again"
+                    return 1
+                fi
+            fi
+            # (installed, with news: a restart is needed, a repository was out of reach, a package's own script failed)
+            $SUDO zypper install -y "$@" || case $? in 102|103|106|107) return 0 ;; *) return 1 ;; esac
+        }
+        zyp_safe git cmake gcc-c++ extra-cmake-modules python3 poppler-tools qt6-multimedia-devel qt6-svg-devel ImageMagick ffmpeg \
+            || { warn "some build tools were not installed"; DEPS_MISSING=1; }
         # what the CMakeLists of Dolphin and Breeze ask for, as cmake() capabilities: "zypper source-install" would need the
         # source repositories, which are off by default
-        $SUDO zypper install -y 'cmake(Qt6Core)' 'cmake(Qt6Concurrent)' 'cmake(Qt6Widgets)' 'cmake(Qt6Gui)' 'cmake(Qt6DBus)' \
+        zyp_safe 'cmake(Qt6Core)' 'cmake(Qt6Concurrent)' 'cmake(Qt6Widgets)' 'cmake(Qt6Gui)' 'cmake(Qt6DBus)' \
             'cmake(Qt6GuiPrivate)' 'cmake(Qt6Multimedia)' 'cmake(Qt6MultimediaWidgets)' 'cmake(Qt6Quick)' 'cmake(Qt6Svg)' \
             'cmake(KF6KCMUtils)' 'cmake(KF6NewStuff)' 'cmake(KF6CoreAddons)' 'cmake(KF6I18n)' 'cmake(KF6DBusAddons)' 'cmake(KF6Bookmarks)' \
             'cmake(KF6Config)' 'cmake(KF6KIO)' 'cmake(KF6Parts)' 'cmake(KF6Solid)' 'cmake(KF6IconThemes)' 'cmake(KF6Completion)' \
             'cmake(KF6TextWidgets)' 'cmake(KF6Notifications)' 'cmake(KF6Crash)' 'cmake(KF6WindowSystem)' 'cmake(KF6WidgetsAddons)' \
             'cmake(KF6Codecs)' 'cmake(KF6GuiAddons)' 'cmake(KF6ColorScheme)' 'cmake(KF6FileMetaData)' 'cmake(KF6Baloo)' 'cmake(KF6BalooWidgets)' \
             'cmake(KF6FrameworkIntegration)' 'cmake(KDecoration3)' 'cmake(KF6KirigamiPlatform)' 'cmake(Qt6Qml)' \
+            || { [ "$PKGS_WHY" = declined ] && warn "the build dependencies of Dolphin and Breeze were not installed: the plan above was not accepted" && DEPS_MISSING=1; } \
             || die "the build dependencies of Dolphin and Breeze were not installed (see above)."
         for optional in 'cmake(KF6DocTools)' 'cmake(KF6UserFeedback)' 'cmake(PackageKitQt6)'; do
-            $SUDO zypper install -y "$optional" || true
+            zyp_safe "$optional" || true
         done
         # the KIO library of Dialog NG
-        want dialog && { $SUDO zypper install -y 'cmake(Qt6Network)' 'cmake(Qt6Xml)' 'cmake(Qt6Test)' 'cmake(KF6KDED)' 'cmake(KF6Service)' \
+        want dialog && { zyp_safe 'cmake(Qt6Network)' 'cmake(Qt6Xml)' 'cmake(Qt6Test)' 'cmake(KF6KDED)' 'cmake(KF6Service)' \
             'cmake(KF6ItemViews)' 'cmake(KF6JobWidgets)' 'cmake(KF6DocTools)' 'pkgconfig(mount)' libacl-devel \
             || warn "dialog: could not install the build dependencies of KIO"; }
-        want recent && { $SUDO zypper install -y 'cmake(KF6StatusNotifierItem)' || warn "recent: KStatusNotifierItem's development files were not installed (the tray icon is left out)"; }
-        want kwin && { $SUDO zypper install -y 'cmake(KWin)' 'cmake(KDecoration3)' 'pkgconfig(epoxy)' 'cmake(Qt6Quick)' 'cmake(KF6Config)' 'cmake(KF6CoreAddons)' 'cmake(KF6Service)' 'cmake(KF6WindowSystem)' || warn "KWin NG: its development files were not installed"; }
+        want recent && { zyp_safe 'cmake(KF6StatusNotifierItem)' || warn "recent: KStatusNotifierItem's development files were not installed (the tray icon is left out)"; }
+        if want settings; then
+            capabilities "${SETTINGS_NEEDS[@]}"
+            zyp_safe "${CAPS[@]}" || { warn "settings: Settings NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "Settings NG" zypper plasma6-pa plasma6-nm kf6-prison-imports kf6-bluez-qt-imports kf6-kitemmodels-imports kf6-kirigami-imports \
+                kf6-kcmutils-imports kf6-qqc2-desktop-style plasma5support6 kscreen6 plasma6-workspace plasma6-desktop kwin6 knighttime6 kscreenlocker6 \
+                powerdevil6 bluedevil6 upower kde-cli-tools6 kf6-kservice xkeyboard-config iso-codes timezone ocean-sound-theme6
+        fi
+        if want monitor; then
+            capabilities "${MONITOR_NEEDS[@]}"
+            zyp_safe "${CAPS[@]}" || { warn "monitor: System Monitor NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "System Monitor NG" zypper kf6-kirigami-imports kf6-qqc2-desktop-style ksystemstats6
+        fi
+        if want menu; then
+            capabilities "${MENU_NEEDS[@]}"
+            zyp_safe "${CAPS[@]}" || { warn "menu: Menu NG's development files were not installed"; DEPS_MISSING=1; }
+            zyp_safe 'cmake(AppStreamQt)' || true
+        fi
+        want qt && { zyp_safe cmake ninja gcc-c++ patch perl rpm-build procps binutils xz curl qt6-gui-private-devel qt6-waylandclient-private-devel \
+            'cmake(VulkanHeaders)' 'pkgconfig(vulkan)' 'pkgconfig(xkbcommon)' 'pkgconfig(xkbcommon-x11)' 'pkgconfig(xcb-util)' 'pkgconfig(xcb-cursor)' \
+            'pkgconfig(xcb-image)' 'pkgconfig(xcb-keysyms)' 'pkgconfig(xcb-renderutil)' 'pkgconfig(xcb-icccm)' 'pkgconfig(x11)' 'pkgconfig(x11-xcb)' \
+            'pkgconfig(sm)' 'pkgconfig(ice)' 'pkgconfig(dbus-1)' 'pkgconfig(glib-2.0)' 'pkgconfig(harfbuzz)' 'pkgconfig(freetype2)' 'pkgconfig(fontconfig)' \
+            'pkgconfig(libpng)' 'pkgconfig(libjpeg)' 'pkgconfig(gl)' 'pkgconfig(egl)' 'pkgconfig(glesv2)' 'pkgconfig(gbm)' 'pkgconfig(libdrm)' \
+            'pkgconfig(wayland-client)' 'pkgconfig(wayland-server)' 'pkgconfig(atspi-2)' double-conversion-devel 'pkgconfig(libb2)' 'pkgconfig(libpcre2-16)' \
+            'pkgconfig(icu-i18n)' 'pkgconfig(zlib)' 'pkgconfig(libzstd)' 'pkgconfig(libudev)' 'pkgconfig(mtdev)' 'pkgconfig(md4c)' \
+            || { warn "qt: what Qt is built with was not installed"; DEPS_MISSING=1; }; }
+        want kwin && { zyp_safe 'cmake(KWin)' 'cmake(KDecoration3)' 'pkgconfig(epoxy)' 'cmake(Qt6Quick)' 'cmake(KF6Config)' 'cmake(KF6CoreAddons)' 'cmake(KF6Service)' 'cmake(KF6WindowSystem)' || warn "KWin NG: its development files were not installed"; }
         want effects && warn "effects: install the KWin development packages listed in the two projects' READMEs if the build fails"
     else
         die "No known package manager (dnf, apt, pacman, zypper): install the build dependencies of Dolphin and Breeze by hand, then use --no-deps."
@@ -911,10 +1213,24 @@ command -v git >/dev/null || die "git is needed to download the sources."
 launch_old_out
 
 # ---- 2. sources
+shell_word() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; } # a path as a literal for a shell script, whatever is in it
 fetch() { # name branch
     # the sources here are the installer's own copy: brought to the branch's last commit whatever happened to them (a
     # "git pull --ff-only" that failed left the old copy in place, and the old version was built again without a word)
-    local dir="$SRC/$1"
+    local dir="$SRC/$1" from=",${NG_SOURCES:-},"
+    # (another branch, or a clone, for tests: see NG_SOURCES at the top. One that cannot be had is a failure: what was
+    # there before is not what was asked for)
+    case "$from" in
+        *",$1="*)
+            from="${from#*",$1="}"; from="${from%%,*}"
+            [ -d "$dir/.git" ] || { git init --quiet "$dir" && git -C "$dir" remote add origin "https://github.com/Morzilla/$1.git"; } || return 1
+            case "$from" in
+                /*) git -C "$dir" fetch --quiet --depth 1 "$from" HEAD ;;
+                *) git -C "$dir" fetch --quiet --depth 1 origin "$from" ;;
+            esac && git -C "$dir" reset --quiet --hard FETCH_HEAD || { warn "$1: $from (asked for with NG_SOURCES) could not be fetched"; return 1; }
+            ok "$1 from $from (NG_SOURCES): $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
+            return 0 ;;
+    esac
     if [ -d "$dir/.git" ]; then
         if git -C "$dir" fetch --quiet --depth 1 origin "$2" && git -C "$dir" reset --quiet --hard FETCH_HEAD; then
             ok "$1 updated to $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
@@ -947,7 +1263,7 @@ rm -f "$LOGS/issues.txt"   # one "title<TAB>link" line per part that fails: the 
 # opened, and opening it gives that text to GitHub (as part of the address) before the form is submitted.
 issue_url() { # title log
     local repo=breeze-ng
-    case "$1" in "Dolphin NG"*|"Transcription"*) repo=dolphin-ng ;; "NeoLine"*) repo=neoline-icons ;; "Dialog NG"*) repo=dialog-ng ;; esac
+    case "$1" in "Dolphin NG"*|"Transcription"*) repo=dolphin-ng ;; "NeoLine"*) repo=neoline-icons ;; "Dialog NG"*) repo=dialog-ng ;; "Settings NG"*) repo=settings-ng ;; "System Monitor NG"*) repo=system-monitor-ng ;; "Menu NG"*) repo=menu-ng ;; esac
     command -v python3 >/dev/null || { echo "https://github.com/Morzilla/$repo/issues/new"; return; }
     local distro plasma kf qt
     distro=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")
@@ -996,10 +1312,13 @@ part() { # title, log name, command...: runs it, keeps the full output in a log,
 # Before building a part: are its development files there? When the dependency step was skipped (it does not install
 # anything that would upgrade the running desktop: the system is not fully up to date) or failed, the build would stop
 # much later with a cryptic CMake error. Then the part stops here and says what is missing and what to do.
-missing_cmake() { # CMake package names: prints those not found on the system
+missing_cmake() { # CMake package names, and pkg-config modules as "module:name": prints those not found on the system
     local name dir found
     for name in "$@"; do
         found=0
+        case "$name" in
+            module:*) pkg-config --exists "${name#module:}" 2>/dev/null || printf '%s ' "${name#module:}"; continue ;;
+        esac
         for dir in /usr/lib64/cmake /usr/lib/cmake /usr/lib/*/cmake /usr/share/cmake /usr/local/lib64/cmake /usr/local/lib/cmake; do
             [ -d "$dir/$name" ] && { found=1; break; }
         done
@@ -1025,11 +1344,17 @@ ready() { # title, log name, CMake package names: true when they are all there; 
             echo "Missing development files: ${miss% }"
             echo
             echo "This is an image-based system (rpm-ostree): the installer cannot add development files to it, so it cannot"
-            echo "build this part. Use the packages instead: add the COPR repository, layer them, and restart:"
+            # (named apart: a package that is not in the repository would stop the whole command below)
+            if [ "$title" = "System Monitor NG" ] || [ "$title" = "Menu NG" ]; then
+                echo "build this part, and there is no package of it yet. The others have one: add the COPR repository, layer"
+                echo "them, and restart:"
+            else
+                echo "build this part. Use the packages instead: add the COPR repository, layer them, and restart:"
+            fi
             echo
             echo "    sudo curl -Lo /etc/yum.repos.d/morzilla-desktop-ng.repo \\"
             echo "        https://copr.fedorainfracloud.org/coprs/morzilla/desktop-ng/repo/fedora-\$(rpm -E %fedora)/morzilla-desktop-ng-fedora-\$(rpm -E %fedora).repo"
-            echo "    sudo rpm-ostree install kwin-ng breeze-ng dolphin-ng neoline-icons"
+            echo "    sudo rpm-ostree install kwin-ng breeze-ng dolphin-ng neoline-icons settings-ng"
             echo "    systemctl reboot"
             echo
             echo "KWin NG's package is built for Fedora's KWin: with another KWin build it stays off by itself."
@@ -1131,7 +1456,7 @@ build_recent() {
     [ -n "$plugin" ] || { echo "the list's plugin (ngrecent.so) was not installed"; return 1; }
     plugins=$(dirname "$(dirname "$(dirname "$plugin")")")
     mkdir -p "$HOME/.config/plasma-workspace/env" "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart" || return 1
-    printf 'export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins" > "$HOME/.config/plasma-workspace/env/ng-recent.sh" \
+    printf 'export QT_PLUGIN_PATH=%s"${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$(shell_word "$plugins")" > "$HOME/.config/plasma-workspace/env/ng-recent.sh" \
         || { echo "the session could not be told where the list's plugin is ($HOME/.config/plasma-workspace/env/ng-recent.sh)"; return 1; }
     printf '[D-BUS Service]\nName=org.ng.Recent1\nExec=%s/bin/ng-recentd\n' "$prefix" > "$HOME/.local/share/dbus-1/services/org.ng.Recent1.service" \
         || { echo "the service of the list could not be registered ($HOME/.local/share/dbus-1/services/org.ng.Recent1.service)"; return 1; }
@@ -1154,6 +1479,167 @@ if want recent; then
         DONE+=("Recent Files  from the next login \"Recent Files\" in Dolphin NG and Dialog NG tells what happened to your files")
         DONE+=("              KDE's own list back: Dolphin NG's settings, NG > Sidebar")
         echo "NG-RELOGIN"
+    fi
+fi
+
+# Two steps of the programs that have a prefix of their own in the home folder (every step is checked by hand: these run
+# where the shell's "stop at the first error" is switched off).
+# Installed beside, in "<prefix>.new": through a folder of its own (DESTDIR) and not with "cmake --install --prefix",
+# which would write the name of the ".new" folder, gone a moment later, in the files that hold a path (the unit of
+# Settings NG's history did not start).
+install_beside() { # build folder, prefix
+    rm -rf "$2.new" "$2.old" "$2.stage" || return 1
+    if ! DESTDIR="$2.stage" cmake --install "$1" >/dev/null || ! mv "$2.stage$2" "$2.new"; then
+        rm -rf "$2.stage" "$2.new"
+        return 1
+    fi
+    rm -rf "$2.stage"
+}
+# Swapped in: what runs from the old one keeps its files until it ends. If it fails the one that was in use is put back.
+swap_in() { # prefix
+    if [ -d "$1" ]; then mv "$1" "$1.old" || return 1; fi
+    if ! mv "$1.new" "$1"; then
+        [ -d "$1.old" ] && mv "$1.old" "$1"
+        return 1
+    fi
+    rm -rf "$1.old"
+    return 0
+}
+# The launcher in the menu. (the program's path quoted as desktop entries want it, \ " ` $ escaped inside the quotes;
+# and for sed's own replacement & | \ escaped: a home folder with any of them in its name keeps a launcher that starts)
+launcher() { # desktop file, program, arguments
+    local exec quoted
+    quoted=$(printf '%s' "$2" | sed 's/[\\"`$]/\\&/g')
+    exec=$(printf 'Exec="%s"%s' "$quoted" "${3:+ $3}" | sed 's/[&|\\]/\\&/g')
+    mkdir -p "$HOME/.local/share/applications" || return 1
+    sed "s|^Exec=.*|$exec|" "$1" > "$HOME/.local/share/applications/$(basename "$1")" || { echo "the launcher could not be written"; return 1; }
+    command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1
+    return 0
+}
+
+# Settings NG (github.com/Morzilla/settings-ng): System Settings reorganised, a program of its own (ng-settings) beside
+# the system's System Settings, in a prefix of its own in the home folder. Its own pages are in a plugin folder that
+# the program finds by itself; its categories are found where the desktop keeps an application's data
+# (~/.local/share/ng-settings, a link into the prefix); its launcher in the menu. The service that keeps the history of
+# the settings is installed beside it, off: its page switches it on, from where it is.
+build_settings() {
+    fetch settings-ng main || return 1
+    local prefix="$HOME/.local/settings-ng" build="$SRC/settings-ng/build" unit program
+    cmake -S "$SRC/settings-ng" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DKDE_INSTALL_PLUGINDIR=lib/plugins \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=OFF -DBUILD_TESTING=OFF || return 1
+    cmake --build "$build" -j"$JOBS" || return 1
+    install_beside "$build" "$prefix" || return 1
+    [ -x "$prefix.new/bin/ng-settings" ] || { echo "the program (ng-settings) was not installed"; rm -rf "$prefix.new"; return 1; }
+    [ -n "$(find "$prefix.new" -name kcm_ngsettingshome.so | head -n1)" ] || { echo "the home page (kcm_ngsettingshome.so) was not installed"; rm -rf "$prefix.new"; return 1; }
+    # (the unit names its program by the whole path: it must be where it says once the new tree is in its place)
+    unit=$(find "$prefix.new" -name ng-settings-history.service | head -n1)
+    if [ -n "$unit" ]; then
+        program=$(sed -n 's/^ExecStart="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$unit")
+        [ "${program#"$prefix/"}" != "$program" ] && [ -x "$prefix.new/${program#"$prefix/"}" ] || { echo "the history's service names a program that is not there: $program"; rm -rf "$prefix.new"; return 1; }
+    fi
+    # (the launchers KDE's build makes for each page would open them in the system's System Settings)
+    rm -f "$prefix.new"/share/applications/kcm_ng*.desktop
+    # (a real folder of that name is not taken for the link's parent, -T below; it is reported instead)
+    if [ -d "$HOME/.local/share/ng-settings" ] && [ ! -L "$HOME/.local/share/ng-settings" ]; then
+        echo "$HOME/.local/share/ng-settings is a folder of its own, not the installer's link: move it away and run this again"; rm -rf "$prefix.new"; return 1
+    fi
+    swap_in "$prefix" || return 1
+    mkdir -p "$HOME/.local/share" || return 1
+    ln -sfnT "$prefix/share/ng-settings" "$HOME/.local/share/ng-settings" || { echo "the categories could not be linked ($HOME/.local/share/ng-settings)"; return 1; }
+    launcher "$prefix/share/applications/org.ng.settings.desktop" "$prefix/bin/ng-settings" %u || return 1
+    history_service restart
+}
+if want settings; then
+    say "Settings NG"
+    if ready "Settings NG" settings-ng "${SETTINGS_NEEDS[@]}" && part "Settings NG" settings-ng build_settings; then
+        ok "Settings NG installed"
+        DONE+=("Settings NG   \"Settings NG\" in the menu, beside System Settings, which stays as it is")
+    fi
+fi
+
+# System Monitor NG (github.com/Morzilla/system-monitor-ng): what is using the computer, a program of its own
+# (ng-system-monitor) beside KDE's System Monitor, in a prefix of its own in the home folder, its launcher in the menu.
+# An older KWin tells which windows are open only to the program an installed desktop file names (by its Exec, links
+# resolved, with X-KDE-Wayland-Interfaces): the launcher in ~/.local/share/applications is one.
+# Its helper for the system's own processes is left out, with its polkit description. pkexec runs it as root: in a
+# folder of the user's any program of theirs could change it, and have the computer with the next password. The monitor
+# refuses such a helper by itself and hides the button (src/admin.cpp); polkit reads descriptions from /usr/share only.
+build_monitor() {
+    fetch system-monitor-ng main || return 1
+    local prefix="$HOME/.local/system-monitor-ng" build="$SRC/system-monitor-ng/build"
+    cmake -S "$SRC/system-monitor-ng" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=OFF -DBUILD_TESTING=OFF || return 1
+    cmake --build "$build" -j"$JOBS" || return 1
+    install_beside "$build" "$prefix" || return 1
+    [ -x "$prefix.new/bin/ng-system-monitor" ] || { echo "the program (ng-system-monitor) was not installed"; rm -rf "$prefix.new"; return 1; }
+    find "$prefix.new" -name ng-system-monitor-helper -delete && rm -rf "$prefix.new/share/polkit-1" || { rm -rf "$prefix.new"; return 1; }
+    swap_in "$prefix" || return 1
+    launcher "$prefix/share/applications/org.ng.systemmonitor.desktop" "$prefix/bin/ng-system-monitor"
+}
+if want monitor; then
+    say "System Monitor NG"
+    if ready "System Monitor NG" system-monitor-ng "${MONITOR_NEEDS[@]}" && part "System Monitor NG" system-monitor-ng build_monitor; then
+        ok "System Monitor NG installed"
+        DONE+=("System Monitor NG   in the menu, beside KDE's System Monitor, which stays as it is")
+        DONE+=("              it shows the system's own processes and does not manage them: that takes a helper run as root,")
+        DONE+=("              which is not safe in a home folder and is left out")
+    fi
+fi
+
+# Menu NG (github.com/Morzilla/menu-ng): an application menu for the panel, in a prefix of its own in the home folder.
+# Plasma finds it through QT_PLUGIN_PATH, set for the session from the next login. It is not put in the panel: that is
+# the user's own, and KDE's menu stays there until they choose the other.
+build_menu() {
+    fetch menu-ng main || return 1
+    local prefix="$HOME/.local/menu-ng" build="$SRC/menu-ng/build" plugin plugins
+    cmake -S "$SRC/menu-ng" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DKDE_INSTALL_USE_QT_SYS_PATHS=OFF \
+        -DBUILD_TESTING=OFF || return 1
+    cmake --build "$build" -j"$JOBS" || return 1
+    install_beside "$build" "$prefix" || return 1
+    plugin=$(find "$prefix.new" -path '*/plasma/applets/org.morzilla.ngmenu.so' | head -n1)
+    [ -n "$plugin" ] || { echo "the widget (org.morzilla.ngmenu.so) was not installed"; rm -rf "$prefix.new"; return 1; }
+    plugins="${plugin%/plasma/applets/org.morzilla.ngmenu.so}"
+    plugins="$prefix${plugins#"$prefix.new"}"
+    swap_in "$prefix" || return 1
+    mkdir -p "$HOME/.config/plasma-workspace/env" || return 1
+    printf '# Menu NG (the NG desktop'"'"'s installer): Plasma finds the widget here\nexport QT_PLUGIN_PATH=%s"${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$(shell_word "$plugins")" \
+        > "$HOME/.config/plasma-workspace/env/menu-ng.sh" || { echo "the session could not be told where the widget is"; return 1; }
+}
+if want menu; then
+    say "Menu NG"
+    if ready "Menu NG" menu-ng "${MENU_NEEDS[@]}" && part "Menu NG" menu-ng build_menu; then
+        ok "Menu NG installed"
+        echo "NG-RELOGIN"
+        DONE+=("Menu NG      from the next login: right click on the application menu in the panel > Show Alternatives > Menu NG")
+        DONE+=("             (KDE's own menu stays installed, and comes back the same way)")
+    fi
+fi
+
+# The corrected Qt (ng/qt-ng, which says what it does and how it keeps a login safe): only libQt6Gui and the Wayland
+# client, from the distribution's source package (or Qt's own release). Built again only when the installed Qt or the corrections changed.
+build_qt() {
+    local tool="$BREEZE/ng/qt-ng" own="$HOME/.local/qt-ng" why f same=1
+    [ -x "$tool" ] || { echo "the sources of Breeze NG, which hold the corrections, are not in $BREEZE"; return 1; }
+    why=$(SRC="$SRC/qt-ng" "$tool" can) || { echo "$why"; return 1; }
+    for f in "$BREEZE"/ng/qt/*.patch; do cmp -s "$f" "$own/qt/${f##*/}" || same=0; done
+    if [ "$same" = 1 ] && "$own/qt-ng" status 2>/dev/null | grep -x 'built:    yes, for the installed Qt' >/dev/null; then
+        echo "already built for the installed Qt"
+        # (the script itself may be a newer one)
+        cp "$tool" "$own/.qt-ng.new" && chmod 755 "$own/.qt-ng.new" && mv -f "$own/.qt-ng.new" "$own/qt-ng" || return 1
+    else
+        SRC="$SRC/qt-ng" JOBS="$JOBS" "$tool" build || return 1
+    fi
+    "$own/qt-ng" on
+}
+if want qt; then
+    say "Corrected Qt (a quarter of an hour or more)"
+    if ! want breeze && [ "$BREEZE" = "$SRC/breeze-ng" ]; then fetch breeze-ng ng || true; fi
+    if part "Corrected Qt" qt-ng build_qt; then
+        ok "corrected Qt built and switched on"
+        echo "NG-RELOGIN"
+        DONE+=("Corrected Qt  from the next login. After an update of Qt the distribution's is used again, until you run this installer again")
+        DONE+=("              off: ~/.local/qt-ng/qt-ng off   (a login that does not stay up switches it off by itself)")
+        DONE+=("              a program that brings a Qt 6 of its own may not start with it: env -u LD_LIBRARY_PATH program")
     fi
 fi
 
@@ -1183,7 +1669,7 @@ build_kwin() {
     {
         echo "# KWin NG (the NG desktop's installer): KWin finds the effects here, as long as it is the KWin they were built for"
         printf 'if [ "$(kwin_wayland --version 2>/dev/null | awk %s)" = "%s" ]; then\n' "'{print \$NF}'" "$version"
-        printf '    export QT_PLUGIN_PATH="%s${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$plugins"
+        printf '    export QT_PLUGIN_PATH=%s"${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$(shell_word "$plugins")"
         echo "fi"
     } > "$HOME/.config/plasma-workspace/env/kwin-ng.sh" || return 1
     kwriteconfig6 --file kwinrc --group Plugins --key ng_launchEnabled true || return 1

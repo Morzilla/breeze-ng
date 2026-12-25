@@ -1,0 +1,633 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Morzilla
+#
+# qt-ng: the distribution's own Qt with two small corrections for see-through windows (the patches are in ng/qt):
+#   gui-glass-blend.patch          what a Qt Quick or OpenGL view draws see-through in a window of widgets is blended
+#                                  over the window's opacity instead of added to it (the glass under it went solid grey)
+#   wayland-opaque-region.patch    a window that becomes glass after it was made no longer stays declared opaque (KWin
+#                                  did not repaint what is behind it, and the blur showed old content)
+#
+# Only two libraries are built, libQt6Gui and libQt6WaylandClient, from the source package of the Qt installed (from
+# Qt's own release where that cannot be had), with the same features. They live in ~/.local/qt-ng; the session loads
+# them through LD_LIBRARY_PATH, and only while the system's Qt is the very one they were built for: after an update of
+# Qt the stock libraries are used again until this is built again. Nothing of the system is changed.
+#
+#   ./qt-ng can         can it work on this computer? exit 0, or 1 and the reason (quick, no network)
+#   ./qt-ng build       fetch, patch, build, check, install in ~/.local/qt-ng (not switched on)
+#   ./qt-ng on          load it in the session from the next login
+#   ./qt-ng off         back to the distribution's Qt (new programs at once, the desktop from the next login)
+#   ./qt-ng status
+#   ./qt-ng remove      off, and delete everything (with the sources and the build)
+#   ./qt-ng login       used by the session's env file: exit 0 when the libraries are to be used
+#
+# If the desktop does not come up with it: log in again. A login that did not stay up for a minute and a half switches
+# it off by itself, and says so. By hand: Ctrl+Alt+F3, log in there, "~/.local/qt-ng/qt-ng off" (or delete
+# ~/.config/plasma-workspace/env/qt-ng.sh), then Ctrl+Alt+F1 or F2, or restart. None of this needs Qt.
+#
+# A program that brings a Qt 6 of its own (some from their maker's site, some in Python) may not start while this is on:
+# the session's libraries come before its own. Start it with "env -u LD_LIBRARY_PATH program", or switch this off.
+#
+# Environment: JOBS (parallel jobs, default half the processors), SRC (sources and build, default ~/.local/src/qt-ng;
+# a folder of its own, emptied after the build), QT_NG_KEEP=1 (keep that folder).
+set -uo pipefail
+umask 022
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || { echo "qt-ng: there is no home folder" >&2; exit 1; }
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PREFIX="$HOME/.local/qt-ng"
+ACTIVE="$PREFIX/active" # what LD_LIBRARY_PATH points to: links to the libraries, or nothing while they are not to be used
+ENVFILE="$HOME/.config/plasma-workspace/env/qt-ng.sh"
+SRC="${SRC:-$HOME/.local/src/qt-ng}"
+JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 2) + 1) / 2 ))}"
+GUI=libQt6Gui.so.6
+WAY=libQt6WaylandClient.so.6
+
+die() { printf 'qt-ng: %s\n' "$*" >&2; exit 1; }
+say() { printf '==> %s\n' "$*"; }
+
+libdir() { # the folder of the system's Qt libraries
+    local d
+    for d in /usr/lib64 /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu /usr/lib; do
+        [ -e "$d/$GUI" ] && { echo "$d"; return 0; }
+    done
+    return 1
+}
+qt_version() { # 6.12.1, from the name of the library's file
+    basename "$(readlink -f "$(libdir)/$GUI")" | sed -n 's/^libQt6Gui\.so\.\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p'
+}
+minor() { local v="${1#*.}"; echo "${v%%.*}"; }
+
+# Which build of Qt this is: name, size and time of the libraries ours has to go with. (On an image-based system every
+# file has the same time, of 1970: the contents are read there, the size alone does not tell a rebuilt package)
+stamp() {
+    local d l f t
+    d=$(libdir) || return 1
+    for l in libQt6Core.so.6 "$GUI" "$WAY"; do
+        [ -e "$d/$l" ] || continue
+        f=$(readlink -f "$d/$l")
+        t=$(stat -c %Y "$f" 2>/dev/null) || return 1
+        printf '%s %s %s\n' "$f" "$(stat -c %s "$f")" "$t"
+        [ "$t" -gt 86400 ] || sha256sum "$f"
+    done
+}
+# "off", a check in the background and a login may come at the same moment: whoever changes the links does it alone, and
+# looks under the lock whether they are still wanted. (in a shell of its own, so nothing started later keeps the lock)
+under_lock() { { ( flock -w 5 9 && "$@" ) 9>"$PREFIX/.lock"; } 2>/dev/null; }
+built_for_this() { [ -s "$PREFIX/for" ] && [ -e "$PREFIX/lib/$GUI" ] && [ "$(stamp)" = "$(cat "$PREFIX/for")" ]; }
+
+# another Qt Gui ahead of the system's in this session (somebody's own build): that one is left in peace
+other_qt() {
+    local d IFS=:
+    set -f
+    for d in ${LD_LIBRARY_PATH:-}; do
+        [ -n "$d" ] && [ "$d" != "$ACTIVE" ] && [ "$(readlink -f "$d")" != "$(libdir)" ] && [ -e "$d/$GUI" ] && { echo "$d"; set +f; return 0; }
+    done
+    set +f
+    return 1
+}
+
+# the links are made and removed one by one, each at once: programs are being started meanwhile
+link_on() {
+    local l
+    mkdir -p "$ACTIVE" || return 1
+    for l in "$GUI" "$WAY"; do
+        [ -e "$PREFIX/lib/$l" ] || { rm -f "${ACTIVE:?}/${l:?}"; continue; }
+        [ "$(readlink "$ACTIVE/$l" 2>/dev/null)" = "../lib/$l" ] && continue
+        ln -s "../lib/$l" "$ACTIVE/.$l.$$" && mv -fT "$ACTIVE/.$l.$$" "$ACTIVE/$l" || { link_off; return 1; }
+    done
+}
+link_off() { rm -f "${ACTIVE:?}/${GUI:?}" "${ACTIVE:?}/${WAY:?}" "${ACTIVE:?}"/.lib*; }
+
+follow() { # the links as they are to be now (under the lock); fails when they are not to be there
+    if built_for_this && [ ! -e "$PREFIX/off" ] && [ -r "$ENVFILE" ]; then link_on; else link_off; return 1; fi
+}
+
+switch_off() { # reason: kept off until "on", and told at the next desktop
+    printf '%s: %s\n' "$(date '+%Y-%m-%d %H.%M')" "$1" >"$PREFIX/off"
+    under_lock link_off || link_off
+    rm -f "${PREFIX:?}/trying"
+}
+
+# runs a command of this script on its own, outside the login: by the user's systemd, else as a plain process
+aside() { # unit, systemd-run's options..., "--", command
+    local unit="$1" opts=()
+    shift
+    while [ "$1" != -- ]; do opts+=("$1"); shift; done
+    shift
+    command -v systemd-run >/dev/null || return 1
+    timeout 5 systemctl --user stop "$unit.path" "$unit.timer" "$unit.service" >/dev/null 2>&1
+    timeout 5 systemctl --user reset-failed "$unit.path" "$unit.timer" "$unit.service" >/dev/null 2>&1
+    timeout 5 systemd-run --user --quiet --collect --no-block --unit="$unit" "${opts[@]}" "$PREFIX/qt-ng" "$@" >/dev/null 2>&1
+}
+alone() { (setsid "$PREFIX/qt-ng" "$@" </dev/null >/dev/null 2>&1 &); }
+
+desktop_pids() { # the processes of Plasma's shell and of KWin, or nothing when one of the two is not there
+    local s k
+    s=$(pgrep -u "$(id -u)" -x plasmashell | head -n1)
+    k=$(pgrep -u "$(id -u)" -x 'kwin_wayland|kwin_x11' | head -n1)
+    [ -n "$s" ] && [ -n "$k" ] && echo "$s $k"
+}
+
+# ---- what is needed from the system ---------------------------------------------------------------------------------
+
+headers() { # the folder with QtCore, QtGui...
+    local d
+    for d in /usr/include/qt6 /usr/include/x86_64-linux-gnu/qt6 /usr/include/aarch64-linux-gnu/qt6 /usr/include/qt; do
+        [ -e "$d/QtGui/qtgui-config.h" ] && { echo "$d"; return 0; }
+    done
+    return 1
+}
+
+cannot() { # the reason why this computer is not one for it, or nothing
+    local v d other free
+    case "$(uname -m)" in x86_64|aarch64) ;; *) echo "it is made for 64-bit PCs and ARM only"; return ;; esac
+    d=$(libdir) || { echo "Qt 6 was not found where distributions put it"; return; }
+    v=$(qt_version)
+    [ -n "$v" ] || { echo "the version of the installed Qt could not be read"; return; }
+    if [ "${v%%.*}" != 6 ] || [ "$(minor "$v")" -lt 10 ] || [ "$(minor "$v")" -gt 12 ]; then
+        echo "the corrections are made for Qt 6.10 to 6.12, and this system has $v"; return
+    fi
+    if [ -e /run/ostree-booted ]; then
+        echo "this is an image-based system, where the tools to build Qt cannot simply be installed"; return
+    fi
+    if other=$(other_qt); then
+        echo "this session already uses another build of Qt, in $other"; return
+    fi
+    # (a ready build takes no more space)
+    if ! built_for_this; then
+        d="$SRC"
+        while [ ! -d "$d" ]; do d=$(dirname "$d"); done
+        free=$(df -Pk "$d" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
+        [ -z "$free" ] || [ "$free" -ge 3 ] || { echo "it needs 3 GB of free space while it builds, and there are $free"; return; }
+    fi
+}
+
+missing_tools() {
+    local t h v out=""
+    for t in cmake ninja g++ perl patch pkg-config readelf nm strip tar xz sha256sum pgrep; do
+        command -v "$t" >/dev/null || out="$out $t"
+    done
+    command -v curl >/dev/null || command -v wget >/dev/null || out="$out curl"
+    v=$(qt_version)
+    h=$(headers) && [ -e "$h/QtGui/$v/QtGui/private/qtgui-config_p.h" ] && [ -e "$h/QtCore/$v/QtCore/private/qtcore-config_p.h" ] \
+        || out="$out Qt's-private-headers-of-version-$v"
+    printf '%s' "${out# }"
+}
+
+# the work folder: one of our own (new, empty or marked), as it is emptied and deleted
+own_src() { [ -e "$SRC/.qt-ng" ]; }
+take_src() {
+    case "$SRC" in /*) ;; *) die "SRC must be a whole path: $SRC" ;; esac
+    if ! own_src && [ -d "$SRC" ] && [ -n "$(ls -A "$SRC" 2>/dev/null)" ]; then die "SRC must be a folder of its own, and $SRC holds other things"; fi
+    mkdir -p "$SRC" && touch "$SRC/.qt-ng" || die "$SRC cannot be written"
+}
+drop_src() { own_src || return 0; rm -rf "${SRC:?}"; }
+
+# ---- the sources ----------------------------------------------------------------------------------------------------
+
+fetch() { # url file
+    if command -v curl >/dev/null; then curl -fsSL --retry 3 -o "$2" "$1"; else wget -qO "$2" "$1"; fi
+}
+the_one() { # the folder in $1 (or one level below) that holds the file $2
+    local d
+    for d in "$1"/*/ "$1"/*/*/; do [ -e "$d$2" ] && { printf '%s' "${d%/}"; return 0; }; done
+    return 1
+}
+
+# The source rpm the installed library was built from: by the distribution's tool, else by its name from the
+# distribution's build server. Unpacked and patched by its own spec file (rpmbuild -bp), which needs no root
+from_rpm() { # library, module, folder, a file that must be there
+    local file work="$3" name rest ver rel got url out
+    command -v rpm >/dev/null && command -v rpmbuild >/dev/null || return 1
+    file=$(LC_ALL=C rpm -qf --qf '%{SOURCERPM}\n' "$(readlink -f "$1")" 2>/dev/null | head -n1)
+    case "$file" in *.src.rpm) ;; *) return 1 ;; esac
+    rest="${file%.src.rpm}"; rel="${rest##*-}"; rest="${rest%-*}"; ver="${rest##*-}"; name="${rest%-*}"
+    got="$work/$file"
+    if command -v dnf >/dev/null; then
+        dnf download --source --destdir "$work" "$name-$ver-$rel" >"$work/fetch.log" 2>&1
+        # (a build that is no longer the newest is not in the repositories any more: Fedora's build server keeps it)
+        [ -s "$got" ] || fetch "https://kojipkgs.fedoraproject.org/packages/$name/$ver/$rel/src/$file" "$got" 2>>"$work/fetch.log"
+    elif grep -qi tumbleweed /etc/os-release; then
+        for url in https://download.opensuse.org/source/tumbleweed/repo/oss/src https://download.opensuse.org/update/tumbleweed/src; do
+            [ -s "$got" ] || fetch "$url/$file" "$got" 2>>"$work/fetch.log"
+        done
+    fi
+    [ -s "$got" ] || return 1
+    out=$(LC_ALL=C rpm -K "$got" 2>&1) || { echo "$out" >&2; return 1; }
+    rpm --define "_topdir $work/rpm" -i "$got" >>"$work/fetch.log" 2>&1 || return 1
+    rpmbuild --define "_topdir $work/rpm" --nodeps -bp "$work"/rpm/SPECS/*.spec >"$work/prep.log" 2>&1 || return 1
+    TREE=$(the_one "$work/rpm/BUILD" "$4") || return 1
+    FROM="${FROM:+$FROM, }$file"
+}
+
+# Debian's way: the source package by apt, which checks its signature. The source repositories are usually off, and
+# they are not switched on in the system: apt gets lists of its own, in the work folder
+from_deb() { # library, module, folder, a file that must be there
+    local work="$3" pkg name ver f own
+    command -v apt-get >/dev/null && command -v dpkg-source >/dev/null || return 1
+    pkg=$(dpkg-query -S "$(readlink -f "$1")" 2>/dev/null | head -n1 | cut -d: -f1)
+    # (the package may know the file by its path from before /lib became a link to /usr/lib)
+    [ -n "$pkg" ] || pkg=$(dpkg-query -S "$(readlink -f "$1" | sed 's#^/usr##')" 2>/dev/null | head -n1 | cut -d: -f1)
+    [ -n "$pkg" ] || return 1
+    name=$(dpkg-query -W -f '${source:Package} ${source:Version}\n' "$pkg" 2>/dev/null | head -n1)
+    ver="${name#* }"; name="${name%% *}"
+    if [ ! -d "$SRC/apt" ]; then
+        mkdir -p "$SRC/apt/lists/partial" "$SRC/apt/cache/archives/partial" "$SRC/apt/sources" || return 1
+        for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+            [ -r "$f" ] && sed -n 's/^[[:space:]]*deb[[:space:]]/deb-src /p' "$f" >"$SRC/apt/sources/$(basename "$f" .list)-src.list"
+        done
+        for f in /etc/apt/sources.list.d/*.sources; do
+            [ -r "$f" ] && sed 's/^Types:.*/Types: deb-src/' "$f" >"$SRC/apt/sources/$(basename "$f")"
+        done
+    fi
+    own=(-o "Dir::State::lists=$SRC/apt/lists" -o "Dir::Cache=$SRC/apt/cache" -o "Dir::Etc::sourcelist=/dev/null"
+        -o "Dir::Etc::sourceparts=$SRC/apt/sources" -o "Acquire::Languages=none" -o "APT::Sandbox::User=$(id -un)" -o "Debug::NoLocking=1")
+    [ -e "$SRC/apt/updated" ] || { apt-get "${own[@]}" update >"$work/fetch.log" 2>&1 && touch "$SRC/apt/updated"; }
+    (cd "$work" && apt-get "${own[@]}" source --only-source "$name=$ver" >>"$work/fetch.log" 2>&1) || return 1
+    TREE=$(the_one "$work" "$4") || return 1
+    FROM="${FROM:+$FROM, }source package $name $ver"
+}
+
+# Arch builds from Qt's tag, with a few patches and commits named in its recipe: the same is done here. The recipe is
+# read, never run
+from_arch() { # library, module, folder, a file that must be there
+    local work="$3" name full rel tag recipe p c url
+    command -v pacman >/dev/null && command -v git >/dev/null || return 1
+    read -r name full < <(LC_ALL=C pacman -Qo "$1" 2>/dev/null | sed -n 's/.* is owned by //p')
+    [ -n "${full:-}" ] || return 1
+    # (a rebuild of a distribution derived from Arch is 6.12.1-2.1: the recipe is Arch's 6.12.1-2)
+    rel="${full##*-}"; tag="${full%-*}-${rel%%.*}"; tag="${tag#*:}"
+    url="https://gitlab.archlinux.org/archlinux/packaging/packages/$name/-/raw/$tag"
+    recipe="$work/PKGBUILD"
+    fetch "$url/PKGBUILD" "$recipe" 2>"$work/fetch.log" || return 1
+    TREE="$work/$2"
+    git -c advice.detachedHead=false clone -q --depth 1 --branch "v$VERSION" "https://code.qt.io/qt/$2.git" "$TREE" >>"$work/fetch.log" 2>&1 || return 1
+    # (only what the recipe does with Qt's folder: "patch -d ... < name", "cherry-pick -n commit")
+    for p in $(sed -n 's/^[^#]*patch .*< *"\{0,1\}\([A-Za-z0-9._+-]*\)"\{0,1\}.*/\1/p' "$recipe"); do
+        fetch "$url/$p" "$work/$p" 2>>"$work/fetch.log" && patch -d "$TREE" -p1 -s <"$work/$p" >>"$work/fetch.log" 2>&1 \
+            || { echo "Arch's patch $p does not apply" >&2; return 1; }
+    done
+    for c in $(sed -n 's/^[^#]*cherry-pick .*\([0-9a-f]\{40\}\).*/\1/p' "$recipe"); do
+        git -C "$TREE" fetch -q --depth 2 origin "$c" >>"$work/fetch.log" 2>&1 && git -C "$TREE" diff "$c~" "$c" | patch -d "$TREE" -p1 -s -f >>"$work/fetch.log" 2>&1 \
+            || { echo "the commit $c, which Arch adds, does not apply" >&2; return 1; }
+    done
+    [ -e "$TREE/$4" ] || return 1
+    FROM="${FROM:+$FROM, }Qt's tag v$VERSION with the changes of Arch's $name $tag"
+}
+
+from_qt() { # library, module, folder, a file that must be there
+    local work="$3" file="$2-everywhere-src-$VERSION.tar.xz" base
+    base="https://download.qt.io/official_releases/qt/${VERSION%.*}/$VERSION/submodules/$file"
+    fetch "$base" "$work/$file" 2>"$work/fetch.log" && fetch "$base.sha256" "$work/$file.sha256" 2>>"$work/fetch.log" || return 1
+    [ "$(sha256sum "$work/$file" | cut -d' ' -f1)" = "$(grep -oE '[0-9a-f]{64}' "$work/$file.sha256" | head -n1)" ] \
+        || { echo "the checksum of $file is wrong" >&2; return 1; }
+    tar -xf "$work/$file" -C "$work" || return 1
+    TREE=$(the_one "$work" "$4") || return 1
+    FROM="${FROM:+$FROM, }Qt's own release $file (the distribution's source package could not be had)"
+}
+
+get_source() { # library, module, a file that must be in it -> TREE, and FROM grows
+    local how work="$SRC/$2" before="$FROM"
+    for how in from_rpm from_deb from_arch from_qt; do
+        rm -rf "${SRC:?}/${2:?}"; mkdir -p "$work" || return 1
+        TREE="" FROM="$before"
+        "$how" "$1" "$2" "$work" "$3" && return 0
+    done
+    return 1
+}
+
+correct() { # patch, folder, file: a correction is taken only where it fits exactly
+    [ -e "$2/$3" ] || return 1
+    patch -s -F0 "$2/$3" "$HERE/qt/$1" >"$SRC/patch.log" 2>&1 || { sed 's/^/    /' "$SRC/patch.log" >&2; return 1; }
+}
+
+# ---- the features ---------------------------------------------------------------------------------------------------
+
+# Qt's build is a long list of features, and a library that differs from the system's in one of them may lay out its
+# objects differently. The list is read from the headers the distribution installs, given to the build as it is, and
+# compared again afterwards. What is left out concerns only what is not built here (other modules, the platform plugins
+# for screens without a desktop) or the inside of QtCore, of which the system's own library is used: neither Qt Gui nor
+# the Wayland client looks at these, in code or in build files.
+NOT_OURS='network|sql|printsupport|testlib|widgets|xml|concurrent|test_.*|run_opengl_tests|openssl.*|separate_debug_info|debug_and_release|doc_snippets|clang_module_maps|swift_interop|private_tests|optimized_tools|libproxy|journald|syslog|jemalloc|liburing|lttng|libudev|libinput.*|mtdev|tslib|linuxfb|vnc|kms|drm_atomic|eglfs_.*|vkkhrdisplay|vkgen|tuiotouch|system_libb2|system_xcb_xinput|wayland_server|wayland_.*_server_buffer|egl_extension_platform_wayland|use_.*_linker'
+features() { # header... -> "name 1|-1"
+    sed -n 's/^#[[:space:]]*define QT_FEATURE_\([A-Za-z0-9_]*\)[[:space:]]\{1,\}\(-\{0,1\}1\)$/\1 \2/p' "$@" 2>/dev/null | grep -vE "^($NOT_OURS) " | sort -u
+}
+installed_features() { # config...: of the headers of the installed Qt
+    local h c files=()
+    h=$(headers)
+    for c in "$@"; do
+        case "$c" in
+        qconfig) files+=("$h"/QtCore/qconfig*.h "$h/QtCore/$VERSION/QtCore/private/"qconfig*_p.h) ;;
+        qtcore) files+=("$h/QtCore/qtcore-config.h" "$h/QtCore/$VERSION/QtCore/private/qtcore-config_p.h") ;;
+        qtgui) files+=("$h/QtGui/qtgui-config.h" "$h/QtGui/$VERSION/QtGui/private/qtgui-config_p.h") ;;
+        qtwaylandclient) files+=("$h/QtWaylandClient/qtwaylandclient-config.h" "$h/QtWaylandClient/$VERSION/QtWaylandClient/private/qtwaylandclient-config_p.h") ;;
+        esac
+    done
+    features "${files[@]}"
+}
+different_features() { # config...: what the build made of them that the installed Qt has not, and the other way round
+    local c files=()
+    for c in "$@"; do
+        [ "$c" = qconfig ] || c="$c-config"
+        while read -r c; do files+=("$c"); done < <(find "$SRC/build" \( -name "$c.h" -o -name "${c}_p.h" \) -not -path '*/CMakeFiles/*')
+    done
+    [ "${#files[@]}" -gt 0 ] || { echo "everything (no list was made)"; return; }
+    LC_ALL=C comm -3 --output-delimiter='not ' <(installed_features "$@" | LC_ALL=C sort) <(features "${files[@]}" | LC_ALL=C sort) | tr '\n' ' '
+}
+
+# ---- the checks -----------------------------------------------------------------------------------------------------
+
+symbols() { # library -> "name@version type size" of what it offers (the size only of data: a function may have any)
+    LC_ALL=C readelf --dyn-syms --wide "$1" | awk '$7 != "UND" && $5 != "LOCAL" && $6 != "HIDDEN" && $8 ~ /@/ {
+        v = $8; sub(/@@/, "@", v); print v, ($4 == "FUNC" || $4 == "IFUNC" ? "FUNC 0" : $4 " " $3) }' | sort -u
+}
+dynamic() { LC_ALL=C readelf -d "$1" | sed -n "s/.*($2).*\[\(.*\)\]/\1/p" | sort; } # library, SONAME|NEEDED|RUNPATH
+
+check_library() { # ours, the system's, marker
+    local gone n
+    [ "$(dynamic "$1" SONAME)" = "$(dynamic "$2" SONAME)" ] || { echo "$(basename "$2") was built under another name"; return 1; }
+    [ -z "$(dynamic "$1" RPATH)$(dynamic "$1" RUNPATH)" ] || { echo "$(basename "$2") would look for libraries in the build folder"; return 1; }
+    LC_ALL=C nm -D --defined-only "$1" | grep -E " $3(@|\$)" >/dev/null || { echo "the correction is not in $(basename "$2")"; return 1; }
+    [ "$(symbols "$2" | wc -l)" -gt 500 ] || { echo "the symbols of $(basename "$2") could not be read"; return 1; }
+    gone=$(LC_ALL=C comm -13 <(symbols "$1" | LC_ALL=C sort) <(symbols "$2" | LC_ALL=C sort))
+    if [ -n "$gone" ]; then
+        n=$(wc -l <<<"$gone")
+        echo "$n of the symbols the system's $(basename "$2") offers are missing or different in ours, the first: $(head -n1 <<<"$gone")"
+        return 1
+    fi
+    # (a kind of access to the library's data that programs were, or were not, built for)
+    [ "$(LC_ALL=C readelf -n "$1" 2>/dev/null | grep -c 'indirect external access')" = "$(LC_ALL=C readelf -n "$2" 2>/dev/null | grep -c 'indirect external access')" ] \
+        || { echo "$(basename "$2") reaches its data in another way than the system's"; return 1; }
+}
+
+# a small program with a window, run without a screen: it has to start with our Qt Gui and the system's other
+# libraries, find the marker, draw, and load the Wayland client
+check_program() { # folder with our libraries, work folder
+    local h d out
+    h=$(headers); d=$(libdir)
+    cat >"$2/check.cpp" <<'END'
+#include <QGuiApplication>
+#include <QImage>
+#include <QPainter>
+#include <QRasterWindow>
+#include <QTimer>
+#include <cstdio>
+#include <dlfcn.h>
+
+class Window : public QRasterWindow
+{
+public:
+    bool painted = false;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.fillRect(0, 0, width(), height(), QColor(10, 20, 30, 128));
+        p.drawText(20, 40, QStringLiteral("Aurora"));
+        painted = true;
+    }
+};
+
+int main(int argc, char **argv)
+{
+    QGuiApplication app(argc, argv);
+    auto glass = reinterpret_cast<int (*)()>(dlsym(RTLD_DEFAULT, "ng_qt_glass_blend"));
+    if (!glass || glass() != 1)
+        return std::puts("marker missing"), 2;
+    if (argc > 1) {
+        void *wayland = dlopen(argv[1], RTLD_NOW);
+        if (!wayland || !dlsym(wayland, "ng_qt_wayland_opaque"))
+            return std::printf("wayland client: %s\n", wayland ? "marker missing" : dlerror()), 3;
+    }
+    QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(Qt::red);
+        p.drawEllipse(4, 4, 56, 56);
+    }
+    if (image.pixelColor(32, 32) != QColor(Qt::red))
+        return std::puts("wrong pixels"), 4;
+    Window window;
+    window.resize(200, 80);
+    window.show();
+    QTimer::singleShot(300, &app, [&] {
+        app.exit(window.painted ? 0 : 5);
+    });
+    const int code = app.exec();
+    // (which file was really loaded: read by the script)
+    Dl_info info;
+    if (dladdr(reinterpret_cast<void *>(glass), &info))
+        std::printf("gui: %s\n", info.dli_fname);
+    return code;
+}
+END
+    # shellcheck disable=SC2046
+    g++ -std=c++20 -fPIC -O1 -o "$2/check" "$2/check.cpp" -I"$h" -I"$h/QtCore" -I"$h/QtGui" -L"$d" -lQt6Gui -lQt6Core -ldl >"$2/check.log" 2>&1 \
+        || { echo "the test program could not be built (log: $2/check.log)"; return 1; }
+    # (nothing of the session: no desktop to talk to, no settings, no plugins of the user's)
+    mkdir -p "$2/home"
+    out=$(env -i PATH="$PATH" LANG=C.UTF-8 HOME="$2/home" LD_LIBRARY_PATH="$1" LD_BIND_NOW=1 QT_QPA_PLATFORM=offscreen timeout 60 \
+        "$2/check" $([ -e "$1/$WAY" ] && echo "$WAY") 2>&1) || { echo "a small program does not run with it: $(tail -n1 <<<"$out")"; return 1; }
+    grep -F "gui: $1/" <<<"$out" >/dev/null || { echo "a small program did not take our library ($(tail -n1 <<<"$out"))"; return 1; }
+}
+
+# ---- the build ------------------------------------------------------------------------------------------------------
+
+built_file() { # build folder, library: the real file
+    local f
+    f=$(find "$1" -name "$2" -not -path '*/CMakeFiles/*' | head -n1)
+    [ -n "$f" ] && readlink -f "$f"
+}
+
+build() {
+    local why missing h d wayland="" args=() name value differ new started t
+    why=$(cannot); [ -z "$why" ] || die "$why"
+    missing=$(missing_tools); [ -z "$missing" ] || die "missing: $missing (the packages to build Qt with are not all installed)"
+    [ -s "$HERE/qt/gui-glass-blend.patch" ] && [ -s "$HERE/qt/wayland-opaque-region.patch" ] || die "the patches are not beside this script ($HERE/qt)"
+    VERSION=$(qt_version); FROM=""
+    h=$(headers); d=$(libdir)
+    started=$(stamp)
+    # (the paths of the session are for programs that run in it: a tool of the build that found another Qt would fail)
+    unset LD_LIBRARY_PATH LD_PRELOAD QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QTDIR CFLAGS CXXFLAGS CPPFLAGS LDFLAGS DESTDIR
+    take_src
+    rm -rf "${SRC:?}/apt" "${SRC:?}/build" # (of an earlier run)
+
+    say "Qt $VERSION: fetching the sources"
+    get_source "$d/$GUI" qtbase src/gui/painting/qbackingstoredefaultcompositor.cpp || die "the sources of Qt $VERSION could not be had (logs in $SRC/qtbase)"
+    BASE="$TREE"
+    correct gui-glass-blend.patch "$BASE" src/gui/painting/qbackingstoredefaultcompositor.cpp || die "the first correction does not fit this Qt ($VERSION)"
+    if [ -e "$d/$WAY" ]; then
+        # (part of qtbase since Qt 6.12, a module of its own before)
+        if [ -e "$BASE/src/plugins/platforms/wayland/qwaylandwindow.cpp" ]; then
+            wayland=in
+            correct wayland-opaque-region.patch "$BASE" src/plugins/platforms/wayland/qwaylandwindow.cpp || die "the second correction does not fit this Qt ($VERSION)"
+        else
+            wayland=apart
+            [ -e "$h/QtWaylandClient/$VERSION/QtWaylandClient/private/qwaylandwindow_p.h" ] || die "missing: the development files of Qt's Wayland client"
+            get_source "$d/$WAY" qtwayland src/client/qwaylandwindow.cpp || die "the sources of Qt's Wayland client $VERSION could not be had (logs in $SRC/qtwayland)"
+            correct wayland-opaque-region.patch "$TREE" src/client/qwaylandwindow.cpp || die "the second correction does not fit this Qt ($VERSION)"
+        fi
+    fi
+    say "sources: $FROM"
+
+    say "configuring with the features of the installed Qt"
+    while read -r name value; do
+        args+=("-DFEATURE_$name=$([ "$value" = 1 ] && echo ON || echo OFF)")
+    done < <(installed_features qconfig qtcore qtgui)
+    [ "${#args[@]}" -gt 100 ] || die "the features of the installed Qt could not be read ($h)"
+    cmake -S "$BASE" -B "$SRC/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF \
+        -DQT_GENERATE_SBOM=OFF -DFEATURE_{sql,network,printsupport,testlib,separate_debug_info,libinput,mtdev,tslib,vnc,linuxfb}=OFF \
+        "${args[@]}" >"$SRC/configure.log" 2>&1 || {
+        grep -E '^(ERROR|CMake Error)' -A4 "$SRC/configure.log" | grep -vE '^--$|Call Stack' | head -n 12 | sed 's/^/    /' >&2
+        die "Qt could not be configured like the installed one: a development package is missing (log: $SRC/configure.log)"
+    }
+    differ=$(different_features qconfig qtcore qtgui)
+    [ -z "$differ" ] || die "the build would differ from the installed Qt in: $differ"
+    [ "${QT_NG_STOP:-}" != configure ] || { say "stopped after the configuration, as asked"; return 0; } # (for tests)
+
+    say "building Qt Gui${wayland:+ and the Wayland client} (JOBS=$JOBS; this takes a while)"
+    t=(Gui); [ "$wayland" = in ] && t+=(WaylandClient)
+    nice -n 15 cmake --build "$SRC/build" --target "${t[@]}" -j"$JOBS" >"$SRC/build.log" 2>&1 || { tail -n 15 "$SRC/build.log" >&2; die "the build failed (log: $SRC/build.log)"; }
+    if [ "$wayland" = apart ]; then
+        # (against the installed Qt, as the distribution does: the module needs nothing of what was changed above)
+        cmake -S "$TREE" -B "$SRC/build/wayland" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF \
+            -DQT_GENERATE_SBOM=OFF >"$SRC/configure-wayland.log" 2>&1 || die "Qt's Wayland client could not be configured (log: $SRC/configure-wayland.log)"
+        differ=$(different_features qtwaylandclient)
+        [ -z "$differ" ] || die "the build of the Wayland client would differ from the installed one in: $differ"
+        nice -n 15 cmake --build "$SRC/build/wayland" --target WaylandClient -j"$JOBS" >>"$SRC/build.log" 2>&1 || { tail -n 15 "$SRC/build.log" >&2; die "the build of the Wayland client failed (log: $SRC/build.log)"; }
+    fi
+
+    say "checking it against the installed Qt"
+    new="$PREFIX/lib.new"
+    mkdir -p "$PREFIX" && rm -rf "${PREFIX:?}/lib.new" && mkdir "$new" || die "$PREFIX cannot be written"
+    for name in "$GUI" ${wayland:+"$WAY"}; do
+        value=$(built_file "$SRC/build" "$name")
+        [ -f "$value" ] && cp "$value" "$new/$name" && strip --strip-unneeded "$new/$name" || refuse "$name was not built"
+        printf 'file(RPATH_REMOVE FILE "%s")\n' "$new/$name" >"$SRC/rpath.cmake"
+        cmake -P "$SRC/rpath.cmake" >/dev/null 2>&1 || refuse "the build folder's path could not be taken out of $name"
+        why=$(check_library "$new/$name" "$d/$name" "$([ "$name" = "$GUI" ] && echo ng_qt_glass_blend || echo ng_qt_wayland_opaque)") || refuse "$why"
+    done
+    mkdir -p "$SRC/check"
+    why=$(check_program "$new" "$SRC/check") || refuse "$why"
+    # (the system was updated while it was building)
+    [ "$(stamp)" = "$started" ] || refuse "Qt was updated meanwhile, build it again"
+
+    # Beside the old ones, then swapped: running programs keep the files they have loaded. The mark of the Qt it was
+    # built for comes last, and while it is away nothing of ours is used
+    rm -rf "${PREFIX:?}/for" "${PREFIX:?}/lib.old"
+    under_lock link_off || link_off
+    { [ ! -e "$PREFIX/lib" ] || mv -T "$PREFIX/lib" "$PREFIX/lib.old"; } && mv -T "$new" "$PREFIX/lib" || die "the libraries could not be put in $PREFIX/lib"
+    rm -rf "${PREFIX:?}/lib.old"
+    if [ "$HERE" != "$PREFIX" ]; then
+        # (the session and the user need this script when the sources are gone)
+        mkdir -p "$PREFIX/qt"
+        cp "$HERE/qt/"*.patch "$PREFIX/qt/" && cp "$HERE/qt-ng" "$PREFIX/.qt-ng.new" && chmod 755 "$PREFIX/.qt-ng.new" && mv -f "$PREFIX/.qt-ng.new" "$PREFIX/qt-ng" \
+            || die "$PREFIX/qt-ng could not be written"
+    fi
+    printf '%s\n' "$FROM" >"$PREFIX/source"
+    printf '%s\n' "$started" >"$PREFIX/for"
+    # (built again while it was on: in use again, for the programs started from now)
+    under_lock follow
+    [ "${QT_NG_KEEP:-0}" = 1 ] || drop_src
+    say "installed in $PREFIX (Qt $VERSION)"
+}
+refuse() { rm -rf "${PREFIX:?}/lib.new"; rmdir "$PREFIX" 2>/dev/null; die "not installed: $1"; }
+
+# ---- the commands ---------------------------------------------------------------------------------------------------
+
+case "${1:-}" in
+can)
+    why=$(cannot)
+    [ -z "$why" ] || { echo "$why"; exit 1; } ;;
+build) build ;;
+on)
+    built_for_this || die "there is no build for the installed Qt: \"build\" first"
+    [ -x "$PREFIX/qt-ng" ] || die "$PREFIX/qt-ng is missing: \"build\" again"
+    rm -f "${PREFIX:?}/off" "${PREFIX:?}/trying" "${PREFIX:?}/told"
+    mkdir -p "$(dirname "$ENVFILE")" || die "$ENVFILE cannot be written"
+    cat >"$ENVFILE.new" <<'END'
+# qt-ng: the distribution's Qt with two corrections for see-through windows (see ~/.local/qt-ng/qt-ng). Used only while
+# the installed Qt is the one it was built for, and switched off by itself after a login that did not stay up.
+# To be rid of it from a text console (Ctrl+Alt+F3): ~/.local/qt-ng/qt-ng off, or delete this file.
+if [ -x "$HOME/.local/qt-ng/qt-ng" ] && "$HOME/.local/qt-ng/qt-ng" login >/dev/null 2>&1; then
+    case ":$LD_LIBRARY_PATH:" in
+    *":$HOME/.local/qt-ng/active:"*) ;;
+    *) export LD_LIBRARY_PATH="$HOME/.local/qt-ng/active${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+    esac
+fi
+END
+    mv -f "$ENVFILE.new" "$ENVFILE" || die "$ENVFILE cannot be written"
+    say "on: log out and in" ;;
+off)
+    rm -f "${ENVFILE:?}" "${PREFIX:?}/trying"
+    under_lock link_off || link_off
+    say "off: programs started from now use the distribution's Qt, the desktop from the next login" ;;
+login)
+    # (nothing here may keep the login waiting or fail it: at worst the libraries are not used)
+    [ -d "$PREFIX" ] || exit 1
+    if [ -e "$PREFIX/trying" ]; then switch_off "the last login did not stay up"; fi
+    if [ -e "$PREFIX/off" ]; then
+        link_off
+        # (said once, when there is a desktop to say it on)
+        [ -e "$PREFIX/told" ] || { touch "$PREFIX/told"; aside qt-ng-tell --on-active=45 -- tell || alone tell 45; }
+        exit 1
+    fi
+    if ! built_for_this || other_qt >/dev/null; then link_off; exit 1; fi
+    date >"$PREFIX/trying" || exit 1 # (a full disk: without the mark there is no way back)
+    under_lock follow || { link_off; rm -f "${PREFIX:?}/trying"; exit 1; }
+    aside qt-ng-stayed -- stayed || alone stayed
+    # (Qt updated while the desktop is running: programs started afterwards must not get ours with it)
+    # (an update writes hundreds of files there: with systemd's usual limits on how often a unit starts, five in ten
+    # seconds, the watch failed in the middle of it and was gone for the rest of the session)
+    aside qt-ng-watch --path-property=PathChanged="$(libdir)" --path-property=TriggerLimitIntervalSec=0 --property=StartLimitIntervalSec=0 -- check || alone watch
+    exit 0 ;;
+stayed)
+    # the login is good when the shell and KWin have been the same processes for a minute and a half
+    last="" since=$SECONDS
+    while [ "$SECONDS" -lt 420 ]; do
+        now=$(desktop_pids)
+        [ "$now" = "$last" ] || { last="$now"; since=$SECONDS; }
+        [ -n "$now" ] && [ $((SECONDS - since)) -ge 90 ] && { rm -f "${PREFIX:?}/trying"; exit 0; }
+        sleep 5
+    done
+    [ -e "$PREFIX/trying" ] || exit 0
+    switch_off "the desktop did not come up, or kept restarting"
+    rm -f "${PREFIX:?}/told" ;;
+check)
+    # (once more when Qt changed meanwhile: a change that comes while this runs does not start it again)
+    while :; do
+        seen=$(stamp)
+        under_lock follow || link_off
+        sleep 1
+        [ "$(stamp)" = "$seen" ] && break
+    done ;;
+watch)
+    while [ -e "$ENVFILE" ] && { [ "$SECONDS" -lt 420 ] || [ -n "$(desktop_pids)" ]; }; do "$0" check; sleep 20; done ;;
+tell)
+    sleep "${2:-0}"
+    [ -e "$PREFIX/off" ] && command -v notify-send >/dev/null && notify-send -a "NG desktop" "The corrected Qt was switched off" \
+        "$(sed 's/^[^:]*: //' "$PREFIX/off"). The distribution's Qt is in use. To try again: ~/.local/qt-ng/qt-ng on" ;;
+status)
+    echo "system:   Qt $(qt_version 2>/dev/null)"
+    if [ ! -e "$PREFIX/lib/$GUI" ]; then echo "built:    no"
+    elif built_for_this; then echo "built:    yes, for the installed Qt"
+    else echo "built:    for another Qt than the installed one: \"build\" again to use it"; fi
+    [ -s "$PREFIX/source" ] && echo "from:     $(cat "$PREFIX/source")"
+    if [ -e "$PREFIX/off" ]; then echo "session:  switched off by itself, $(cat "$PREFIX/off"); \"on\" to try again"
+    elif [ ! -r "$ENVFILE" ]; then echo "session:  off"
+    elif ! built_for_this; then echo "session:  on, waiting for a build for the installed Qt"
+    else case ":${LD_LIBRARY_PATH:-}:" in *":$ACTIVE:"*) echo "session:  on" ;; *) echo "session:  on from the next login" ;; esac; fi ;;
+remove)
+    rm -f "${ENVFILE:?}" "${ENVFILE:?}.new"
+    if command -v systemctl >/dev/null; then
+        timeout 5 systemctl --user stop qt-ng-watch.path qt-ng-watch.service qt-ng-stayed.service qt-ng-tell.timer >/dev/null 2>&1
+    fi
+    drop_src
+    under_lock link_off # (waits for a check that is at work: it would make the folder again)
+    rm -rf "${PREFIX:?}" || die "$PREFIX could not be removed"
+    say "removed: programs started from now use the distribution's Qt, the desktop from the next login" ;;
+*) sed -n '5,32p' "$HERE/qt-ng" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+esac

@@ -1,0 +1,37 @@
+--- a/src/gui/painting/qbackingstoredefaultcompositor.cpp
++++ b/src/gui/painting/qbackingstoredefaultcompositor.cpp
+@@ -9,6 +9,12 @@
+ #include <qpa/qplatformgraphicsbuffer.h>
+ #include <QtCore/qfile.h>
+ 
++// Breeze NG: a symbol of its own by which Breeze NG's style and Kirigami plugin know that this Qt has the correction below
++extern "C" Q_DECL_EXPORT int ng_qt_glass_blend()
++{
++    return 1;
++}
++
+ QT_BEGIN_NAMESPACE
+ 
+ using namespace Qt::StringLiterals;
+@@ -294,7 +300,9 @@
+         blend.srcColor = QRhiGraphicsPipeline::SrcAlpha;
+         blend.dstColor = QRhiGraphicsPipeline::OneMinusSrcAlpha;
+         blend.srcAlpha = QRhiGraphicsPipeline::One;
+-        blend.dstAlpha = QRhiGraphicsPipeline::One;
++        // Breeze NG: blended over the window's opacity like the colour, not added to it (a see-through view made the
++        // window under it opaque, and what it draws came out of another tone)
++        blend.dstAlpha = QRhiGraphicsPipeline::OneMinusSrcAlpha;
+         ps->setTargetBlends({ blend });
+     }
+         break;
+@@ -305,7 +313,9 @@
+         blend.srcColor = QRhiGraphicsPipeline::One;
+         blend.dstColor = QRhiGraphicsPipeline::OneMinusSrcAlpha;
+         blend.srcAlpha = QRhiGraphicsPipeline::One;
+-        blend.dstAlpha = QRhiGraphicsPipeline::One;
++        // Breeze NG: blended over the window's opacity like the colour, not added to it (a see-through view made the
++        // window under it opaque, and what it draws came out of another tone)
++        blend.dstAlpha = QRhiGraphicsPipeline::OneMinusSrcAlpha;
+         ps->setTargetBlends({ blend });
+     }
+         break;

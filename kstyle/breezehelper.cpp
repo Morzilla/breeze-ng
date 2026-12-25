@@ -202,7 +202,7 @@ QColor Helper::ink(const QPalette &palette)
 
 // The windows' opacity in Aurora (10-100): the setting, or the preset of the scheme when the setting is "automatic",
 // which it is until the user moves the slider. Presets asked for on 2026-12-03: window 60 and sidebar 50 on a dark
-// scheme (65 since 2026-12-25), 40 and 40 on a light one (menus 75 on both)
+// scheme, 40 and 40 on a light one (menus 75 on both)
 int Helper::auroraBodyOpacity(bool dark)
 {
     const int set = StyleConfigData::auroraBodyOpacity();
@@ -212,8 +212,7 @@ int Helper::auroraBodyOpacity(bool dark)
 qreal Helper::auroraSidebarOpacity(bool dark)
 {
     const int set = StyleConfigData::auroraSidebarOpacity();
-    // (dark: 65, was 50, thinner than the window itself: over a white desktop the sidebar's text could hardly be read)
-    return (set < 0 ? (dark ? 65 : 40) : qBound(0, set, 100)) / 100.0;
+    return (set < 0 ? (dark ? 50 : 40) : qBound(0, set, 100)) / 100.0;
 }
 
 qreal Helper::auroraWindowOpacity(bool dark) const
@@ -594,7 +593,7 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
     if (look && inset > 1) {
         renderPanelShadow(painter, card, radius, isDark(palette));
     }
-    // The sidebars' own opacity (AuroraSidebarOpacity; -1: the scheme's preset, 65 on a dark one and 40 on a light
+    // The sidebars' own opacity (AuroraSidebarOpacity; -1: the scheme's preset, 50 on a dark one and 40 on a light
     // one), as Dolphin NG's panel has it (DolphinDockWidget::paintEvent): the window's glass under the card is
     // thinned to it, or thickened with the window's colour, before the veil. Only Dolphin NG followed the setting:
     // beside it the sidebar of System Settings was the window's glass, another tone and another opacity (2026-12-15).

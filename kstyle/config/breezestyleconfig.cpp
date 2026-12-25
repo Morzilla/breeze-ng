@@ -1603,7 +1603,8 @@ public:
         QFont bold = font();
         bold.setWeight(QFont::DemiBold);
         const QFontMetrics metrics(bold);
-        return {metrics.horizontalAdvance(text()) + 22, metrics.height() + 11};
+        // (System Settings gives every button a letter for the keyboard: "Pia&tti", the "&" is not written)
+        return {metrics.size(Qt::TextShowMnemonic, text()).width() + 22, metrics.height() + 11};
     }
     QSize minimumSizeHint() const override
     {
@@ -1629,7 +1630,7 @@ protected:
         face.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
         p.setFont(face);
         p.setPen(isChecked() ? ngOnAccent(pal) : pal.color(QPalette::WindowText));
-        p.drawText(rect(), Qt::AlignCenter, text());
+        style()->drawItemText(&p, rect(), Qt::AlignCenter | Qt::TextShowMnemonic, pal, true, text());
     }
     void enterEvent(QEnterEvent *) override
     {
@@ -3129,7 +3130,7 @@ QWidget *StyleConfig::pageLights()
             };
             const bool darkNow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
             m_auroraBody->setValue(darkNow ? 60 : 40);
-            m_auroraSidebar->setValue(darkNow ? 65 : 40);
+            m_auroraSidebar->setValue(darkNow ? 50 : 40);
             m_bodyAuto = m_sidebarAuto = true;
             m_auroraPanel->setValue(preset("AuroraPanelVeil"));
             m_auroraButton->setValue(preset("AuroraButtonVeil"));
@@ -3810,7 +3811,7 @@ void StyleConfig::save()
     // are the user's)
     const bool darkNow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
     m_bodyAuto = m_bodyAuto && m_auroraBody->value() == (darkNow ? 60 : 40);
-    m_sidebarAuto = m_sidebarAuto && m_auroraSidebar->value() == (darkNow ? 65 : 40);
+    m_sidebarAuto = m_sidebarAuto && m_auroraSidebar->value() == (darkNow ? 50 : 40);
     StyleConfigData::setAuroraBodyOpacity(m_bodyAuto ? -1 : m_auroraBody->value());
     StyleConfigData::setAuroraSidebarOpacity(m_sidebarAuto ? -1 : m_auroraSidebar->value());
     StyleConfigData::setAuroraPanelVeil(m_auroraPanel->value());
@@ -4189,7 +4190,7 @@ void StyleConfig::updateChanged()
         || m_applyDecoration->isChecked() != settings.readEntry("ApplyDecoration", true) || m_applyColours->isChecked() != settings.readEntry("ApplyColours", true)
         || m_windowOpacity->value() != StyleConfigData::windowOpacity() || m_menuOpacity->value() != StyleConfigData::menuOpacity()
         || m_auroraBody->value() != ngOpacityShown(StyleConfigData::auroraBodyOpacity(), 60, 40)
-        || m_auroraSidebar->value() != ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 65, 40) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
+        || m_auroraSidebar->value() != ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 50, 40) || m_auroraPanel->value() != StyleConfigData::auroraPanelVeil()
         || m_auroraButton->value() != StyleConfigData::auroraButtonVeil() || m_auroraLights->value() != StyleConfigData::auroraLights()
         || m_auroraAccentStrength->value() != StyleConfigData::auroraAccentStrength() || m_auroraSecondStrength->value() != StyleConfigData::auroraSecondStrength()
         || m_auroraMenuAccent->value() != StyleConfigData::auroraMenuAccent() || m_auroraGrain->value() != StyleConfigData::auroraGrain()
@@ -4233,7 +4234,7 @@ void StyleConfig::load()
     m_bodyAuto = StyleConfigData::auroraBodyOpacity() < 0;
     m_sidebarAuto = StyleConfigData::auroraSidebarOpacity() < 0;
     m_auroraBody->setValue(ngOpacityShown(StyleConfigData::auroraBodyOpacity(), 60, 40));
-    m_auroraSidebar->setValue(ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 65, 40));
+    m_auroraSidebar->setValue(ngOpacityShown(StyleConfigData::auroraSidebarOpacity(), 50, 40));
     m_auroraPanel->setValue(StyleConfigData::auroraPanelVeil());
     m_auroraButton->setValue(StyleConfigData::auroraButtonVeil());
     m_auroraLights->setValue(StyleConfigData::auroraLights());
