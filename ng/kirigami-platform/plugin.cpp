@@ -5145,6 +5145,7 @@ private:
                 guard->setProperty("_breeze_ng_glass", veil ? 5 : 6);
                 cardShadow(owner);
                 messageGlass(owner);
+                navigationTab(owner);
                 return;
             }
             const bool view = guard->colorSet() == PlatformTheme::View && !window;
@@ -5190,6 +5191,7 @@ private:
             }
             cardShadow(owner);
             messageGlass(owner);
+            navigationTab(owner);
             // the window this item is shown in: its glass is set up here too, when the window's own theme came
             // first in a way that missed it (the Welcome Center was seen with a plain white window: QQuickWindow's
             // own default colour, no sheet and no lights, under a title bar that had them)
@@ -5295,6 +5297,30 @@ private:
         fade();
         QTimer::singleShot(0, card, fade);
         QTimer::singleShot(300, card, fade);
+    }
+
+    // The chosen tab of Kirigami's navigation bar ("Focus" in Window Behavior) is a square block with an outline: round,
+    // as the version in ng/native/kirigami-controls, which no package installs, and with no outline
+    static void navigationTab(QObject *owner)
+    {
+        auto ground = qobject_cast<QQuickItem *>(owner);
+        QObject *tab = ground;
+        for (int depth = 0; tab && depth < 3 && !QByteArray(tab->metaObject()->className()).startsWith("NavigationTabButton"); ++depth) {
+            tab = tab->parent();
+        }
+        if (!tab || tab == ground || tab->property("background").value<QObject *>() != ground) {
+            return;
+        }
+        const auto children = ground->childItems();
+        for (QQuickItem *child : children) {
+            if (child->inherits("QQuickRectangle")) {
+                child->setProperty("radius", 12.0);
+                // (the button's own; the other is the ring of the keyboard's focus, 3 px)
+                if (auto *border = child->property("border").value<QObject *>(); border && border->property("width").toReal() <= 1.0) {
+                    border->setProperty("width", 0);
+                }
+            }
+        }
     }
 
     // Kirigami's inline message (the coloured strip: "codec not found", "restart needed") draws a block of its
