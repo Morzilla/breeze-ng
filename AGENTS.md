@@ -74,13 +74,16 @@ Qt adds the opacity of a see-through view (`QQuickWidget`: System Settings' page
 window's instead of blending it over, so what such a view painted see-through came out grey and too solid. In Aurora the
 view therefore has nothing under it and paints its own piece of the glass: `GlassUnder` (ng/kirigami-platform/plugin.cpp),
 an item at the very bottom of the view, shows the picture that `OwnGlass` (kstyle/breezeownglass.cpp, through
-`Style::ngGlassUnder`) makes by rendering the widgets under the view, and `OwnGlass` watches them for changes. On the
-view's offscreen window, `_breeze_ng_glass_right` says that see-through paint comes out right there (`glassRight()`):
-cards, rows and text go by it. A view stays stacked on top of the window, as it was before, with Vulkan, when its program
-paints under the scene itself, in a window that is not glass, and when the program put it on top of other widgets. With a
-corrected Qt Gui (symbol `ng_qt_glass_blend`) none of this runs. Known limit: a see-through widget lying over such a view
-comes out too solid. `BREEZE_NG_NO_OWN_GLASS=1` switches it off for one application, `BREEZE_NG_DEBUG_GLASSUNDER=1` logs
-each picture and what it cost.
+`Style::ngGlassUnder`) makes by rendering the widgets under the view, and `OwnGlass` watches them for changes. The
+picture is made before the view draws its frame, never during it: rendering a widget sends the window's waiting resizes
+first, and a second view would begin a frame inside the first (`QQuickRenderControl: Attempted to beginFrame()` in the
+log means just that). On the view's offscreen window, `_breeze_ng_glass_right` says that see-through paint comes out
+right there (`glassRight()`): cards, rows and text go by it. A view stays stacked on top of the window, grey as before,
+with Vulkan, when its program paints under the scene itself, in a window that is not glass, and in the cases of
+`OwnGlass::mustStack()`: a see-through widget lying over the view, a graphics effect, a native child window. With a
+corrected Qt Gui (symbol `ng_qt_glass_blend`) none of this runs. `BREEZE_NG_NO_OWN_GLASS=1` switches it off for one application, `BREEZE_NG_DEBUG_GLASSUNDER=1` logs
+each picture and what it cost, and why a view stays on top. The text of these views has no sub-pixel smoothing with any Qt
+(`greyView()` in the plugin).
 
 ### The settings window
 

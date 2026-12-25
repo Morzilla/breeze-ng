@@ -12589,6 +12589,13 @@ QImage Breeze::Style::ngGlassUnder(QObject *window)
     return _helper->isAurora() ? _ownGlass->picture(window) : QImage();
 }
 
+void Breeze::Style::ngGlassUnderWanted(QObject *window)
+{
+    if (_helper->isAurora()) {
+        _ownGlass->wanted(window);
+    }
+}
+
 void Breeze::Style::ngGlassUnderRefuse(QObject *window)
 {
     _ownGlass->refuse(window);

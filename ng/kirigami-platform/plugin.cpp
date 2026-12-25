@@ -1215,6 +1215,7 @@ public:
             // text are chosen before)
             window->setProperty("_breeze_ng_glass_right", true);
             window->setProperty("_breeze_ng_glass_item", QVariant::fromValue(QPointer<QObject>(new GlassUnder(window, notifier))));
+            QMetaObject::invokeMethod(const_cast<QObject *>(style), "ngGlassUnderWanted", Qt::DirectConnection, Q_ARG(QObject *, window));
         }
     }
 
@@ -1243,7 +1244,6 @@ protected:
             return nullptr;
         }
         auto *node = static_cast<QSGImageNode *>(old);
-        const qreal painted = clock.nsecsElapsed() / 1e6;
         // (the same picture again: asked for in case, nothing to send to the graphics card)
         const size_t mark = qHashMulti(0, qHashBits(under.constBits(), under.sizeInBytes()), under.width(), under.offset().x(), under.offset().y(), under.devicePixelRatio());
         const bool same = node && mark == m_shown;
@@ -1260,7 +1260,7 @@ protected:
         }
         static const bool debug = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_GLASSUNDER");
         if (debug) {
-            qWarning("breeze-ng glass under: %s %dx%d, painted in %.2f ms, all %.2f ms", same ? "same" : "new", under.width(), under.height(), painted, clock.nsecsElapsed() / 1e6);
+            qWarning("breeze-ng glass under: %s %dx%d, taken in %.2f ms", same ? "same" : "new", under.width(), under.height(), clock.nsecsElapsed() / 1e6);
         }
         return node;
     }
@@ -4239,6 +4239,64 @@ public Q_SLOTS:
 
 public:
 
+    // The same for what does not go by the application's font, in a view inside a window of widgets: the fonts Kirigami's
+    // themes hand out, and those of Qt Quick's controls, which come from the platform theme and go down from a control to
+    // all that is in it (the page titles and the sidebar of System Settings had coloured rims on a light scheme)
+    static void greyView(PlatformTheme *theme, QQuickItem *item)
+    {
+        static const bool off = qEnvironmentVariableIsSet("BREEZE_NG_SUBPIXEL_TEXT");
+        if (off) {
+            return;
+        }
+        QQuickItem *top = nullptr;
+        for (QQuickItem *up = item; up; up = up->parentItem()) {
+            if (!up->inherits("QQuickControl") && !up->inherits("QQuickLabel")) {
+                continue;
+            }
+            if (up->property("font").value<QFont>().styleStrategy() & QFont::NoSubpixelAntialias) {
+                top = nullptr; // (it has it from above already)
+                break;
+            }
+            top = up;
+        }
+        if (top) {
+            // (only this is asked of it: the rest stays as the control has it, by the font's resolve mask)
+            QFont font = top->property("font").value<QFont>();
+            font.setStyleStrategy(QFont::StyleStrategy(font.styleStrategy() | QFont::NoSubpixelAntialias));
+            top->setProperty("font", font);
+        }
+        if (theme->property("_breeze_ng_grey_fonts").toBool()) {
+            return;
+        }
+        theme->setProperty("_breeze_ng_grey_fonts", true);
+        // (the setters are for a platform's plugin, protected: reached through a class that may name them)
+        struct Open : public PlatformTheme {
+            static auto small()
+            {
+                return &Open::setSmallFont;
+            }
+            static auto plain()
+            {
+                return &Open::setDefaultFont;
+            }
+        };
+        auto apply = [theme] {
+            auto grey = [](QFont font) {
+                font.setStyleStrategy(QFont::StyleStrategy(font.styleStrategy() | QFont::NoSubpixelAntialias));
+                return font;
+            };
+            if (const QFont font = theme->smallFont(); !(font.styleStrategy() & QFont::NoSubpixelAntialias)) {
+                (theme->*Open::small())(grey(font));
+            }
+            if (const QFont font = theme->defaultFont(); !(font.styleStrategy() & QFont::NoSubpixelAntialias)) {
+                (theme->*Open::plain())(grey(font));
+            }
+        };
+        apply();
+        QObject::connect(theme, &PlatformTheme::smallFontChanged, theme, apply, Qt::QueuedConnection);
+        QObject::connect(theme, &PlatformTheme::defaultFontChanged, theme, apply, Qt::QueuedConnection);
+    }
+
     PlatformTheme *createPlatformTheme(QObject *parent) override
     {
         PlatformPluginFactory *factory = real();
@@ -5078,6 +5136,7 @@ private:
                     }
                     if (look.aurora && itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow")) {
                         GlassUnder::on(itemWindow, m_notifier);
+                        greyView(guard, item);
                     }
                     // the text shadow, in any window the item is shown in: a Qt Quick window, or the one a view inside
                     // a window of widgets (System Settings) is drawn in offscreen

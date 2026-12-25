@@ -82,6 +82,7 @@ public:
     /// Breeze NG: what the widgets paint under the view that draws the given offscreen window, for the Kirigami plugin's
     /// GlassUnder to paint at the bottom of the view; and the way back for a view that cannot have it. See OwnGlass
     Q_INVOKABLE QImage ngGlassUnder(QObject *window);
+    Q_INVOKABLE void ngGlassUnderWanted(QObject *window);
     Q_INVOKABLE void ngGlassUnderRefuse(QObject *window);
     void ngSliderGradient(QPainter *painter, const QRectF &fill, const QRectF &groove, const QPalette &palette, bool horizontal, bool reversed) const;
     /** the same, with the sides of the card that lie on the window's edges (Qt::Edges; used when SidebarFlush is on) */
