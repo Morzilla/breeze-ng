@@ -921,6 +921,12 @@ void Style::polish(QWidget *widget)
         calendarPalette.setColor(QPalette::HighlightedText, calendarPalette.color(QPalette::WindowText));
         widget->setPalette(calendarPalette);
 
+    } else if (_helper->isAurora() && widget->metaObject() == &QWidget::staticMetaObject && widget->autoFillBackground()
+               && std::any_of(widget->children().cbegin(), widget->children().cend(), [](const QObject *child) { return child->inherits("KUrlNavigator"); })) {
+        // Breeze NG Aurora: the strip that holds a program's path (Gwenview's) filled itself: a dark band on the glass
+        widget->setAutoFillBackground(false);
+        widget->setProperty("_breeze_ng_unfilled", true);
+
     } else if (widget->inherits("QTipLabel")) {
         setTranslucentBackground(widget);
 
