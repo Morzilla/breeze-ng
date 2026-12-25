@@ -70,7 +70,7 @@
       <default>-1</default>
     </entry>
     <!-- Breeze NG Aurora: opacity (0-100) of the sidebar's glass (Dolphin NG, Dialog NG); -1: the window's -->
-    <!-- (-1, the default: the preset of the colour scheme, 65 on a dark one and 40 on a light one) -->
+    <!-- (-1, the default: the preset of the colour scheme, 50 on a dark one and 40 on a light one) -->
     <entry name="AuroraSidebarOpacity" type="Int">
       <default>-1</default>
     </entry>
