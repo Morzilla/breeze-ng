@@ -7665,8 +7665,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         static const bool glassFixed = dlsym(RTLD_DEFAULT, "ng_qt_glass_blend") != nullptr;
         if (_helper->isAurora() && !glassFixed && _helper->isDark(palette) && control && control->property("_breeze_ng_in_widgets").toBool() && color.alpha() > 0 && color.alpha() < 255 && painter->device()) {
             const bool dark = _helper->isDark(palette);
-            const int set = StyleConfigData::auroraSidebarOpacity();
-            const qreal card = (set < 0 ? (dark ? 50 : 40) : qBound(0, set, 100)) / 100.0;
+            const qreal card = Helper::auroraSidebarOpacity(dark);
             const qreal under = 1.0 - (1.0 - card) * (1.0 - _helper->auroraVeilColor(palette, false).alphaF());
             const qreal dpr = painter->device()->devicePixelRatioF();
             QImage sheet((QSizeF(option->rect.size()) * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
