@@ -134,16 +134,19 @@ login)
         --property=StartLimitIntervalSec=0 -- check || alone watch
     exit 0 ;;
 stayed)
-    # the login is good when the shell and KWin have been the same processes for a minute and a half
-    last="" since=$SECONDS
-    while [ "$SECONDS" -lt 420 ] && [ -e "$STATE/trying" ]; do
+    # the login is good when the shell and KWin have been the same processes for a minute and a half, within seven minutes.
+    # (counted in rounds of five seconds: the clock jumps over a suspended computer, and when it is set right after a start)
+    last="" same=0
+    for ((round = 0; round < 84; round++)); do
+        [ -e "$STATE/trying" ] || exit 0
         now=$(desktop_pids)
         if [ "$now" != "$last" ]; then
             [ -z "$last" ] || echo "restarted" >>"$STATE/trying"
-            last="$now"; since=$SECONDS
+            last="$now"; same=0
         fi
-        [ -n "$now" ] && [ $((SECONDS - since)) -ge 90 ] && { rm -f "${STATE:?}/trying"; exit 0; }
+        [ -n "$now" ] && [ "$same" -ge 18 ] && { rm -f "${STATE:?}/trying"; exit 0; }
         sleep 5
+        same=$((same + 1))
     done
     [ -e "$STATE/trying" ] || exit 0
     rm -f "${STATE:?}/told"
