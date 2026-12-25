@@ -3,6 +3,7 @@
 # Copyright (c) 2026 Morzilla
 #
 # qt-ng: Fedora's own Qt with two small corrections for see-through windows (package qt-ng of the NG desktop).
+# A developer option: Breeze NG looks right with Fedora's Qt too.
 #
 #   qt-ng status     what is in use, and why
 #   qt-ng off        back to Fedora's Qt: new programs at once, the desktop from the next login
@@ -164,7 +165,9 @@ check)
         sleep 1
     done ;;
 watch)
-    while [ "$SECONDS" -lt 420 ] || [ -n "$(desktop_pids)" ]; do "$SELF" check; sleep 20; done ;;
+    # (the desktop has seven minutes to come up, in rounds for the same reason)
+    round=0
+    while [ "$round" -lt 21 ] || [ -n "$(desktop_pids)" ]; do "$SELF" check; sleep 20; round=$((round + 1)); done ;;
 tell)
     sleep "${2:-0}"
     [ -e "$STATE/off" ] && command -v notify-send >/dev/null && notify-send -a "NG desktop" "The corrected Qt was switched off" \
@@ -179,5 +182,5 @@ status)
     if o=$(other_qt); then echo "session:  another corrected Qt comes first, in $o"
     elif [ -e "$ACTIVE/$GUI" ] && case ":${LD_LIBRARY_PATH:-}:" in *":$ACTIVE:"*) ;; *) false ;; esac; then echo "session:  in use"
     else echo "session:  not in use"; fi ;;
-*) sed -n '5,21p' "$SELF" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+*) sed -n '5,22p' "$SELF" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
 esac

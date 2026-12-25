@@ -38,7 +38,7 @@
 Name:           qt-ng
 Version:        1.0^%{snapdate}git%{shortcommit}
 Release:        1%{?qtbuilt}%{?dist}
-Summary:        Corrections to Qt for see-through windows, beside Fedora's Qt
+Summary:        Developer option: Qt with two corrections for see-through windows
 # the libraries as qt6-qtbase, the scripts MIT
 License:        (LGPL-3.0-only OR GPL-3.0-only WITH Qt-GPL-exception-1.0) AND MIT
 URL:            https://github.com/Morzilla/breeze-ng
@@ -77,10 +77,16 @@ Requires:       util-linux
 Recommends:     libnotify
 
 %description
+A developer option. Breeze NG looks right with Fedora's own Qt, and nothing of
+the NG desktop needs this package. It is for developers, and for trying the rare
+cases it still helps with: see-through widgets lying over a Qt Quick view, views
+under a fade effect, programs that paint under the scene themselves (video), and
+Vulkan when it is set by hand.
+
 Two libraries of Fedora's Qt, Qt Gui and the Wayland client, built from Fedora's
 own source packages with two small corrections that Qt itself does not have yet:
-a see-through Qt Quick view inside a window no longer turns the glass under it
-to solid grey, and a window that becomes see-through after it was made is no
+what a Qt Quick view paints see-through is blended over the window under it, not
+added to it as solid grey, and a window that becomes see-through after it was made is no
 longer taken for an opaque one.
 
 They lie in %{ourdir}, beside Fedora's, which stay as they are. Plasma's session
