@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-%global commit      c224d7d1be96f461ef2e55ad87e7d32da789fea7
+%global commit      1b8333fadf93aeaa452a7235585f79de5973e972
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612251702
+%global snapdate    202612252240
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Which build of Fedora's Qt the libraries are made from: version_release of qt6-qtbase. Each build of Qt needs
@@ -165,5 +165,5 @@ packaging/qt-ng/check-build.sh %{buildroot}%{ourdir} %{_libdir} "$PWD/qtbase" "$
 %{_sysconfdir}/xdg/plasma-workspace/shutdown/qt-ng.sh
 
 %changelog
-* Fri Dec 25 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 1.0^202612251702gitc224d7d-1
+* Fri Dec 25 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 1.0^202612252240git1b8333f-1
 - First package
