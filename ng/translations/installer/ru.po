@@ -237,18 +237,28 @@ msgstr "Установлена на этом компьютере и остаё�
 
 #: ng/install-gui.py
 msgctxt "qt_off"
-msgid "Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it."
-msgstr "Установлена на этом компьютере, но отключена и не используется. Она отключается сама, если сеанс после входа не удержался. Отметьте её, чтобы включить снова; кнопка «Удалить» на первой странице удаляет её."
+msgid "Installed on this computer, but switched off. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере, но отключена. Она отключается сама, если сеанс после входа не удержался. Отметьте её, чтобы включить снова; кнопка «Удалить» на первой странице удаляет её."
 
 #: ng/install-gui.py
 msgctxt "qt_stale"
-msgid "Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it."
-msgstr "Установлена на этом компьютере, но для другой версии Qt, поэтому не используется. Отметьте её, чтобы собрать заново; кнопка «Удалить» на первой странице удаляет её."
+msgid "Installed on this computer, but for another version of Qt: your distribution's is used. Tick it to build it again; Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере, но для другой версии Qt, поэтому используется Qt из дистрибутива. Отметьте её, чтобы собрать заново; кнопка «Удалить» на первой странице удаляет её."
+
+#: ng/install-gui.py
+msgctxt "qt_unknown"
+msgid "Installed on this computer, but its state could not be read. Tick it to put it right; Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере, но прочитать её состояние не удалось. Отметьте её, чтобы восстановить; кнопка «Удалить» на первой странице удаляет её."
 
 #: ng/install-gui.py
 msgctxt "qt_have_no"
-msgid "Installed on this computer, but not in use. Uninstall, on the first page, removes it."
-msgstr "Установлена на этом компьютере, но не используется. Кнопка «Удалить» на первой странице удаляет её."
+msgid "Installed on this computer. Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере. Кнопка «Удалить» на первой странице удаляет её."
+
+#: ng/install-gui.py
+msgctxt "qt_running"
+msgid "The running desktop still uses it, until the next login."
+msgstr "Запущенный рабочий стол ещё использует её до следующего входа."
 
 #: ng/install-gui.py
 msgctxt "qt_no"

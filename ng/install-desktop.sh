@@ -82,11 +82,22 @@ KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu eff
 # when they are installed. By name (--only, --uninstall --only) they are parts like the others
 is_dev() { [ "$1" = qt ]; }
 qt_installed() { [ -x "$HOME/.local/qt-ng/qt-ng" ]; }
-qt_state() { # of the installed one: "yes" (built for the installed Qt), "off" (the same, but switched off) or "stale" (for another Qt)
+qt_state() { # of the installed one: "yes" (built for the installed Qt), "off" (the same, but switched off), "stale" (for another Qt) or "unknown"
     local said
-    said=$("$HOME/.local/qt-ng/qt-ng" status 2>/dev/null) || true
-    case "$said" in *"built:    yes, for the installed Qt"*) ;; *) echo stale; return ;; esac
-    case "$said" in *"session:  off"*|*"session:  switched off"*) echo off ;; *) echo yes ;; esac
+    said=$("$HOME/.local/qt-ng/qt-ng" status 2>/dev/null) || { echo unknown; return; }
+    case "$said" in
+        *"built:    for another Qt"*) echo stale ;;
+        *"built:    yes, for the installed Qt"*"session:  off"*|*"built:    yes, for the installed Qt"*"session:  switched off"*) echo off ;;
+        *"built:    yes, for the installed Qt"*"session:  on"*) echo yes ;;
+        *) echo unknown ;;
+    esac
+}
+qt_running() { # the desktop that is running has it loaded: what is switched off meanwhile it keeps until the next login
+    local p
+    for p in $(pgrep -u "$(id -u)" -x plasmashell 2>/dev/null); do
+        if grep -qs '/\.local/qt-ng/' "/proc/$p/maps"; then return 0; fi
+    done
+    return 1
 }
 KEYS_TEXT=""
 for w in "${KEYS[@]}"; do KEYS_TEXT+="${KEYS_TEXT:+, }$w"; if is_dev "$w"; then KEYS_TEXT+=" [dev]"; fi; done
@@ -536,10 +547,12 @@ PICK=(1 1 1 1 1 0 1 1 1 1 0 0 0) # the system service, the third-party effects, 
 SHOWN=() # the places in KEYS of the parts that are in the list
 for i in "${!KEYS[@]}"; do if ! is_dev "${KEYS[$i]}" || [ "$DEV" = 1 ] || qt_installed; then SHOWN+=("$i"); fi; done
 if qt_installed; then
+    still=""; if qt_running; then still=" (the running desktop keeps the corrected one until the next login)"; fi
     case "$(qt_state)" in
         yes) note="INSTALLED, stays as it is" ;;
-        off) note="INSTALLED, but switched off; tick it to switch it on again" ;;
-        *) note="INSTALLED for another Qt, so not used; tick it to build it again" ;;
+        off) note="INSTALLED, but switched off$still; tick it to switch it on again" ;;
+        stale) note="INSTALLED for another Qt, so the distribution's is used$still; tick it to build it again" ;;
+        *) note="INSTALLED, but its state could not be read (~/.local/qt-ng/qt-ng status); tick it to put it right" ;;
     esac
     for i in "${!KEYS[@]}"; do if [ "${KEYS[$i]}" = qt ]; then NOTES[$i]="$note. Not needed for the normal look: for developers"; fi; done
 fi
@@ -1262,7 +1275,7 @@ fetch() { # name branch
             case "$from" in
                 /*) git -C "$dir" fetch --quiet --depth 1 "$from" HEAD ;;
                 *) git -C "$dir" fetch --quiet --depth 1 origin "$from" ;;
-            esac && git -C "$dir" reset --quiet --hard FETCH_HEAD || { warn "$1: $from (asked for with NG_SOURCES) could not be fetched"; return 1; }
+            esac && git -C "$dir" reset --quiet --hard FETCH_HEAD || { FETCH_OLD+="$1,"; warn "$1: $from (asked for with NG_SOURCES) could not be fetched"; return 1; }
             ok "$1 from $from (NG_SOURCES): $(git -C "$dir" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M')"
             return 0 ;;
     esac
@@ -1694,15 +1707,20 @@ elif qt_installed; then
     # (an older Breeze NG still needs it: "no longer" is said only when this run installed the current one)
     if want breeze && ! failed "Breeze NG" && [[ "$FETCH_OLD" != *,breeze-ng,* ]]; then need="Breeze NG no longer needs it"
     else need="Once Breeze NG is up to date it is not needed"; fi
+    used="so not used now: the distribution's is"
+    if qt_running; then used="so from the next login the desktop uses the distribution's (until then the running one keeps it)"; fi
     case "$(qt_state)" in
         yes) DONE+=("Corrected Qt  [dev] installed earlier, stays as it is. $need: --uninstall --only qt removes it") ;;
         off)
-            DONE+=("Corrected Qt  [dev] installed earlier, but switched off, so not used now: the distribution's is. $need:")
+            DONE+=("Corrected Qt  [dev] installed earlier, but switched off, $used. $need:")
             DONE+=("              --uninstall --only qt removes it, ~/.local/qt-ng/qt-ng status says more, ~/.local/qt-ng/qt-ng on switches it on again") ;;
-        *)
-            DONE+=("Corrected Qt  [dev] installed earlier for another Qt, so not used now: the distribution's is. $need:")
+        stale)
+            DONE+=("Corrected Qt  [dev] installed earlier for another Qt, $used. $need:")
             if [ -z "${CANNOT[qt]:-}" ]; then DONE+=("              --uninstall --only qt removes it, --only qt builds it again")
             else DONE+=("              --uninstall --only qt removes it"); fi ;;
+        *)
+            DONE+=("Corrected Qt  [dev] installed earlier, but its state could not be read: ~/.local/qt-ng/qt-ng status. $need:")
+            DONE+=("              --uninstall --only qt removes it") ;;
     esac
 fi
 

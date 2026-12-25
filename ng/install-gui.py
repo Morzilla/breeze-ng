@@ -158,12 +158,15 @@ TEXT = {
              "Non serve per l'aspetto normale: è per sviluppatori e per provare i casi rari, e richiede un quarto d'ora o più e 3 GB."),
     "qt_have": ("Installed on this computer: it stays as it is. Once Breeze NG is up to date, the normal look does not need it. Uninstall, on the first page, removes it.",
                 "Installata su questo computer: resta com'è. Con Breeze NG aggiornato, per l'aspetto normale non serve. Disinstalla, nella prima pagina, la rimuove."),
-    "qt_off": ("Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it.",
-               "Installata su questo computer, ma spenta: non è in uso. Lo fa da sola dopo un accesso non riuscito. Spuntala per riaccenderla; Disinstalla, nella prima pagina, la rimuove."),
-    "qt_stale": ("Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it.",
-                 "Installata su questo computer, ma per un'altra versione di Qt: non è in uso. Spuntala per ricompilarla; Disinstalla, nella prima pagina, la rimuove."),
-    "qt_have_no": ("Installed on this computer, but not in use. Uninstall, on the first page, removes it.",
-                   "Installata su questo computer, ma non in uso. Disinstalla, nella prima pagina, la rimuove."),
+    "qt_off": ("Installed on this computer, but switched off. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it.",
+               "Installata su questo computer, ma spenta. Lo fa da sola dopo un accesso non riuscito. Spuntala per riaccenderla; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_stale": ("Installed on this computer, but for another version of Qt: your distribution's is used. Tick it to build it again; Uninstall, on the first page, removes it.",
+                 "Installata su questo computer, ma per un'altra versione di Qt: si usa quella della distribuzione. Spuntala per ricompilarla; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_unknown": ("Installed on this computer, but its state could not be read. Tick it to put it right; Uninstall, on the first page, removes it.",
+                   "Installata su questo computer, ma non è stato possibile leggerne lo stato. Spuntala per rimetterla a posto; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_have_no": ("Installed on this computer. Uninstall, on the first page, removes it.",
+                   "Installata su questo computer. Disinstalla, nella prima pagina, la rimuove."),
+    "qt_running": ("The running desktop still uses it, until the next login.", "Il desktop in esecuzione la usa ancora, fino al prossimo accesso."),
     "qt_no": ("The corrections are made for Qt 6.10 to 6.12: this system has %s", "Le correzioni sono fatte per Qt da 6.10 a 6.12: questo sistema ha %s"),
     "qt_no_image": ("Not available on an image-based system", "Non disponibile su un sistema a immagine"),
     "qt_n": ("You do not need it for the normal look: Breeze NG looks right with your distribution's Qt. It is for developers, and for trying the rare cases that "
@@ -1025,17 +1028,36 @@ def installed_parts():
 
 def corrected_qt():
     """The corrected Qt on this computer: "" (none), "yes" (built for the installed Qt), "off" (the same, but switched
-    off, by itself or by hand) or "stale" (built for another Qt)."""
+    off, by itself or by hand), "stale" (built for another Qt) or "unknown"."""
     tool = os.path.expanduser("~/.local/qt-ng/qt-ng")
     if not os.access(tool, os.X_OK):
         return ""
     try:
-        said = subprocess.run([tool, "status"], capture_output=True, text=True, timeout=5).stdout
+        said = subprocess.run([tool, "status"], capture_output=True, text=True, timeout=5, check=True).stdout.splitlines()
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return "unknown"
+    if any(line.startswith("built:    for another Qt") for line in said):
         return "stale"
-    if "built:    yes, for the installed Qt" not in said.splitlines():
-        return "stale"
-    return "off" if any(line.startswith(("session:  off", "session:  switched off")) for line in said.splitlines()) else "yes"
+    if "built:    yes, for the installed Qt" in said:
+        for state, starts in (("off", ("session:  off", "session:  switched off")), ("yes", ("session:  on",))):
+            if any(line.startswith(starts) for line in said):
+                return state
+    return "unknown"
+
+
+def corrected_qt_running():
+    """The desktop that is running has it loaded: what is switched off meanwhile it keeps until the next login."""
+    for comm in glob.glob("/proc/[0-9]*/comm"):
+        try:
+            with open(comm, encoding="utf-8", errors="replace") as name:
+                if name.read().strip() != "plasmashell" or os.stat(comm).st_uid != os.getuid():
+                    continue
+            with open(os.path.join(os.path.dirname(comm), "maps"), encoding="utf-8", errors="replace") as maps:
+                if "/.local/qt-ng/" in maps.read():
+                    return True
+        except OSError:
+            pass
+    return False
 
 
 class Installer(QWidget):
@@ -1219,9 +1241,11 @@ class Installer(QWidget):
         """What the normal look does not need, at the very end of the page: closed, never ticked by itself. Open where it
         is installed (or with --dev), and there the line says so: nothing of it goes on or comes back unseen."""
         have, no = corrected_qt(), self.no.get("qt")
-        text = t({"yes": "qt_have", "off": "qt_off", "stale": "qt_stale"}.get(have, "qt_d"))
+        text = t({"yes": "qt_have", "off": "qt_off", "stale": "qt_stale", "unknown": "qt_unknown"}.get(have, "qt_d"))
         if no:
             text = no + ((". " + t("qt_have" if have == "yes" else "qt_have_no")) if have else "")
+        if have in ("off", "stale") and corrected_qt_running():
+            text += " " + t("qt_running")
         tags = ((("tag_installed", "tagnew"),) if have else ()) + ((("tag_unavailable", "tagsys"),) if no else (("tag_home", "tag"),))
         row = DevRow("qt", text, tags)
         row.box.setEnabled(not no)

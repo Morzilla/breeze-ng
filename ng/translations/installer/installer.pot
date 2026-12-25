@@ -233,17 +233,27 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "qt_off"
-msgid "Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it."
+msgid "Installed on this computer, but switched off. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it."
 msgstr ""
 
 #: ng/install-gui.py
 msgctxt "qt_stale"
-msgid "Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it."
+msgid "Installed on this computer, but for another version of Qt: your distribution's is used. Tick it to build it again; Uninstall, on the first page, removes it."
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_unknown"
+msgid "Installed on this computer, but its state could not be read. Tick it to put it right; Uninstall, on the first page, removes it."
 msgstr ""
 
 #: ng/install-gui.py
 msgctxt "qt_have_no"
-msgid "Installed on this computer, but not in use. Uninstall, on the first page, removes it."
+msgid "Installed on this computer. Uninstall, on the first page, removes it."
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_running"
+msgid "The running desktop still uses it, until the next login."
 msgstr ""
 
 #: ng/install-gui.py
