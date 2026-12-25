@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Morzilla
 #
-# qt-ng: the distribution's own Qt with two small corrections for see-through windows (the patches are in ng/qt):
+# qt-ng: the distribution's own Qt with two small corrections for see-through windows (the patches are in ng/qt). A
+# developer option: Breeze NG looks right with the distribution's Qt too (NG.md says when this still helps).
 #   gui-glass-blend.patch          what a Qt Quick or OpenGL view draws see-through in a window of widgets is blended
 #                                  over the window's opacity instead of added to it (the glass under it went solid grey)
 #   wayland-opaque-region.patch    a window that becomes glass after it was made no longer stays declared opaque (KWin
@@ -585,13 +586,17 @@ login)
     aside qt-ng-watch --path-property=PathChanged="$(libdir)" --path-property=TriggerLimitIntervalSec=0 --property=StartLimitIntervalSec=0 -- check || alone watch
     exit 0 ;;
 stayed)
-    # the login is good when the shell and KWin have been the same processes for a minute and a half
-    last="" since=$SECONDS
-    while [ "$SECONDS" -lt 420 ]; do
+    # the login is good when the shell and KWin have been the same processes for a minute and a half, within seven minutes
+    # (counted in rounds of five seconds, not with SECONDS or /proc/uptime: both go on while the computer is suspended,
+    # and SECONDS jumps too when the clock is set. "sleep" waits on the clock that stands still meanwhile, which a shell
+    # cannot read)
+    last="" same=0
+    for ((round = 0; round < 84; round++)); do
         now=$(desktop_pids)
-        [ "$now" = "$last" ] || { last="$now"; since=$SECONDS; }
-        [ -n "$now" ] && [ $((SECONDS - since)) -ge 90 ] && { rm -f "${PREFIX:?}/trying"; exit 0; }
+        [ "$now" = "$last" ] || { last="$now"; same=0; }
+        [ -n "$now" ] && [ "$same" -ge 18 ] && { rm -f "${PREFIX:?}/trying"; exit 0; }
         sleep 5
+        same=$((same + 1))
     done
     [ -e "$PREFIX/trying" ] || exit 0
     switch_off "the desktop did not come up, or kept restarting"
@@ -605,7 +610,9 @@ check)
         [ "$(stamp)" = "$seen" ] && break
     done ;;
 watch)
-    while [ -e "$ENVFILE" ] && { [ "$SECONDS" -lt 420 ] || [ -n "$(desktop_pids)" ]; }; do "$0" check; sleep 20; done ;;
+    # (the desktop has seven minutes to come up, in rounds for the same reason)
+    round=0
+    while [ -e "$ENVFILE" ] && { [ "$round" -lt 21 ] || [ -n "$(desktop_pids)" ]; }; do "$0" check; sleep 20; round=$((round + 1)); done ;;
 tell)
     sleep "${2:-0}"
     [ -e "$PREFIX/off" ] && command -v notify-send >/dev/null && notify-send -a "NG desktop" "The corrected Qt was switched off" \
@@ -629,5 +636,5 @@ remove)
     under_lock link_off # (waits for a check that is at work: it would make the folder again)
     rm -rf "${PREFIX:?}" || die "$PREFIX could not be removed"
     say "removed: programs started from now use the distribution's Qt, the desktop from the next login" ;;
-*) sed -n '5,32p' "$HERE/qt-ng" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
+*) sed -n '5,33p' "$HERE/qt-ng" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 2 ;;
 esac
