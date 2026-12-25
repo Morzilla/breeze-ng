@@ -156,8 +156,10 @@ TEXT = {
     "tag_installed": ("installed", "installata"),
     "qt_d": ("Not needed for the normal look: it is for developers and for trying the rare cases, and takes a quarter of an hour or more and 3 GB.",
              "Non serve per l'aspetto normale: è per sviluppatori e per provare i casi rari, e richiede un quarto d'ora o più e 3 GB."),
-    "qt_have": ("Installed on this computer: it stays as it is, though the normal look no longer needs it. Tick it to build it again; Uninstall, on the first page, removes it.",
-                "Installata su questo computer: resta com'è, ma per l'aspetto normale non serve più. Spuntala per ricompilarla; Disinstalla, nella prima pagina, la rimuove."),
+    "qt_have": ("Installed on this computer: it stays as it is. Once Breeze NG is up to date, the normal look does not need it. Uninstall, on the first page, removes it.",
+                "Installata su questo computer: resta com'è. Con Breeze NG aggiornato, per l'aspetto normale non serve. Disinstalla, nella prima pagina, la rimuove."),
+    "qt_off": ("Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it.",
+               "Installata su questo computer, ma spenta: non è in uso. Lo fa da sola dopo un accesso non riuscito. Spuntala per riaccenderla; Disinstalla, nella prima pagina, la rimuove."),
     "qt_stale": ("Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it.",
                  "Installata su questo computer, ma per un'altra versione di Qt: non è in uso. Spuntala per ricompilarla; Disinstalla, nella prima pagina, la rimuove."),
     "qt_have_no": ("Installed on this computer, but not in use. Uninstall, on the first page, removes it.",
@@ -1022,7 +1024,8 @@ def installed_parts():
 
 
 def corrected_qt():
-    """The corrected Qt on this computer: "" (none), "yes" (built for the installed Qt) or "stale" (for another one)."""
+    """The corrected Qt on this computer: "" (none), "yes" (built for the installed Qt), "off" (the same, but switched
+    off, by itself or by hand) or "stale" (built for another Qt)."""
     tool = os.path.expanduser("~/.local/qt-ng/qt-ng")
     if not os.access(tool, os.X_OK):
         return ""
@@ -1030,7 +1033,9 @@ def corrected_qt():
         said = subprocess.run([tool, "status"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
         return "stale"
-    return "yes" if "built:    yes, for the installed Qt" in said.splitlines() else "stale"
+    if "built:    yes, for the installed Qt" not in said.splitlines():
+        return "stale"
+    return "off" if any(line.startswith(("session:  off", "session:  switched off")) for line in said.splitlines()) else "yes"
 
 
 class Installer(QWidget):
@@ -1214,9 +1219,9 @@ class Installer(QWidget):
         """What the normal look does not need, at the very end of the page: closed, never ticked by itself. Open where it
         is installed (or with --dev), and there the line says so: nothing of it goes on or comes back unseen."""
         have, no = corrected_qt(), self.no.get("qt")
-        text = t("qt_have" if have == "yes" else "qt_stale") if have else t("qt_d")
+        text = t({"yes": "qt_have", "off": "qt_off", "stale": "qt_stale"}.get(have, "qt_d"))
         if no:
-            text = no + ((". " + t("qt_have_no")) if have else "")
+            text = no + ((". " + t("qt_have" if have == "yes" else "qt_have_no")) if have else "")
         tags = ((("tag_installed", "tagnew"),) if have else ()) + ((("tag_unavailable", "tagsys"),) if no else (("tag_home", "tag"),))
         row = DevRow("qt", text, tags)
         row.box.setEnabled(not no)
@@ -1224,7 +1229,8 @@ class Installer(QWidget):
         row.box.toggled.connect(lambda _on: self.summary())
         self.parts["qt"], self.tiles["qt"] = row.box, row
         self.dev = DevHeader()
-        self.dev.toggled.connect(row.setVisible)
+        # (while the box is ticked it does not close: what is chosen stays in sight)
+        self.dev.toggled.connect(lambda on: self.dev.setChecked(True) if not on and row.box.isChecked() else row.setVisible(on))
         v.addWidget(self.dev, 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(row)
         self.dev.setChecked(bool(have) or "--dev" in sys.argv)
@@ -1276,6 +1282,7 @@ class Installer(QWidget):
             box.blockSignals(True)
             box.setChecked(False)
             box.blockSignals(False)
+            self.tiles[key].follow()  # (drawn as not chosen again: it did not hear of it)
 
     def page_look(self):
         w = QWidget(); v = QVBoxLayout(w); v.setSpacing(12); v.setContentsMargins(0, 8, 0, 0)

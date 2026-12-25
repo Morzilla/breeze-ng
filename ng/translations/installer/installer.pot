@@ -228,7 +228,12 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "qt_have"
-msgid "Installed on this computer: it stays as it is, though the normal look no longer needs it. Tick it to build it again; Uninstall, on the first page, removes it."
+msgid "Installed on this computer: it stays as it is. Once Breeze NG is up to date, the normal look does not need it. Uninstall, on the first page, removes it."
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "qt_off"
+msgid "Installed on this computer, but switched off: it is not in use. It does this by itself after a login that did not stay up. Tick it to switch it on again; Uninstall, on the first page, removes it."
 msgstr ""
 
 #: ng/install-gui.py
