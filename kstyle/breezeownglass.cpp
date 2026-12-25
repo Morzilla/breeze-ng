@@ -75,7 +75,11 @@ OwnGlass::OwnGlass(std::function<bool(const QWidget *)> active)
         for (View &entry : _views) {
             entry.wanted |= entry.own;
         }
+        QElapsedTimer clock;
+        clock.start();
         makeWanted();
+        // (something that moves under a view for ever, a busy bar: never more than a twentieth of the time goes into its pictures)
+        _late.setInterval(std::clamp<int>(20 * clock.elapsed(), 60, 1000));
     });
 }
 
@@ -126,6 +130,7 @@ void OwnGlass::unpolish(QWidget *view)
         item->setProperty("visible", false);
     }
     leaveChain(*entry);
+    leave(std::exchange(entry->under, {}));
     view->removeEventFilter(this);
     _views.removeIf([view](const View &each) {
         return each.view == view;
@@ -147,17 +152,35 @@ void OwnGlass::watchChain(View &entry)
 
 void OwnGlass::leaveChain(View &entry)
 {
-    const auto before = std::exchange(entry.chain, {});
-    for (const QPointer<QWidget> &up : before) {
-        if (!up) {
+    leave(std::exchange(entry.chain, {}));
+}
+
+void OwnGlass::leave(const QList<QPointer<QWidget>> &before)
+{
+    for (const QPointer<QWidget> &each : before) {
+        if (!each) {
             continue;
         }
-        // (two views of a window share the widgets over them)
-        const bool still = std::any_of(_views.cbegin(), _views.cend(), [&up](const View &other) {
-            return other.chain.contains(up);
+        // (two views of a window share the widgets around them)
+        const bool still = std::any_of(_views.cbegin(), _views.cend(), [&each](const View &other) {
+            return other.view == each || other.chain.contains(each) || other.under.contains(each);
         });
         if (!still) {
-            up->removeEventFilter(this);
+            each->removeEventFilter(this);
+        }
+    }
+}
+
+void OwnGlass::watchUnder(View &entry, const QList<QPointer<QWidget>> &under)
+{
+    if (under == entry.under) {
+        return;
+    }
+    leave(std::exchange(entry.under, under));
+    for (const QPointer<QWidget> &each : under) {
+        if (each) {
+            each->removeEventFilter(this);
+            each->installEventFilter(this);
         }
     }
 }
@@ -387,7 +410,8 @@ void OwnGlass::make(QWidget *view)
     entry->key = key;
     QElapsedTimer clock;
     clock.start();
-    QImage fresh = paint(view, key);
+    QList<QPointer<QWidget>> under;
+    QImage fresh = paint(view, key, under);
     if (debugged()) {
         qWarning("breeze-ng glass under: made %dx%d in %.2f ms", fresh.width(), fresh.height(), clock.nsecsElapsed() / 1e6);
     }
@@ -395,6 +419,7 @@ void OwnGlass::make(QWidget *view)
     if (!entry) {
         return;
     }
+    watchUnder(*entry, under);
     if (keyOf(view) != key) {
         want(*entry); // (resized by it)
     }
@@ -404,7 +429,7 @@ void OwnGlass::make(QWidget *view)
     }
 }
 
-QImage OwnGlass::paint(QWidget *view, const Key &key)
+QImage OwnGlass::paint(QWidget *view, const Key &key, QList<QPointer<QWidget>> &watched)
 {
     const QRect shown = key.part.translated(-key.view); // (in the view)
     if (shown.isEmpty()) {
@@ -443,12 +468,19 @@ QImage OwnGlass::paint(QWidget *view, const Key &key)
                 break; // (the children are in the order they are stacked in: the rest lies over the view)
             }
             auto *under = child->isWidgetType() ? static_cast<QWidget *>(child) : nullptr;
-            if (!under || under->isWindow() || !under->isVisible() || !under->geometry().intersects(beside)) {
+            // (another view would be read back from the graphics card, in the middle of this one's frame)
+            if (!under || under->isWindow() || holdsView(under)) {
                 continue;
             }
-            // (another view would be read back from the graphics card, in the middle of this one's frame)
-            if (holdsView(under)) {
+            watched.append(under); // (one that is hidden, or elsewhere, paints when it comes)
+            if (!under->isVisible() || !under->geometry().intersects(beside)) {
                 continue;
+            }
+            const auto inside = under->findChildren<QWidget *>();
+            for (QWidget *each : inside) {
+                if (each->window() == view->window()) {
+                    watched.append(each);
+                }
             }
             const QRect shared = under->geometry() & beside;
             under->render(&picture, shared.topLeft() - there.topLeft(), QRegion(shared.translated(-under->pos())), QWidget::DrawChildren);
@@ -494,7 +526,8 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
             if (!entry.view || (entry.view != watched && !entry.chain.contains(watched))) {
                 continue;
             }
-            // (moved into another window, a panel taken out of it: looked at anew)
+            // (moved into another window, a panel taken out of it: looked at anew. The picture from the old place is gone
+            // already, with the Hide that Qt sends before)
             if (event->type() == QEvent::ParentChange) {
                 watchChain(entry);
                 want(entry);
@@ -519,6 +552,17 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
             }
         }
         break;
+    case QEvent::ChildAdded:
+        // (a widget put under a view paints alone when it is opaque: it is to be found, and watched)
+        if (static_cast<QChildEvent *>(event)->child()->isWidgetType()) {
+            for (const View &entry : _views) {
+                if (entry.own && (entry.chain.contains(watched) || entry.under.contains(watched))) {
+                    _late.start();
+                    break;
+                }
+            }
+        }
+        break;
     case QEvent::Paint: {
         // What no event tells: the fine lights that come a moment after a resize, a card, a setting, a widget of the
         // program's that paints something new. A paint under the view with nothing else changed is looked at once it
@@ -527,6 +571,11 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
         const QRegion &region = static_cast<QPaintEvent *>(event)->region();
         int grabbed = -1;
         for (View &entry : _views) {
+            // (an opaque one under the view: Qt paints it alone, without the widgets it is in. Not once it is calm, it may never be)
+            if (entry.own && entry.view && !_late.isActive() && entry.under.contains(watched) && entry.view->isVisible()
+                && region.boundingRect().translated(widget->mapTo(widget->window(), QPoint())).intersects(entry.key.part)) {
+                _late.start();
+            }
             if ((!entry.own && !entry.held) || !entry.view || !entry.view->isVisible() || !entry.chain.contains(watched)
                 || !region.intersects(QRect(entry.view->mapTo(widget, QPoint()), entry.view->size()))) {
                 continue;

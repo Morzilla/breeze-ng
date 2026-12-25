@@ -78,6 +78,7 @@ private:
         QPointer<QWidget> view;
         QPointer<QObject> window; // the offscreen one; set when the view is taken
         QList<QPointer<QWidget>> chain; // from its parent up to the window: watched
+        QList<QPointer<QWidget>> under; // the widgets beside those that lie under it, and all in them: watched
         Key key;
         bool stackedByProgram = false;
         QImage picture;
@@ -93,12 +94,14 @@ private:
     View *find(const QObject *view);
     void watchChain(View &entry);
     void leaveChain(View &entry);
+    void watchUnder(View &entry, const QList<QPointer<QWidget>> &under);
+    void leave(const QList<QPointer<QWidget>> &before); // not watched any more, but for what another view watches
     void backOnTop(View &entry);
     Key keyOf(const QWidget *view) const;
     void want(View &entry); // a new picture, once the events at hand are done
     void makeWanted();
     void make(QWidget *view); // decide and paint, now; never while a view draws its frame
-    QImage paint(QWidget *view, const Key &key);
+    QImage paint(QWidget *view, const Key &key, QList<QPointer<QWidget>> &watched); // watched: what lies under the view beside its chain
     static void show(const View &entry); // the item is to fetch what was made
     static QRect shownPart(const QWidget *view);
     static QWidget *over(const QWidget *view, bool any); // a widget stacked over it: any, or only one that shows it through
