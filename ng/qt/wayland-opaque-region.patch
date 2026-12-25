@@ -1,0 +1,47 @@
+--- a/src/plugins/platforms/wayland/qwaylandwindow.cpp
++++ b/src/plugins/platforms/wayland/qwaylandwindow.cpp
+@@ -38,6 +38,12 @@
+ 
+ #include <QtWaylandClient/private/qwayland-fractional-scale-v1.h>
+ 
++// Breeze NG: a symbol of its own by which Breeze NG's style and Kirigami plugin know that this Qt has the correction below
++extern "C" Q_DECL_EXPORT int ng_qt_wayland_opaque()
++{
++    return 1;
++}
++
+ QT_BEGIN_NAMESPACE
+ 
+ using namespace Qt::StringLiterals;
+@@ -1627,6 +1633,10 @@
+ 
+     mExposed = exposed;
+ 
++    // Breeze NG: see handleUpdate()
++    if (exposed && !isOpaque() && !mOpaqueArea.isEmpty())
++        setOpaqueArea(QRegion());
++
+     if (!exposed)
+         sendExposeEvent(QRect());
+     else
+@@ -1790,6 +1800,14 @@
+ // Can be called from the render thread (without locking anything) so make sure to not make races in this method.
+ void QWaylandWindow::handleUpdate()
+ {
++    // Breeze NG: a window that got an alpha channel after its surface was made stayed declared opaque, and the
++    // compositor did not repaint what lies behind it. The stale region is taken back before the frame is committed
++    // (attach() comes through here). Only in the window's own thread, the one that sets the region: a render thread
++    // calls this too, and for it updateExposure() and deliverUpdateRequest() do it before it starts on a frame.
++    // Before the locks: attach() already holds the surface's for reading, and an early return below is no reason to skip
++    if (QThread::currentThread() == thread() && !isOpaque() && !mOpaqueArea.isEmpty())
++        setOpaqueArea(QRegion());
++
+     mExposeEventNeedsAttachedBuffer = false;
+     qCDebug(lcWaylandBackingstore) << "handleUpdate" << QThread::currentThread();
+ 
+@@ -1826,2 +1844,5 @@ void QWaylandWindow::deliverUpdateRequest()
+ {
++    // Breeze NG: see handleUpdate()
++    if (!isOpaque() && !mOpaqueArea.isEmpty())
++        setOpaqueArea(QRegion());
+     qCDebug(lcWaylandBackingstore) << "deliverUpdateRequest";

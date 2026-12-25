@@ -20,6 +20,8 @@ for candidate in "$PREFIX"/lib64/plugins "$PREFIX"/lib/plugins "$PREFIX"/lib/*/p
 done
 ENVFILE="$HOME/.config/plasma-workspace/env/breeze-ng.sh"
 
+shell_word() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; } # a path as a literal for a shell script, whatever is in it
+
 reload() {
     # the style re-reads breezengrc on this signal; KWin re-reads kwinrc on reconfigure
     dbus-send --session --type=signal /BreezeStyle org.kde.Breeze.Style.reparseConfiguration 2>/dev/null || true
@@ -104,16 +106,16 @@ env)
     mkdir -p "$(dirname "$ENVFILE")"
     cat > "$ENVFILE" <<EOT
 # Breeze NG: the fork's widget style and window decoration live under $PREFIX
-export QT_PLUGIN_PATH="$PLUGINS\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
+export QT_PLUGIN_PATH=$(shell_word "$PLUGINS")"\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
 EOT
     # Aurora for Kirigami applications: its platform plugin has to come before the desktop style's own
     KIRIGAMI=$(ls -d "$PREFIX"/lib*/breeze-ng-kirigami "$PREFIX"/lib/*/breeze-ng-kirigami 2>/dev/null | head -n1)
     if [ -n "$KIRIGAMI" ]; then
         cat >> "$ENVFILE" <<EOT
 # Breeze NG Aurora for Kirigami applications: its platform plugin has to come before the desktop style's own
-export QT_PLUGIN_PATH="$KIRIGAMI\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
+export QT_PLUGIN_PATH=$(shell_word "$KIRIGAMI")"\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
 # Aurora's Qt Quick Controls style (the selects joined to their lists): only when Aurora is the look
-export QML_IMPORT_PATH="$(dirname "$KIRIGAMI")/breeze-ng-qml\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
+export QML_IMPORT_PATH=$(shell_word "$(dirname "$KIRIGAMI")/breeze-ng-qml")"\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
 if [ -z "\$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "\${XDG_CONFIG_HOME:-\$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
 EOT
     fi

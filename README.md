@@ -44,9 +44,23 @@
 >
 > **Every look and setting in detail, with pictures: [NG.md](NG.md).**
 >
-> **Try it with the graphical installer:** [what it does and how to run it](NG.md#everything-at-once) (it sets up Breeze NG and, if you want, the rest of the NG desktop: Dolphin NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, all in your home folder).
+> **Try it with the graphical installer:** [what it does and how to run it](NG.md#everything-at-once) (it sets up Breeze NG and, if you want, the rest of the NG desktop: Dolphin NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, all in your home folder).
 >
 > <img src="ng/screenshots/installer-welcome.png" width="400" alt="The graphical installer: welcome page with a gallery"> <img src="ng/screenshots/installer-parts.png" width="400" alt="The graphical installer: the parts to install, as tiles">
+>
+> ## Contributors
+>
+> Breeze NG is made by [Morzilla](https://github.com/Morzilla) with Claude (Anthropic), on KDE's Breeze. Thanks to the
+> people who brought their own work to it:
+>
+> - [@HEJiNi](https://github.com/HEJiNi): Breeze NG Black, a pure-black colour scheme for OLED screens
+>   ([#28](https://github.com/Morzilla/breeze-ng/pull/28)), and the setting for the title bar's height
+>   ([#27](https://github.com/Morzilla/breeze-ng/pull/27))
+>
+> Breeze's own authors are in this repository's history and on [KDE Invent](https://invent.kde.org/plasma/breeze).
+>
+> **Want to help?** Code, testing on your distribution, translations and design are all welcome: open an issue or a
+> pull request.
 >
 > The rest of this file is the original Breeze README.
 

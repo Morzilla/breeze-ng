@@ -1603,7 +1603,8 @@ public:
         QFont bold = font();
         bold.setWeight(QFont::DemiBold);
         const QFontMetrics metrics(bold);
-        return {metrics.horizontalAdvance(text()) + 22, metrics.height() + 11};
+        // (System Settings gives every button a letter for the keyboard: "Pia&tti", the "&" is not written)
+        return {metrics.size(Qt::TextShowMnemonic, text()).width() + 22, metrics.height() + 11};
     }
     QSize minimumSizeHint() const override
     {
@@ -1629,7 +1630,7 @@ protected:
         face.setWeight(isChecked() ? QFont::DemiBold : QFont::Normal);
         p.setFont(face);
         p.setPen(isChecked() ? ngOnAccent(pal) : pal.color(QPalette::WindowText));
-        p.drawText(rect(), Qt::AlignCenter, text());
+        style()->drawItemText(&p, rect(), Qt::AlignCenter | Qt::TextShowMnemonic, pal, true, text());
     }
     void enterEvent(QEnterEvent *) override
     {
