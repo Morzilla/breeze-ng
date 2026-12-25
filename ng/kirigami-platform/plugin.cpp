@@ -5146,6 +5146,7 @@ private:
                 cardShadow(owner);
                 messageGlass(owner);
                 navigationTab(owner);
+                subtitleInk(owner);
                 return;
             }
             const bool view = guard->colorSet() == PlatformTheme::View && !window;
@@ -5192,6 +5193,7 @@ private:
             cardShadow(owner);
             messageGlass(owner);
             navigationTab(owner);
+            subtitleInk(owner);
             // the window this item is shown in: its glass is set up here too, when the window's own theme came
             // first in a way that missed it (the Welcome Center was seen with a plain white window: QQuickWindow's
             // own default colour, no sheet and no lights, under a title bar that had them)
@@ -5297,6 +5299,38 @@ private:
         fade();
         QTimer::singleShot(0, card, fade);
         QTimer::singleShot(300, card, fade);
+    }
+
+    // The second line of Kirigami's rows (TitleSubtitle) is the text's colour mixed with a quarter of the background's.
+    // Ours is see-through, and its opacity was mixed in as well: faded twice, thin on a dark scheme
+    static void subtitleInk(QObject *owner)
+    {
+        auto row = qobject_cast<QQuickItem *>(owner);
+        if (!row || !QByteArray(row->metaObject()->className()).startsWith("TitleSubtitle") || row->property("_breeze_ng_subtitle").toBool()) {
+            return;
+        }
+        const int index = row->metaObject()->indexOfProperty("subtitleColor");
+        const QMetaMethod changed = index >= 0 ? row->metaObject()->property(index).notifySignal() : QMetaMethod();
+        if (!changed.isValid()) {
+            return;
+        }
+        row->setProperty("_breeze_ng_subtitle", true);
+        auto apply = [row] {
+            const QColor mixed = row->property("subtitleColor").value<QColor>();
+            if (mixed.alpha() < 128 || mixed.alpha() == 255 || QGuiApplication::palette().color(QPalette::Window).lightnessF() >= 0.5) {
+                return;
+            }
+            const auto children = row->childItems();
+            for (QQuickItem *child : children) {
+                if (child->inherits("QQuickText") && child->property("color").value<QColor>().rgba() == mixed.rgba()) {
+                    child->setProperty("color", QColor(mixed.red(), mixed.green(), mixed.blue())); // (Kirigami's binding stays)
+                }
+            }
+        };
+        auto relay = new Relay(row, apply);
+        // (queued: the text takes the new colour by a binding of its own)
+        QObject::connect(row, changed, relay, relay->metaObject()->method(relay->metaObject()->indexOfSlot("fire()")), Qt::QueuedConnection);
+        QTimer::singleShot(0, row, apply);
     }
 
     // The chosen tab of Kirigami's navigation bar ("Focus" in Window Behavior) is a square block with an outline: round,
