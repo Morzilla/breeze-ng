@@ -8250,8 +8250,11 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
     // (Aurora: the primary action that cannot be used yet, see Helper::renderNgButtonFrame: its label in the accent, the
     // deep one on the light key, nearly white on the dark one)
-    if (_helper->isAurora() && !(option->state & State_Enabled) && !(option->state & State_On)) {
-        const QColor later = _helper->isDark(option->palette) ? QColor(255, 255, 255, 190) : _helper->auroraInk(option->palette);
+    // (Glass: its label in the text's own colour, a little faded; the disabled one could not be read)
+    if (_helper->isGlass() && !(option->state & State_Enabled) && !(option->state & State_On)) {
+        QColor faded = option->palette.color(QPalette::Active, QPalette::ButtonText);
+        faded.setAlpha(180);
+        const QColor later = !_helper->isAurora() ? faded : _helper->isDark(option->palette) ? QColor(255, 255, 255, 190) : _helper->auroraInk(option->palette);
         if (const auto original = qstyleoption_cast<const QStyleOptionButton *>(option); original && (original->features & QStyleOptionButton::DefaultButton)
             && !(original->features & QStyleOptionButton::Flat) && option->palette.color(QPalette::Disabled, QPalette::ButtonText) != later) {
             QStyleOptionButton copy(*original);
@@ -8279,8 +8282,8 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
 
-    // (Aurora's primary action that cannot be used yet: the colours chosen for it above, not faded once more)
-    const bool later(!enabled && !flat && !(state & State_On) && _helper->isAurora() && (buttonOption->features & QStyleOptionButton::DefaultButton));
+    // (the primary action that cannot be used yet: the colours chosen for it above, not faded once more)
+    const bool later(!enabled && !flat && !(state & State_On) && _helper->isGlass() && (buttonOption->features & QStyleOptionButton::DefaultButton));
 
     // content
     const bool hasText(!buttonOption->text.isEmpty());

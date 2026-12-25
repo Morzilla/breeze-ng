@@ -2400,8 +2400,9 @@ void Helper::renderNgButtonFrame(QPainter *painter,
             bg = QColor::fromRgbF(1.0 - t + t * accent.redF(), 1.0 - t + t * accent.greenF(), 1.0 - t + t * accent.blueF(),
                                   qBound(0.0, NgControlFrost + 0.08 * press, 1.0));
         }
-    } else if (defaultButton && !checked) {
+    } else if (defaultButton && !checked && (enabled || !glass)) {
         // the primary action: tinted with the highlight, still readable with the normal button text
+        // (Glass: not one that cannot be used yet, a grey block then)
         bg = glass ? KColorUtils::mix(alphaColor(inkColor, 0.16), highlight, 0.25) : (hovered ? highlight.lighter(112) : highlight);
     } else if (hasNeutralHighlight) {
         bg = alphaColor(neutralText(palette), 0.25);
