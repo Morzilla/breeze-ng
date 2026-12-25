@@ -3570,6 +3570,9 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         if (_helper->isAurora() && !viewport->autoFillBackground()) {
             break; // Aurora: a view with no background of its own stands on the window's glass, its scroll bars too
         }
+        if (auto page = qobject_cast<QScrollArea *>(scrollArea); page && _helper->isGlass() && !viewport->autoFillBackground() && page->widget() && !page->widget()->autoFillBackground()) {
+            break; // Glass: the same for a page of settings (KWrite's), whose scroll bar stood on a solid strip
+        }
         // make sure proper background is rendered behind the containers
         QPainter painter(scrollArea);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());

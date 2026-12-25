@@ -3129,7 +3129,7 @@ QWidget *StyleConfig::pageLights()
             };
             const bool darkNow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
             m_auroraBody->setValue(darkNow ? 60 : 40);
-            m_auroraSidebar->setValue(darkNow ? 50 : 40);
+            m_auroraSidebar->setValue(darkNow ? 65 : 40);
             m_bodyAuto = m_sidebarAuto = true;
             m_auroraPanel->setValue(preset("AuroraPanelVeil"));
             m_auroraButton->setValue(preset("AuroraButtonVeil"));

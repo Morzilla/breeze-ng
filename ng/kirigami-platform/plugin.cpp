@@ -5306,7 +5306,7 @@ private:
     static void subtitleInk(QObject *owner)
     {
         auto row = qobject_cast<QQuickItem *>(owner);
-        if (!row || !QByteArray(row->metaObject()->className()).startsWith("TitleSubtitle") || row->property("_breeze_ng_subtitle").toBool()) {
+        if (!row || qstrncmp(row->metaObject()->className(), "TitleSubtitle", 13) != 0 || row->property("_breeze_ng_subtitle").toBool()) {
             return;
         }
         const int index = row->metaObject()->indexOfProperty("subtitleColor");
@@ -5339,7 +5339,7 @@ private:
     {
         auto ground = qobject_cast<QQuickItem *>(owner);
         QObject *tab = ground;
-        for (int depth = 0; tab && depth < 3 && !QByteArray(tab->metaObject()->className()).startsWith("NavigationTabButton"); ++depth) {
+        for (int depth = 0; tab && depth < 3 && qstrncmp(tab->metaObject()->className(), "NavigationTabButton", 19) != 0; ++depth) {
             tab = tab->parent();
         }
         if (!tab || tab == ground || tab->property("background").value<QObject *>() != ground) {
@@ -5364,7 +5364,7 @@ private:
     static bool isMessage(const QObject *object)
     {
         for (const QMetaObject *type = object->metaObject(); type; type = type->superClass()) {
-            if (QByteArray(type->className()).startsWith("InlineMessage")) {
+            if (qstrncmp(type->className(), "InlineMessage", 13) == 0) { // (asked for every item: no copies of the names)
                 return true;
             }
         }

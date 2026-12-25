@@ -201,8 +201,8 @@ QColor Helper::ink(const QPalette &palette)
 }
 
 // The windows' opacity in Aurora (10-100): the setting, or the preset of the scheme when the setting is "automatic",
-// which it is until the user moves the slider. Presets asked for on 2026-12-03: window 60 and sidebar 50 (65 since 2026-12-25) on a dark
-// scheme, 40 and 40 on a light one (menus 75 on both)
+// which it is until the user moves the slider. Presets asked for on 2026-12-03: window 60 and sidebar 50 on a dark
+// scheme (65 since 2026-12-25), 40 and 40 on a light one (menus 75 on both)
 int Helper::auroraBodyOpacity(bool dark)
 {
     const int set = StyleConfigData::auroraBodyOpacity();
