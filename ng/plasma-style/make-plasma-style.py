@@ -419,6 +419,20 @@ if AURORA:
                               TASK_MARGIN[::-1] if loc in ('east-', 'west-') else TASK_MARGIN)
                              for loc in ('', 'north-', 'east-', 'west-')
                              for state, fill in TASK_STATES], group_marks=(TASK_BAND[1] + 2))
+else:
+    # (Soft and Glass: the corners and the tones of the active tab above, which is the tile of the launcher and of the
+    # tray when open. Plasma's own tiles are square: the two stood side by side on the panel)
+    TASK_BAND, TASK_MARGIN = (1, 0), (4, 5)
+    ACCENT = 'ColorScheme-ButtonHover'
+    TASK_STATES = (('normal', (INK, sheet), rim), ('normal-hover', (INK, sheet + hover), rim),
+                   ('focus', (ACCENT, 0.34), rim), ('focus-hover', (ACCENT, 0.42), rim),
+                   ('hover', (INK, sheet), rim), ('launcher-hover', (INK, sheet), rim), ('minimized', (INK, 0.03), None),
+                   ('attention', ('ColorScheme-NeutralText', 0.36), None), ('attention-hover', ('ColorScheme-NeutralText', 0.44), None),
+                   ('progress', (INK, 0.20), None))
+    redraw('widgets/tasks', [(f'{loc}{state}-', R_ITEM, fill, edge, False, TASK_BAND[::-1] if loc in ('east-', 'west-') else TASK_BAND,
+                              TASK_MARGIN[::-1] if loc in ('east-', 'west-') else TASK_MARGIN)
+                             for loc in ('', 'north-', 'east-', 'west-')
+                             for state, fill, edge in TASK_STATES])
 
 # the header and footer bands of the panel popups (the launcher's user and search row, its tabs and buttons): a
 # lighter band with a line under it. Aurora: nothing, the popup is one sheet of glass
