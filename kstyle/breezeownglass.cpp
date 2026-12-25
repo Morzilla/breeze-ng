@@ -556,7 +556,7 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
         // (a widget put under a view paints alone when it is opaque: it is to be found, and watched)
         if (static_cast<QChildEvent *>(event)->child()->isWidgetType()) {
             for (const View &entry : _views) {
-                if (entry.own && (entry.chain.contains(watched) || entry.under.contains(watched))) {
+                if (entry.own && !_late.isActive() && (entry.chain.contains(watched) || entry.under.contains(watched))) {
                     _late.start();
                     break;
                 }
@@ -565,13 +565,13 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
         break;
     case QEvent::Paint: {
         // What no event tells: the fine lights that come a moment after a resize, a card, a setting, a widget of the
-        // program's that paints something new. A paint under the view with nothing else changed is looked at once it
-        // is calm: at each step of a resize the picture is new already
+        // program's that paints something new. A paint under the view with nothing else changed is looked at a moment
+        // later, with all that came meanwhile: at each step of a resize the picture is new already
         auto *widget = static_cast<QWidget *>(watched);
         const QRegion &region = static_cast<QPaintEvent *>(event)->region();
         int grabbed = -1;
         for (View &entry : _views) {
-            // (an opaque one under the view: Qt paints it alone, without the widgets it is in. Not once it is calm, it may never be)
+            // (an opaque one under the view: Qt paints it alone, without the widgets it is in)
             if (entry.own && entry.view && !_late.isActive() && entry.under.contains(watched) && entry.view->isVisible()
                 && region.boundingRect().translated(widget->mapTo(widget->window(), QPoint())).intersects(entry.key.part)) {
                 _late.start();
@@ -610,7 +610,8 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
                 }
             } else if (keyOf(entry.view) != entry.key) {
                 want(entry);
-            } else {
+            } else if (!_late.isActive()) {
+                // (not started anew: under something that paints again before the wait is over it would never end)
                 _late.start();
             }
         }
