@@ -821,6 +821,19 @@ void Style::polish(QWidget *widget)
         widget->setPalette(palette);
 #endif
 
+    } else if (widget->inherits("KDateTable") && _helper->isGlass()) {
+        // Breeze NG Glass: KDE's own table of days (Date & Time) fills the row of the days' names with the window's
+        // colour: an opaque band on the glass
+        if (!widget->property("_breeze_ng_calendar_palette").isValid()) {
+            widget->setProperty("_breeze_ng_calendar_palette", QVariant::fromValue(widget->palette()));
+            widget->setProperty("_breeze_ng_calendar_own", widget->testAttribute(Qt::WA_SetPalette));
+        }
+        QPalette palette = widget->palette();
+        for (QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+            palette.setColor(group, QPalette::Window, QColor(0, 0, 0, 0));
+        }
+        widget->setPalette(palette);
+
     } else if (_helper->isGlass() && (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTextEdit *>(widget) || qobject_cast<QPlainTextEdit *>(widget))) {
         // Breeze NG Glass: text selected in a field or an editor sits on the scheme's full accent (Glass gives a
         // selection the normal text colour, made for the light sheet of the views): white on it
