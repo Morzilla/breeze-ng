@@ -81,7 +81,7 @@ log means just that). On the view's offscreen window, `_breeze_ng_glass_right` s
 right there (`glassRight()`): cards, rows and text go by it. A view stays stacked on top of the window, grey as before,
 with Vulkan, when its program paints under the scene itself, in a window that is not glass, and in the cases of
 `OwnGlass::mustStack()`: a see-through widget lying over the view, a graphics effect, a native child window. With a
-corrected Qt Gui (symbol `ng_qt_glass_blend`) none of this runs. `BREEZE_NG_NO_OWN_GLASS=1` switches it off for one application, `BREEZE_NG_DEBUG_GLASSUNDER=1` logs
+corrected Qt Gui (`ng/qt-ng`, a developer option of the installers; symbol `ng_qt_glass_blend`) none of this runs. `BREEZE_NG_NO_OWN_GLASS=1` switches it off for one application, `BREEZE_NG_DEBUG_GLASSUNDER=1` logs
 each picture and what it cost, and why a view stays on top. The text of these views has no sub-pixel smoothing with any Qt
 (`greyView()` in the plugin).
 

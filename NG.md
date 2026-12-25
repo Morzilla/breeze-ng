@@ -274,10 +274,17 @@ asked. With nothing ticked there is no going on.
 | **Settings NG** | System Settings reorganised: nine categories, a home page and redrawn pages ([repository](https://github.com/Morzilla/settings-ng)). Plasma 6.8 or later: elsewhere the tile is off | `~/.local/settings-ng`, beside System Settings | yes |
 | **System Monitor NG** | What is using the computer, app by app; close it or slow it down ([repository](https://github.com/Morzilla/system-monitor-ng)). Not the system's own processes: [why](#settings-ng-and-system-monitor-ng) | `~/.local/system-monitor-ng`, beside KDE's System Monitor | yes |
 | **Menu NG** | An application menu for the panel: pinned programs, last files, plain groups, one search ([repository](https://github.com/Morzilla/menu-ng)). KDE Frameworks 6.33 or later: elsewhere the tile is off | `~/.local/menu-ng`, beside KDE's application menu | yes |
-| **Corrected Qt** | Your distribution's own Qt with two corrections for see-through windows: [what and how](#the-corrected-qt). Qt 6.10 to 6.12 | `~/.local/qt-ng` | no |
 | **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
 | **Blur** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), the KWin effect the screenshots rely on. A third-party project | system-wide | no (recommended) |
 | **Transcription** | Speech to text, offline, for Dolphin NG's "Transcribe": [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a 550 MB speech model. Third-party projects | `~/.local/src`, `~/.local/share/ng-transcribe` | no |
+
+**Developer options** are a group of their own at the end of the page, closed, with a *DEV* badge. It opens by itself where
+one of them is installed. In the terminal they are in the list only with `--dev`, or when they are installed, marked
+`[dev]`; `--only qt` works in any case. Nothing ticks them for you, and none is needed for the normal look.
+
+| Developer option | What it is | Where it goes | Ticked at the start |
+|---|---|---|---|
+| **Corrected Qt** | Your distribution's own Qt with two corrections for see-through windows, for developers and for trying the rare cases: [when it helps, and how it works](#the-corrected-qt-a-developer-option). Qt 6.10 to 6.12; a quarter of an hour or more, and 3 GB | `~/.local/qt-ng` | no |
 
 **In real time** is the one part of ours that is not in your home folder, so the installer says what you are
 switching on before you go on: it adds lines such as "Modified with GIMP" and "Downloaded with Firefox" to Recent
@@ -299,7 +306,7 @@ every detail can be changed later from the settings. The desktop is switched to 
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
 
-To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `settings`, `monitor`, `menu`, `qt`, `fsevents`, `transcribe`; `launch`, the name of the part `kwin` until December 2026, is still understood).
+To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `settings`, `monitor`, `menu`, `fsevents`, `transcribe` and the developer option `qt`; `launch`, the name of the part `kwin` until December 2026, is still understood).
 It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, Recent Files, KWin NG's
 effects, Settings NG, System Monitor NG, Menu NG, the corrected Qt, sources and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
 root, with its journal. The two KWin effects are system files: it prints the command that removes them.
@@ -343,11 +350,22 @@ From the next login: right click on the application menu in the panel > *Show Al
 stays installed and comes back the same way. The installer does not touch the panel, neither to put it there nor to
 take it away: before uninstalling it, choose *Application Launcher* again.
 
-#### The corrected Qt
+#### The corrected Qt (a developer option)
 
-With Glass and Aurora Glass a window that mixes ordinary controls with Qt Quick pages (System Settings is one) can come
-out grey instead of see-through, and a window that turns to glass after it was made can show old content behind it on
-Wayland. Both are in Qt, and two small patches ([ng/qt](ng/qt)) put them right. The rest of the desktop works without.
+Breeze NG looks right with your distribution's own Qt: System Settings, Settings NG and Info Center, whose windows mix
+ordinary controls with Qt Quick pages, do not need this part. Qt adds what such a page paints see-through to the window
+under it instead of blending it over, which came out grey; Breeze NG now paints the glass under the page itself.
+
+The corrected Qt puts that right in Qt itself, with a small patch; a second one is about windows that turn to glass after
+they were made, on Wayland ([ng/qt](ng/qt)). It is for developers, and still helps in a few rare cases, which stay grey
+without it:
+
+- see-through widgets lying over a Qt Quick view;
+- views under a fade effect;
+- programs that paint under the scene themselves (video);
+- Vulkan, when it is set by hand.
+
+It stays installed where it is until you remove it, and an update does not build it again unless you ask for it.
 
 [`ng/qt-ng`](ng/qt-ng) builds only the two libraries concerned, Qt Gui and the Wayland client, from the source package
 of the very Qt that is installed (from Qt's own release of that version where the package cannot be had: `status` says
@@ -356,7 +374,7 @@ them with a small program, and only then puts them in `~/.local/qt-ng`. It takes
 while it builds. The session loads them from the next login, and
 
 - only while the installed Qt is the one they were built for: after an update of Qt the system's is used again, until you
-  run the installer once more;
+  build this part again;
 - a login that does not stay up for a minute and a half with them switches them off by itself, and says so;
 - by hand: `~/.local/qt-ng/qt-ng off`, `on`, `status`, `remove`; from a text console too (Ctrl+Alt+F3).
 

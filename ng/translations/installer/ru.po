@@ -211,9 +211,39 @@ msgid "Corrected Qt"
 msgstr "Исправленная Qt"
 
 #: ng/install-gui.py
+msgctxt "dev"
+msgid "Developer options"
+msgstr "Для разработчиков"
+
+#: ng/install-gui.py
+msgctxt "tag_dev"
+msgid "DEV"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "tag_installed"
+msgid "installed"
+msgstr "установлена"
+
+#: ng/install-gui.py
 msgctxt "qt_d"
-msgid "Your distribution's Qt with two corrections for see-through windows. A long build"
-msgstr "Qt вашего дистрибутива с двумя исправлениями для прозрачных окон. Долгая сборка"
+msgid "Not needed for the normal look: it is for developers and for trying the rare cases, and takes a quarter of an hour or more and 3 GB."
+msgstr "Для обычного вида не нужна: это для разработчиков и для проверки редких случаев; сборка занимает четверть часа или больше и 3 ГБ."
+
+#: ng/install-gui.py
+msgctxt "qt_have"
+msgid "Installed on this computer: it stays as it is, though the normal look no longer needs it. Tick it to build it again; Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере и остаётся как есть, хотя для обычного вида больше не нужна. Отметьте её, чтобы собрать заново; кнопка «Удалить» на первой странице удаляет её."
+
+#: ng/install-gui.py
+msgctxt "qt_stale"
+msgid "Installed on this computer, but for another version of Qt: it is not in use. Tick it to build it again; Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере, но для другой версии Qt, поэтому не используется. Отметьте её, чтобы собрать заново; кнопка «Удалить» на первой странице удаляет её."
+
+#: ng/install-gui.py
+msgctxt "qt_have_no"
+msgid "Installed on this computer, but not in use. Uninstall, on the first page, removes it."
+msgstr "Установлена на этом компьютере, но не используется. Кнопка «Удалить» на первой странице удаляет её."
 
 #: ng/install-gui.py
 msgctxt "qt_no"
@@ -228,14 +258,14 @@ msgstr "Недоступно в системе на основе образа"
 #: ng/install-gui.py
 msgctxt "qt_n"
 msgid ""
-"With the glass looks some windows, the ones that mix ordinary controls with Qt Quick pages, come out grey instead of see-through, or show old content through the glass. Two small corrections to Qt put that right.\n"
+"You do not need it for the normal look: Breeze NG looks right with your distribution's Qt. It is for developers, and for trying the rare cases that stay grey: see-through controls over a Qt Quick page, pages that fade, programs that paint under the page themselves (video), and Vulkan when it is set by hand.\n"
 "\n"
 "This part builds Qt's drawing library and its Wayland part again, from your distribution's own source package (from Qt's own release where that cannot be had): it takes a quarter of an hour or more, and 3 GB of disk while it works. The result stays in your home folder; the system's Qt is not touched.\n"
 "\n"
-"After every update of Qt the system's own is used again, until you run this installer once more. If a login does not stay up with it, it switches itself off. It is new, tried on a few machines.\n"
+"After every update of Qt the system's own is used again, until you tick this part here once more. If a login does not stay up with it, it switches itself off. It is new, tried on a few machines.\n"
 "\n"
 "A program that brings a Qt 6 of its own (some downloaded from their maker's site, some in Python) may not start while this is on. Start it with: env -u LD_LIBRARY_PATH program"
-msgstr "При стеклянном оформлении некоторые окна, где обычные элементы управления соседствуют со страницами Qt Quick, получаются серыми вместо прозрачных или показывают сквозь стекло старое содержимое. Два небольших исправления Qt это устраняют.\n\nЭтот компонент заново собирает библиотеку рисования Qt и её часть для Wayland из исходного пакета вашего дистрибутива (из выпуска самой Qt, если пакет недоступен): это занимает четверть часа или больше и 3 ГБ на диске на время сборки. Результат остаётся в вашей домашней папке, системная Qt не затрагивается.\n\nПосле каждого обновления Qt снова используется системная, пока вы не запустите этот установщик ещё раз. Если сеанс с ней не удержится, она отключится сама. Компонент новый, проверен на нескольких компьютерах.\n\nПрограмма со своей собственной Qt 6 (некоторые скачанные с сайта разработчика, некоторые на Python) может не запуститься, пока это включено. Запустите её так: env -u LD_LIBRARY_PATH программа"
+msgstr "Для обычного вида она не нужна: Breeze NG правильно выглядит с Qt вашего дистрибутива. Она для разработчиков и для проверки редких случаев, которые остаются серыми: прозрачные элементы управления поверх страницы Qt Quick, страницы с эффектом затухания, программы, которые сами рисуют под страницей (видео), и Vulkan, включённый вручную.\n\nЭтот компонент заново собирает библиотеку рисования Qt и её часть для Wayland из исходного пакета вашего дистрибутива (из выпуска самой Qt, если пакет недоступен): это занимает четверть часа или больше и 3 ГБ на диске на время сборки. Результат остаётся в вашей домашней папке, системная Qt не затрагивается.\n\nПосле каждого обновления Qt снова используется системная, пока вы снова не отметите этот компонент здесь. Если сеанс с ней не удержится, она отключится сама. Компонент новый, проверен на нескольких компьютерах.\n\nПрограмма со своей собственной Qt 6 (некоторые скачанные с сайта разработчика, некоторые на Python) может не запуститься, пока это включено. Запустите её так: env -u LD_LIBRARY_PATH программа"
 
 #: ng/install-gui.py
 msgctxt "fsevents"
@@ -738,6 +768,28 @@ msgstr "Рабочий стол NG удалён, возвращён Breeze. Чт
 msgctxt "credits"
 msgid "by Morzilla, built with Claude (Anthropic) on top of KDE software"
 msgstr "Morzilla, с Claude (Anthropic), на основе KDE"
+
+#~ msgctxt "qt_d"
+#~ msgid "Your distribution's Qt with two corrections for see-through windows. A long build"
+#~ msgstr "Qt вашего дистрибутива с двумя исправлениями для прозрачных окон. Долгая сборка"
+
+#~ msgctxt "qt_n"
+#~ msgid ""
+#~ "With the glass looks some windows, the ones that mix ordinary controls with Qt Quick pages, come out grey instead of see-through, or show old content through the glass. Two small corrections to Qt put that right.\n"
+#~ "\n"
+#~ "This part builds Qt's drawing library and its Wayland part again, from your distribution's own source package (from Qt's own release where that cannot be had): it takes a quarter of an hour or more, and 3 GB of disk while it works. The result stays in your home folder; the system's Qt is not touched.\n"
+#~ "\n"
+#~ "After every update of Qt the system's own is used again, until you run this installer once more. If a login does not stay up with it, it switches itself off. It is new, tried on a few machines.\n"
+#~ "\n"
+#~ "A program that brings a Qt 6 of its own (some downloaded from their maker's site, some in Python) may not start while this is on. Start it with: env -u LD_LIBRARY_PATH program"
+#~ msgstr ""
+#~ "При стеклянном оформлении некоторые окна, где обычные элементы управления соседствуют со страницами Qt Quick, получаются серыми вместо прозрачных или показывают сквозь стекло старое содержимое. Два небольших исправления Qt это устраняют.\n"
+#~ "\n"
+#~ "Этот компонент заново собирает библиотеку рисования Qt и её часть для Wayland из исходного пакета вашего дистрибутива (из выпуска самой Qt, если пакет недоступен): это занимает четверть часа или больше и 3 ГБ на диске на время сборки. Результат остаётся в вашей домашней папке, системная Qt не затрагивается.\n"
+#~ "\n"
+#~ "После каждого обновления Qt снова используется системная, пока вы не запустите этот установщик ещё раз. Если сеанс с ней не удержится, она отключится сама. Компонент новый, проверен на нескольких компьютерах.\n"
+#~ "\n"
+#~ "Программа со своей собственной Qt 6 (некоторые скачанные с сайта разработчика, некоторые на Python) может не запуститься, пока это включено. Запустите её так: env -u LD_LIBRARY_PATH программа"
 
 #~ msgctxt "kwin_d"
 #~ msgid "Two effects of KWin's: a starting program shows the shape of its window at once, and title bars continue the window"
