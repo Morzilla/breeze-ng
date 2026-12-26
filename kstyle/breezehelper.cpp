@@ -209,6 +209,17 @@ int Helper::auroraBodyOpacity(bool dark)
     return set < 0 ? (dark ? 60 : 40) : qBound(10, set, 100);
 }
 
+qreal Helper::auroraSidebarOpacity(bool dark)
+{
+    const int set = StyleConfigData::auroraSidebarOpacity();
+    return (set < 0 ? (dark ? 50 : 40) : qBound(0, set, 100)) / 100.0;
+}
+
+qreal Helper::auroraWindowOpacity(bool dark) const
+{
+    return qBound(10, auroraBodyOpacity(dark) - ((_auroraLight && dark) ? 22 : 0), 100) / 100.0;
+}
+
 QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, bool joined) const
 {
     QColor background = frameBackgroundColor(palette);
@@ -590,9 +601,8 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
     // there the card can only be thicker than the window.)
     if (_aurora) {
         const bool dark = isDark(palette);
-        const int set = StyleConfigData::auroraSidebarOpacity();
-        const qreal wanted = (set < 0 ? (dark ? 50 : 40) : qBound(0, set, 100)) / 100.0;
-        const qreal window = qBound(10, auroraBodyOpacity(dark) - ((_auroraLight && dark) ? 22 : 0), 100) / 100.0;
+        const qreal wanted = auroraSidebarOpacity(dark);
+        const qreal window = auroraWindowOpacity(dark);
         if (wanted < window - 0.005) {
             painter->save();
             painter->setCompositionMode(QPainter::CompositionMode_DestinationOut);
@@ -1287,9 +1297,17 @@ bool Helper::glassLayers(const QPainter *painter, QColor *base, QList<QColor> *p
         }
         if (_aurora && parent->inherits("QDockWidget") && !static_cast<const QDockWidget *>(parent)->isFloating()) {
             // the card a docked panel lays under its content (Style::eventFilterDockWidget)
+            // (Dolphin NG's panels paint a card of their own, which is not known here: nothing is laid over it)
+            if (parent->inherits("DolphinDockWidget")) {
+                return false;
+            }
             const qreal y = widget->mapTo(parent, QPoint(0, widget->height() / 2)).y();
             const qreal t = parent->height() > 0 ? y / qreal(parent->height()) : 0.5;
-            panels->prepend(auroraCardColorAt(parent->palette(), t));
+            // (as renderAuroraSideCard: the window's glass at the sidebars' opacity, and the veil. The dark card of before
+            // 2026-12-02 was still laid here: a dark square behind Okular's filter button)
+            const bool darkCard = isDark(parent->palette());
+            base->setAlphaF(qBound(0.0, base->alphaF() * auroraSidebarOpacity(darkCard) / auroraWindowOpacity(darkCard), 1.0));
+            panels->prepend(auroraVeilColor(parent->palette(), false));
             // (in relief, the card's lighter sheet over it: a control repainting its own place laid the flat card there,
             // a patch without the relief, CodeRabbit on PR #30)
             if (const int look = panelLook()) {
@@ -2382,8 +2400,9 @@ void Helper::renderNgButtonFrame(QPainter *painter,
             bg = QColor::fromRgbF(1.0 - t + t * accent.redF(), 1.0 - t + t * accent.greenF(), 1.0 - t + t * accent.blueF(),
                                   qBound(0.0, NgControlFrost + 0.08 * press, 1.0));
         }
-    } else if (defaultButton && !checked) {
+    } else if (defaultButton && !checked && (enabled || !glass)) {
         // the primary action: tinted with the highlight, still readable with the normal button text
+        // (Glass: not one that cannot be used yet, a grey block then)
         bg = glass ? KColorUtils::mix(alphaColor(inkColor, 0.16), highlight, 0.25) : (hovered ? highlight.lighter(112) : highlight);
     } else if (hasNeutralHighlight) {
         bg = alphaColor(neutralText(palette), 0.25);

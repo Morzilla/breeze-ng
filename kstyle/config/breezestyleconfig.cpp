@@ -2430,11 +2430,11 @@ enum Extra {
     XEdgeLightStrength, // [Common] AuroraEdgeLightStrength: how strong the glow and the moving light are, 25-200 %
     XEdgeLightColours, // [Common] AuroraEdgeLightColours: 0 the accent's gradient ("accent"), 1 the window's own ("window")
     XEdgeLightSoftness, // [Common] AuroraEdgeLightSoftness: how far the glow spreads and how softly it fades, 0-100 %
-    XPanelCorners, // [Common] AuroraPanelCorners: the corners of Aurora's Plasma panel, 0 14 px, 1 9 px, 2 6 px
+    XPanelCorners, // [Common] AuroraPanelCorners: the corners of Aurora's Plasma panel, 0 18 px, 1 14 px, 2 9 px, 3 6 px
     XCount
 };
 const char *const decorationBlurs[] = {"frame", "full", "off"};
-const int panelRadii[] = {14, 9, 6}; // (make-plasma-style.py PANEL_RADII)
+const int panelRadii[] = {18, 14, 9, 6}; // (make-plasma-style.py PANEL_RADII)
 const char *const launchFeedbacks[] = {"prescreen", "bounce", "none"};
 const char *const launchDissolves[] = {"instant", "quick", "soft"};
 const char *const launchKinds[] = {"skeleton", "splash", "tile", "grow", "outline", "discreet"};
@@ -2503,7 +2503,7 @@ QStringList extraSaved(bool defaults = false)
     values << QString::number(defaults ? 50 : qBound(0, common.readEntry("AuroraEdgeLightSoftness", 50), 100));
     {
         const int corners = defaults ? 14 : common.readEntry("AuroraPanelCorners", 14);
-        values << QString::number(corners <= 6 ? 2 : corners <= 9 ? 1 : 0);
+        values << QString::number(corners <= 6 ? 3 : corners <= 9 ? 2 : corners <= 14 ? 1 : 0);
     }
     return values;
 }
@@ -2524,7 +2524,7 @@ void extraSave(const QStringList &values)
     common.writeEntry("AuroraEdgeLightStrength", qBound(25, values.at(XEdgeLightStrength).toInt(), 200));
     common.writeEntry("AuroraEdgeLightColours", values.at(XEdgeLightColours).toInt() == 1 ? "window" : "accent");
     common.writeEntry("AuroraEdgeLightSoftness", qBound(0, values.at(XEdgeLightSoftness).toInt(), 100));
-    common.writeEntry("AuroraPanelCorners", panelRadii[qBound(0, values.at(XPanelCorners).toInt(), 2)]);
+    common.writeEntry("AuroraPanelCorners", panelRadii[qBound(0, values.at(XPanelCorners).toInt(), 3)]);
     launch.writeEntry("Feedback", launchFeedbacks[qBound(0, values.at(XFeedback).toInt(), 2)]);
     launch.writeEntry("Kind", launchKinds[qBound(0, values.at(XKind).toInt(), 5)]);
     launch.writeEntry("Style", launchStyles[qBound(0, values.at(XStyle).toInt(), 6)]);
@@ -3537,7 +3537,7 @@ QWidget *StyleConfig::pageDesktop()
         m_panelCorners = segment(s, ngText("Corners", "Angoli"),
                                  ngText("Smaller corners let the panel be thinner: Plasma will not make a panel thinner than its two corners. Plasma starts again to use them.",
                                         "Angoli più piccoli permettono un pannello più sottile: Plasma non fa un pannello più sottile dei suoi due angoli. Plasma si riavvia per usarli."),
-                                 {ngText("Round (14 px)", "Arrotondati (14 px)"), ngText("Medium (9 px)", "Medi (9 px)"), ngText("Small (6 px)", "Piccoli (6 px)")});
+                                 {ngText("Large (18 px)", "Ampi (18 px)"), ngText("Round (14 px)", "Arrotondati (14 px)"), ngText("Medium (9 px)", "Medi (9 px)"), ngText("Small (6 px)", "Piccoli (6 px)")});
         watch(m_panelCorners);
         // (the same setting as on the Glass page: the two sliders move together)
         m_plasmaPanelDesktop = slider(40, 100, s->parentWidget());
@@ -3903,7 +3903,7 @@ void StyleConfig::save()
                 reconfigureEffect("ng_edgelight");
             }
             if (shown.at(XPanelCorners) != saved.at(XPanelCorners)) {
-                applyPanelCorners(panelRadii[qBound(0, shown.at(XPanelCorners).toInt(), 2)]);
+                applyPanelCorners(panelRadii[qBound(0, shown.at(XPanelCorners).toInt(), 3)]);
             }
             if (windowsChanged) {
                 decorationChanged = true;

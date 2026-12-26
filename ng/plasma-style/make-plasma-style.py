@@ -178,11 +178,14 @@ def shadows(root, r, m=10):
                 E.SubElement(g, f'{{{NS}}}rect', {'x': str(box[0]), 'y': str(box[1]), 'width': str(box[2]), 'height': str(box[3]), 'fill': f'url(#{gid})'})
 
 
-def redraw(rel, frames, drop=(), shadow=0, margins=0):
+def redraw(rel, frames, drop=(), shadow=0, margins=0, group_marks=0, thick=0, to=''):
     """Replace the nine pieces of the given frames in one file of the default style.
     frames: list of (prefix, radius, fill, edge[, mask[, pad, margin]]); drop: prefixes whose pieces are removed
     altogether. A frame with a pad (a transparent band round it) gets its content margins as hints (margin: one
-    number, or the one above and below and the one beside)."""
+    number, or the one above and below and the one beside).
+    group_marks: the sign of a task with more windows (the default's is a round "+") is two short marks side by side,
+    this far from the panel's edge. thick: the room above and below the widgets of a panel after its margins separator.
+    to: the name of the file written, where it is not the one read."""
     root = E.fromstring(gzip.open(f'{SRC}/{rel}.svgz').read())
     ids = {f[0] + n for f in frames for n in NAMES} | {p + n for p in drop for n in NAMES}
     ids |= {f[0] + h for f in frames if len(f) > 5 and f[5] for h in HINTS}
@@ -204,6 +207,24 @@ def redraw(rel, frames, drop=(), shadow=0, margins=0):
                 E.SubElement(root, f'{{{NS}}}rect', {'id': prefix + h, 'x': str(ox + 40 * i), 'y': '1900', 'width': str(20 if horizontal else margin),
                                                      'height': str(margin if horizontal else 20), 'fill': '#000000', 'fill-opacity': '0.001'})
         ox += 2 * (r + (max(pad) if isinstance(pad, tuple) else pad)) + W + 10
+    if group_marks:
+        for parent in list(root.iter()):
+            for child in list(parent):
+                if child.get('id', '').startswith('group-expander-'):
+                    parent.remove(child)
+        # (as wide as the two marks, and as deep as the way to the edge: Plasma lays it against the edge)
+        LONG, THICK, GAP = 6, 3, 3
+        for i, side in enumerate(('bottom', 'top', 'left', 'right')):
+            along, deep, x, y = 2 * LONG + GAP, group_marks + THICK, 2000 + 40 * i, 2600
+            flat = side in ('bottom', 'top')
+            g = E.SubElement(root, f'{{{NS}}}g', {'id': f'group-expander-{side}'})
+            E.SubElement(g, f'{{{NS}}}rect', {'x': str(x), 'y': str(y), 'width': str(along if flat else deep), 'height': str(deep if flat else along),
+                                             'fill': '#000000', 'fill-opacity': '0.001'})
+            off = group_marks if side in ('top', 'left') else 0
+            for k in (0, LONG + GAP):
+                E.SubElement(g, f'{{{NS}}}rect', {'x': str(x + (k if flat else off)), 'y': str(y + (off if flat else k)),
+                                                 'width': str(LONG if flat else THICK), 'height': str(THICK if flat else LONG), 'rx': '1.5',
+                                                 'class': INK, 'fill': 'currentColor', 'fill-opacity': '0.80'})
     if shadow:
         shadows(root, shadow)
     if margins:
@@ -213,6 +234,11 @@ def redraw(rel, frames, drop=(), shadow=0, margins=0):
             if el.get('id', '').startswith('hint-') and el.get('id', '').endswith('-margin'):
                 horizontal = el.get('id') in ('hint-top-margin', 'hint-bottom-margin')
                 el.set('height' if horizontal else 'width', str(margins))
+    if thick:
+        for el in root.iter():
+            if el.get('id', '').startswith('thick-hint-') and el.get('id', '').endswith('-margin'):
+                el.set('height', str(thick))  # (the two at the sides are drawn turned: their height is the way in)
+    rel = to or rel
     os.makedirs(os.path.dirname(f'{DST}/{rel}'), exist_ok=True)
     with gzip.open(f'{DST}/{rel}.svgz', 'wb') as out:
         out.write(E.tostring(root, xml_declaration=True, encoding='utf-8'))
@@ -225,7 +251,7 @@ hover = 0.06                                # a little more ink under the pointe
 pressed = 0.18 if GLASS else 0.16
 focus = (HL, 0.85)
 R_BUTTON, R_ITEM, R_POPUP, R_TIP = 9, 7, 14, 9
-PANEL_RADII = (6, 9, 14)  # the panel's corners the settings offer (AuroraPanelCorners); the last one is left in place
+PANEL_RADII = (6, 9, 18, 14)  # the panel's corners the settings offer (AuroraPanelCorners); the last one is left in place
 popup_rim = 0.22 if AURORA else 0.16 if GLASS else 0.10
 # (Aurora's translucent popups, 2026-12-18: the light line round the glass, over a coloured desktop, read as a see-through
 # border with the shadow beyond it. Their edge is a denser band of the sheet's own colour instead: the glass ends in
@@ -278,9 +304,14 @@ if AURORA:
     # 14 px corners the panel stopped at 55 px. The corners are an option of the settings, AuroraPanelCorners: the panel
     # is drawn here for each radius, kept in ng/, and the settings put the one chosen in the place of this file, in the
     # user's own data folder, and restart Plasma. The file in its place is the default, the popups' 14 px.)
+    # (2026-12-24, the panel of the "Vetrina" mock-up: a fine lit edge all round, near white on both schemes, as the
+    # menu's; on a light scheme the plugin makes it brighter. Its 18 px corners are one more choice; the default stays,
+    # as the settings' own 14 px are written in the file of whoever pressed Apply once)
+    # (10 px above and below the widgets after the separator, 8 in the default style: on a panel of 50 px the icon of a
+    # widget of one icon, "show the desktop", came out at 32 px beside the tray's of 22)
     os.makedirs(f'{DST}/ng', exist_ok=True)
     for r_panel in PANEL_RADII:
-        redraw('translucent/widgets/panel-background', [('', r_panel, (BG, 0.40), (INK, 0.10)), ('mask-', r_panel, None, None, True)], shadow=r_panel)
+        redraw('translucent/widgets/panel-background', [('', r_panel, (BG, 0.40), (HLT, 0.24)), ('mask-', r_panel, None, None, True)], shadow=r_panel, thick=10)
         shutil.copyfile(f'{DST}/translucent/widgets/panel-background.svgz', f'{DST}/ng/panel-background-{r_panel}.svgz')
 
 # buttons: raised ones (normal, pressed, with hover and focus drawn over them) and flat ones (toolbutton-*)
@@ -355,30 +386,51 @@ if AURORA:
     # key. With 7 in all the launcher's "Applications" touched both ends of its key, 2026-12-16)
     redraw('widgets/tabbar', [(f'{side}-active-tab-', R_ITEM, CHOSEN, None, False, (8, 3) if side in ('north', 'south') else (3, 8),
                                (R_ITEM, 8 + 9) if side in ('north', 'south') else R_ITEM) for side in ('north', 'south', 'east', 'west')])
+    # (on the panel, behind the clock or the tray's icon whose popup is open, the soft tile of the active program instead of
+    # that full accent, 2026-12-24: a picture of our own with the same names, which Breeze NG's plugin puts in the
+    # place of the tabs' there, panelHighlights. Its band beside is the way the tray lays it past the icon's cell)
+    CHOSEN_BAND = (11, 6)
+    redraw('widgets/tabbar', [(f'{side}-active-tab-', 12, ('ColorScheme-ButtonHover', 0.28), None, False,
+                               CHOSEN_BAND if side in ('north', 'south') else CHOSEN_BAND[::-1], R_ITEM) for side in ('north', 'south', 'east', 'west')],
+           to='widgets/panel-chosen')
 else:
     redraw('widgets/tabbar', [(f'{side}-active-tab-', R_ITEM, (INK, 0.12), rim) for side in ('north', 'south', 'east', 'west')])
 
-# the task manager's buttons (Aurora): keys apart from each other, not blocks as tall as the panel that touch their
-# neighbours. A running application a breath of ink, the active one a key, hover a little more ink, minimised less;
-# attention and progress stay the default's
+# the task manager's buttons (Aurora), as the panel of the "Vetrina" mock-up (2026-12-24): a soft tile with round
+# corners under the glyph, 44 x 38 px on a panel of 50, and no edges: a veil of ink for an open window, the accent, as
+# thin, for the active one, more of the same under the pointer; a minimised one is hardly there. Its place says "open",
+# the short mark of Breeze NG's plugin (ChosenGradient) says how. (Before, since 2026-12-18 and 22: outlined keys of the
+# scheme's background; dark icons need no such sheet under them on tiles as thin as these)
+#   launcher-hover  a pinned program with no window, under the pointer: the task manager asks for that name and not for
+#   "hover", and without it such a program did not answer the pointer at all
+#   attention  the scheme's orange; progress  more ink, growing from the start of the tile (with small corners, to be
+#   drawn narrow: Breeze NG's plugin gives it the tile's, PanelProgress)
+# The room of the content is not the tile's: a glyph of 22 px on panels from 42 to 51 px, and beside it only the tile's
+# own band, so that the sign of a program that plays stays at the glyph's corner and not on it.
 if AURORA:
-    TASK_PAD, TASK_MARGIN = 4, 6
-    # (2026-12-18, "le finestre aperte e quella in focus sul pannello si vedono poco": a running application had 7 % of
-    # ink and the active one the chosen sheet at 58 %, on a panel that is now glass at all times, blue over a blue
-    # wallpaper. Twice the ink for the running ones, and the active one a denser sheet of the accent with a light edge
-    # of its own, so that it stands out on a glass of the accent's own hue)
-    # (later the same evening: "le applicazioni aperte ma in secondo piano si vedono poco": 22 % of ink and a hairline
-    # of their own; Breeze NG's plugin adds a short mark on the panel's edge side, ChosenGradient)
-    # (2026-12-22: "le icone sono scure su selezione accent e non si vedono bene", nor on the grey of the ones in the
-    # background. The icons have the scheme's ink, so what lies under them is the scheme's own background, see-through:
-    # light under dark icons, dark under light ones. The accent goes to the edge of the active one, and with Breeze
-    # NG's plugin, ChosenGradient, to the marks too)
     ACCENT = 'ColorScheme-ButtonHover'
-    TASK_STATES = (('normal', (BG, 0.34), (INK, 0.20)),
-                   ('focus', [(BG, 0.62), (ACCENT, 0.10)], (ACCENT, 0.85)),
-                   ('hover', (BG, 0.56), (ACCENT, 0.60)),
-                   ('minimized', (BG, 0.16), (INK, 0.09)))
-    redraw('widgets/tasks', [(f'{loc}{state}-', R_BUTTON, fill, edge, False, TASK_PAD, TASK_MARGIN)
+    TASK_R, TASK_BAND, TASK_MARGIN = 12, (3, 6), (10, 5)   # (band: beside, above and below; margin: above and below, beside)
+    TASK_STATES = (('normal', (INK, 0.08)), ('normal-hover', (INK, 0.14)),
+                   ('focus', (ACCENT, 0.28)), ('focus-hover', (ACCENT, 0.36)),
+                   ('hover', (INK, 0.11)), ('launcher-hover', (INK, 0.11)), ('minimized', (INK, 0.03)),
+                   ('attention', ('ColorScheme-NeutralText', 0.36)), ('attention-hover', ('ColorScheme-NeutralText', 0.44)),
+                   ('progress', (INK, 0.20)))
+    redraw('widgets/tasks', [(f'{loc}{state}-', 4 if state == 'progress' else TASK_R, fill, None, False, TASK_BAND[::-1] if loc in ('east-', 'west-') else TASK_BAND,
+                              TASK_MARGIN[::-1] if loc in ('east-', 'west-') else TASK_MARGIN)
+                             for loc in ('', 'north-', 'east-', 'west-')
+                             for state, fill in TASK_STATES], group_marks=(TASK_BAND[1] + 2))
+else:
+    # (Soft and Glass: the corners and the tones of the active tab above, which is the tile of the launcher and of the
+    # tray when open. Plasma's own tiles are square: the two stood side by side on the panel)
+    TASK_BAND, TASK_MARGIN = (1, 0), (4, 5)
+    ACCENT = 'ColorScheme-ButtonHover'
+    TASK_STATES = (('normal', (INK, sheet), rim), ('normal-hover', (INK, sheet + hover), rim),
+                   ('focus', (ACCENT, 0.34), rim), ('focus-hover', (ACCENT, 0.42), rim),
+                   ('hover', (INK, sheet), rim), ('launcher-hover', (INK, sheet), rim), ('minimized', (INK, 0.03), None),
+                   ('attention', ('ColorScheme-NeutralText', 0.36), None), ('attention-hover', ('ColorScheme-NeutralText', 0.44), None),
+                   ('progress', (INK, 0.20), None))
+    redraw('widgets/tasks', [(f'{loc}{state}-', R_ITEM, fill, edge, False, TASK_BAND[::-1] if loc in ('east-', 'west-') else TASK_BAND,
+                              TASK_MARGIN[::-1] if loc in ('east-', 'west-') else TASK_MARGIN)
                              for loc in ('', 'north-', 'east-', 'west-')
                              for state, fill, edge in TASK_STATES])
 

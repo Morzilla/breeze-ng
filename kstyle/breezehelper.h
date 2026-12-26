@@ -264,6 +264,9 @@ public:
     //* Breeze NG: background and outline of a menu panel (`alpha`: the menu window has an alpha channel)
     QColor menuSheet(const QPalette &palette, bool alpha, QColor *outline, bool joined = false) const;
     static int auroraBodyOpacity(bool dark);
+    //* Breeze NG Aurora: the opacity, 0-1, of the glass under a sidebar's card and of the window's
+    static qreal auroraSidebarOpacity(bool dark);
+    qreal auroraWindowOpacity(bool dark) const;
     //* Breeze NG: a neon glow just inside the edge of `rect`, `strength` 0-1 (the animation engine fades it)
     void renderNgGlow(QPainter *painter, const QRectF &rect, const QColor &color, qreal strength, qreal radius = -1) const;
     //* Breeze NG Glass: the sheet colour of a translucent window (invalid if the painter's widget is not in one)
