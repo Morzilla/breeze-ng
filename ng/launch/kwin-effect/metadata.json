@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Name": "NG Launch",
+        "Description": "The pre-screen of a starting program dissolves into the program's window: no closing and opening animations between the two",
+        "Id": "nglauncheffect",
+        "Version": "0.1",
+        "License": "LGPL-2.1-or-later",
+        "Category": "Appearance",
+        "EnabledByDefault": true,
+        "Authors": [{"Name": "Morzilla"}]
+    },
+    "X-KDE-Ordering": 5,
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

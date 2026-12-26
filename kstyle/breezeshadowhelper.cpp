@@ -84,6 +84,8 @@ void ShadowHelper::reset()
 {
     _tiles.clear();
     _shadowTiles = TileSet();
+    _ngRadiusTiles.clear();
+    _ngRadiusTileSets.clear();
 }
 
 //_______________________________________________________
@@ -143,6 +145,12 @@ void ShadowHelper::loadConfig()
 //_______________________________________________________
 bool ShadowHelper::eventFilter(QObject *object, QEvent *event)
 {
+    // Breeze NG: a window that rounds its own corners changed its radius (Dolphin NG: square when maximized)
+    if (event->type() == QEvent::DynamicPropertyChange
+        && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == QByteArrayLiteral("_breeze_ng_radius")) {
+        installShadows(static_cast<QWidget *>(object));
+        return false;
+    }
     if (Helper::isX11()) {
         // check event type
         if (event->type() != QEvent::WinIdChange) {
@@ -183,6 +191,16 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
 
     if (params.isNone()) {
         return TileSet();
+    }
+    // Breeze NG: a window that rounds its own corners (Dolphin NG with its tabs in the title bar: 14 px) gets a shadow
+    // cut to its radius. With the shared tiles, cut to the menus' radius, the corner of the hole was tighter than the
+    // window's: between the two a crescent with no shadow at all, a light rim round each corner over the desktop
+    // (2026-12-04)
+    const int ownRadius = ngOwnRadius(widget);
+    if (ownRadius > 0) {
+        if (const auto known = _ngRadiusTileSets.constFind(ownRadius); known != _ngRadiusTileSets.constEnd()) {
+            return *known;
+        }
     } else if (_shadowTiles.isValid()) {
         return _shadowTiles;
     }
@@ -202,7 +220,7 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     const QSize boxSize =
         BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
-    const qreal frameRadius = _helper->frameRadius();
+    const qreal frameRadius = ownRadius > 0 ? ownRadius * dpr : _helper->frameRadius();
 
     BoxShadowRenderer shadowRenderer;
     shadowRenderer.setBorderRadius(frameRadius);
@@ -236,7 +254,12 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     painter.end();
 
     const QPoint innerRectTopLeft = outerRect.center();
-    _shadowTiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
+    TileSet made(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
+    if (ownRadius > 0) {
+        _ngRadiusTileSets.insert(ownRadius, made);
+        return made;
+    }
+    _shadowTiles = made;
 
     return _shadowTiles;
 }
@@ -334,6 +357,36 @@ const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles()
 }
 
 //______________________________________________
+int ShadowHelper::ngOwnRadius(const QWidget *widget)
+{
+    return widget && widget->isWindow() ? qMax(0, widget->property("_breeze_ng_radius").toInt()) : 0;
+}
+
+//______________________________________________
+const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles(QWidget *widget)
+{
+    const int ownRadius = ngOwnRadius(widget);
+    if (ownRadius <= 0) {
+        return createShadowTiles();
+    }
+    QVector<KWindowShadowTile::Ptr> &tiles = _ngRadiusTiles[ownRadius];
+    if (tiles.isEmpty()) {
+        const TileSet set = shadowTiles(widget);
+        if (set.isValid()) {
+            tiles = {createTile(set.pixmap(1)),
+                     createTile(set.pixmap(2)),
+                     createTile(set.pixmap(5)),
+                     createTile(set.pixmap(8)),
+                     createTile(set.pixmap(7)),
+                     createTile(set.pixmap(6)),
+                     createTile(set.pixmap(3)),
+                     createTile(set.pixmap(0))};
+        }
+    }
+    return tiles;
+}
+
+//______________________________________________
 KWindowShadowTile::Ptr ShadowHelper::createTile(const QPixmap &source)
 {
     KWindowShadowTile::Ptr tile = KWindowShadowTile::Ptr::create();
@@ -401,13 +454,12 @@ void ShadowHelper::installShadows(QWidget *widget)
     }
 
     // create shadow tiles if needed
-    shadowTiles(widget);
-    if (!_shadowTiles.isValid()) {
+    if (!shadowTiles(widget).isValid()) {
         return;
     }
 
     // create platform shadow tiles if needed
-    const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles();
+    const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles(widget);
     if (tiles.count() != numTiles) {
         return;
     }

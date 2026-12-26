@@ -5,6 +5,9 @@
  */
 
 #include "breezehelper.h"
+#include "../ng/auroralights.h"
+#include <QHash>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QSet>
 #include "breezestyleconfigdata.h"
@@ -192,6 +195,15 @@ QColor Helper::ink(const QPalette &palette)
     return isDark(palette) ? QColor(255, 255, 255) : QColor(30, 42, 66);
 }
 
+// The windows' opacity in Aurora (10-100): the setting, or the preset of the scheme when the setting is "automatic",
+// which it is until the user moves the slider. Presets asked for on 2026-12-03: window 60 and sidebar 50 on a dark
+// scheme, 40 and 40 on a light one (menus 75 on both)
+int Helper::auroraBodyOpacity(bool dark)
+{
+    const int set = StyleConfigData::auroraBodyOpacity();
+    return set < 0 ? (dark ? 60 : 40) : qBound(10, set, 100);
+}
+
 QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, bool joined) const
 {
     QColor background = frameBackgroundColor(palette);
@@ -200,10 +212,19 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
         // frame colour at 78 % was a dark block on the glass)
         // (light schemes: frost. A tone towards the ink was a grey slab on the light glass: the sheet goes towards
         // white there, and holds more of it)
-        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.10) : KColorUtils::mix(palette.color(QPalette::Window), QColor(255, 255, 255), 0.70);
-        // (2026-12-02, asked for: the menu's glass takes a tinge of the accent, as the lights of a window do. Without
-        // it a menu stayed the scheme's bluish grey beside windows lit in orange)
-        background = KColorUtils::mix(background, auroraAccent(QApplication::palette(), 1.0), isDark(palette) ? 0.10 : 0.12);
+        // (2026-12-03, asked for in so many words: grey and the accent on a dark scheme, white and the accent on a
+        // light one. Dark: the window's colour a tenth towards white, a neutral grey a step above the window. Light:
+        // white itself; it was the window's colour most of the way to white, which kept a cast of the scheme's own)
+        // (the same evening, measured on a screenshot of a dark desktop: window 37, cards 45, side panel 50, a pill
+        // at rest 55/62/71, and the menu 73/83/96, the lightest and bluest thing in the window, some 35 levels above
+        // it. The sheet a little less lifted, 8 %, and tinged with the accent itself, not with the luminous version
+        // of it the windows' lights use, which is a light colour and lifted the sheet again: with the scheme's blue
+        // the menu comes out 54/62/73, a pill's tone)
+        background = isDark(palette) ? KColorUtils::mix(palette.color(QPalette::Window), ink(palette), 0.08) : QColor(255, 255, 255);
+        // (as much of the accent as the settings say, AuroraMenuAccent. On white half of that: the same share of a
+        // colour shows twice as much on white as on a dark grey)
+        const qreal accentShare = qBound(0, StyleConfigData::auroraMenuAccent(), 60) / 100.0;
+        background = KColorUtils::mix(background, QApplication::palette().color(QPalette::Active, QPalette::Highlight), isDark(palette) ? accentShare : accentShare / 2);
     }
     // a menu joined to a button is opaque: only then can the button be painted in exactly its colour (Aurora: the
     // menu stays see-through and blurred, and the button is laid from nothing in the same sheet: joinedFill)
@@ -216,7 +237,8 @@ QColor Helper::menuSheet(const QPalette &palette, bool alpha, QColor *outline, b
     // (2026-11-25, asked for: a menu joined to its button is see-through as every other menu, at the menus' opacity;
     // the button takes the same sheet, and the small difference of tone between the two is accepted)
     // (2026-12-02, asked for: 80 on dark and light schemes alike, beside windows at 40 %; they were 38 and 72)
-    const int glassOpacity = _aurora ? 80 : 78;
+    // (2026-12-03, asked for: windows 60, sidebars 50, menus 75 by default; they were 40, as the window, and 80)
+    const int glassOpacity = _aurora ? 75 : 78;
     int menuOpacity = (joined && !_aurora) ? 100 : ((isGlass() && StyleConfigData::menuOpacity() >= 100) ? glassOpacity : StyleConfigData::menuOpacity());
     // (joined to its button: never thinner than 70 %. The button lies on the window's glass, the menu on the blur of
     // that window: through a thin sheet the two came out some five levels apart, at 70 % about two)
@@ -294,7 +316,7 @@ qreal Helper::windowSheetAlpha() const
     const int opacity = qBound(20, StyleConfigData::windowOpacity(), 100);
     // Aurora: more see-through; less so under a light scheme, where a dark desktop behind would turn the window grey
     if (_aurora) {
-        const int body = qBound(10, StyleConfigData::auroraBodyOpacity(), 100);
+        const int body = auroraBodyOpacity(isDark(QApplication::palette()));
         // the setting is the window's real opacity (it used to get 18-22 added out of sight: 74 % was 96 %, an
         // opaque window); Aurora Light, the airier glass, takes 22 off it on a dark scheme
         return qBound(10, body - ((isDark(QApplication::palette()) && _auroraLight) ? 22 : 0), 100) / 100.0;
@@ -404,7 +426,7 @@ Qt::Edges Helper::sideCardEdges(const QWidget *host, const QRectF &rect) const
     return edges;
 }
 
-void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush) const
+void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush, qreal inset) const
 {
     // a sidebar's card, the same as every other card of the glass (group boxes): one look for all the panels, its
     // density the setting "Sidebar, cards, lists"
@@ -420,8 +442,8 @@ void Helper::renderAuroraSideCard(QPainter *painter, const QRectF &rect, const Q
     // (SidebarFlush: on the sides that lie on the window's edges the card runs past them, its corners out of sight,
     // as Dolphin NG's panels with PANELS_EDGE=flush)
     painter->setClipRect(rect, Qt::IntersectClip);
-    painter->drawRoundedRect(rect.adjusted((flush & Qt::LeftEdge) ? -radius : 6, (flush & Qt::TopEdge) ? -radius : 6, (flush & Qt::RightEdge) ? radius : -6,
-                                           (flush & Qt::BottomEdge) ? radius : -6),
+    painter->drawRoundedRect(rect.adjusted((flush & Qt::LeftEdge) ? -radius : inset, (flush & Qt::TopEdge) ? -radius : inset, (flush & Qt::RightEdge) ? radius : -inset,
+                                           (flush & Qt::BottomEdge) ? radius : -inset),
                              radius, radius);
     painter->restore();
 }
@@ -533,10 +555,10 @@ static const QPixmap &ngGrainTile(int grain)
 {
     // grain 0-100: the noise spans from 2 to 12 levels of alpha either way (a 6 bit panel needs about 4 levels of the
     // picture to hide its steps)
-    static QPixmap tile;
-    static int tileGrain = -1;
-    if (tile.isNull() || tileGrain != grain) {
-        tileGrain = grain;
+    // (one tile a strength: the windows' and the menus', see ngMenuGrain, are asked for in turns)
+    static QHash<int, QPixmap> tiles;
+    QPixmap &tile = tiles[grain];
+    if (tile.isNull()) {
         const int reach = 2 + grain / 10;
         QImage image(128, 128, QImage::Format_ARGB32_Premultiplied);
         quint32 seed = 0x9e3779b9u;
@@ -555,6 +577,17 @@ static const QPixmap &ngGrainTile(int grain)
     return tile;
 }
 
+// The grain of a menu. A window's grain is seen together with the noise of KWin's blur, through a sheet that lets
+// half of it through; a menu's sheet is nearly solid and has the tile alone, which is faint by itself (measured on a
+// screenshot, 2026-12-03, grain at 10: a window's body varied by 2.8 levels, the menu on it by 0.6, and read as
+// smooth plastic on a grained window). So the menus' tile is a little stronger.
+// (the same evening: 50 + twice the setting was far too much, a menu at 4 levels on a window at 2 to 3 with the
+// grain at 30. Two steps of the tile's reach more than the windows': about 1.5 levels at 10, 2.2 at 30)
+static int ngMenuGrain(int grain)
+{
+    return grain > 0 ? grain + 20 : 0;
+}
+
 void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
 {
     const int grain = qBound(0, StyleConfigData::auroraGrain(), 100);
@@ -565,7 +598,7 @@ void Helper::joinedGrain(QPainter *painter, const QPainterPath &shape) const
     painter->setClipPath(shape, Qt::IntersectClip);
     painter->setCompositionMode(QPainter::CompositionMode_SourceOver); // (over the sheet, never in its place: see renderMenuFrame)
     const QRect rect = shape.boundingRect().toAlignedRect();
-    painter->drawTiledPixmap(rect, ngGrainTile(grain), rect.topLeft());
+    painter->drawTiledPixmap(rect, ngGrainTile(ngMenuGrain(grain)), rect.topLeft());
     painter->restore();
 }
 
@@ -577,7 +610,32 @@ void Helper::auroraHelperGone(const Helper *helper)
     s_auroraHelpers.remove(helper);
 }
 
-void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const
+// What a kept picture of the lights depends on: its size, the colours and every setting that renderAuroraLightsNow reads
+static QString ngLightsKey(const QSize &pixels, qreal dpr, const QPalette &palette, bool dark, bool active, const QColor &under)
+{
+    const bool dimmed = !active && StyleConfigData::auroraDimInactive();
+    // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
+    // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
+    // or darker than its title bar, which draws its lights anew every time)
+    return QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14 %15")
+        .arg(pixels.width())
+        .arg(pixels.height())
+        .arg(dpr)
+        .arg(palette.color(QPalette::Active, QPalette::Highlight).rgba(), 0, 16)
+        .arg(dark ? 1 : 0)
+        .arg(dimmed ? 1 : 0)
+        .arg(StyleConfigData::auroraLights())
+        .arg(StyleConfigData::auroraSecondAccent())
+        .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
+        .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
+        .arg(StyleConfigData::auroraGrain())
+        .arg(Helper::auroraBodyOpacity(dark))
+        .arg(StyleConfigData::auroraAccentStrength())
+        .arg(StyleConfigData::auroraSecondStrength())
+        .arg(under.isValid() ? under.rgba() : 0u, 0, 16); // (the picture is made for the sheet it is laid on)
+}
+
+void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under) const
 {
     // The lights are three radial gradients, a wash and a grain over the whole window: computed pixel by pixel, the
     // slowest thing the raster engine does, and asked for at every repaint of anything that lets the window show
@@ -592,25 +650,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         }
         return;
     }
-    const bool dimmed = !active && StyleConfigData::auroraDimInactive();
-    // (the body's opacity too: on a light scheme the breath of white under the lights follows it since 2026-12-02.
-    // Left out of the key, a new opacity kept the picture made for the old one: the window's body came out lighter
-    // or darker than its title bar, which draws its lights anew every time)
-    const QString key = QStringLiteral("%1x%2@%3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13 %14")
-                            .arg(pixels.width())
-                            .arg(pixels.height())
-                            .arg(dpr)
-                            .arg(palette.color(QPalette::Active, QPalette::Highlight).rgba(), 0, 16)
-                            .arg(isDark(palette) ? 1 : 0)
-                            .arg(dimmed ? 1 : 0)
-                            .arg(StyleConfigData::auroraLights())
-                            .arg(StyleConfigData::auroraSecondAccent())
-                            .arg(StyleConfigData::auroraAccentRight() ? 1 : 0)
-                            .arg(StyleConfigData::auroraCornerLights() ? 1 : 0)
-                            .arg(StyleConfigData::auroraGrain())
-                            .arg(StyleConfigData::auroraBodyOpacity())
-                            .arg(StyleConfigData::auroraAccentStrength())
-                            .arg(StyleConfigData::auroraSecondStrength());
+    const QString key = ngLightsKey(pixels, dpr, palette, isDark(palette), active, under);
     // (a few windows' worth: the cost is in KiB, 96 MiB at most; a window being resized fills it with sizes that are
     // dropped again, the oldest first)
     static QCache<QString, QPixmap> cache(96 * 1024);
@@ -639,6 +679,7 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
         QPalette palette;
         bool active = false;
         int cost = 0;
+        QColor under;
     };
     static Wanted wanted;
     static QTimer *settle = nullptr;
@@ -650,22 +691,50 @@ void Helper::renderAuroraLights(QPainter *painter, const QRectF &windowRect, con
             if (!wanted.helper || !s_auroraHelpers.contains(wanted.helper) || cache.contains(wanted.key)) {
                 return; // (the style was replaced meanwhile, or the picture is there)
             }
+            // (the settings may have changed while this waited: the picture would be made with the new ones and kept
+            // under the key of the old, and come back, wrong, when they are set again. The next paint asks anew)
+            if (ngLightsKey(wanted.pixels, wanted.dpr, wanted.palette, wanted.helper->isDark(wanted.palette), wanted.active, wanted.under) != wanted.key
+                || StyleConfigData::auroraLights() <= 0) {
+                return;
+            }
             auto *picture = new QPixmap(wanted.pixels);
             picture->setDevicePixelRatio(wanted.dpr);
             picture->fill(Qt::transparent);
             {
                 QPainter own(picture);
-                wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active);
+                // (the kept picture is the fine one, computed pixel by pixel and dithered: see ng/auroralights.h)
+                wanted.helper->renderAuroraLightsNow(&own, QRectF(QPointF(0, 0), wanted.size), wanted.palette, wanted.active, wanted.under, true);
             }
             cache.insert(wanted.key, picture, wanted.cost);
+            // the windows painted meanwhile were painted the quick way, with its rings: once more, from the picture
+            // (2026-12-03: nothing asked, and a window just opened kept the rings until something else repainted
+            // it, a second or two later)
+            const auto windows = QApplication::topLevelWidgets();
+            for (QWidget *window : windows) {
+                // (only the windows this picture is for, by their size: a repaint of every glass window made one
+                // whose picture had just been dropped from the cache ask for it again, whose arrival dropped this
+                // one: two windows too large for the cache together would have gone on repainting each other)
+                if (window->isVisible() && window->property("_breeze_ng_glass").toBool() && (QSizeF(window->size()) * wanted.dpr).toSize() == wanted.pixels) {
+                    window->update();
+                }
+            }
         });
     }
     s_auroraHelpers.insert(this);
-    wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost};
-    settle->start();
+    // (a window being resized asks for another size within moments: wait for it to settle. A window just opened, or
+    // one that turned active, asks for one picture, as many times as it has parts to paint: that one at once, after
+    // this paint)
+    static QElapsedTimer sinceAsked;
+    const bool same = wanted.helper == this && wanted.key == key;
+    const bool busy = !same && sinceAsked.isValid() && sinceAsked.elapsed() < 300;
+    sinceAsked.start();
+    wanted = Wanted{this, key, pixels, windowRect.size(), dpr, palette, active, cost, under};
+    if (!same || !settle->isActive()) {
+        settle->start(busy ? 120 : 0);
+    }
 }
 
-void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const
+void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under, bool fine) const
 {
     // three soft lights: the accent from the top left corner, a neighbouring hue from the top right, the accent again
     // from the bottom right. The window decoration draws the same two top ones in the title bar, from the same
@@ -690,6 +759,29 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         return;
     }
     const qreal radius = qBound(260.0, windowRect.width() * 0.55, 620.0);
+    if (fine) {
+        // The picture that is kept: every pixel computed and dithered over the sheet it will lie on. Filled as
+        // gradients, as below, the lights show rings of different hues (see ng/auroralights.h); that way stays for
+        // the paints that cannot wait, a window being resized, until the picture is there a moment later.
+        QList<QColor> washes;
+        if (!isDark(palette)) {
+            washes.append(QColor(255, 255, 255, qMin(120, 2 * auroraBodyOpacity(isDark(palette)))));
+            QColor wash = accent;
+            wash.setAlphaF(qMin(1.0, 0.10 * strength));
+            washes.append(wash);
+        }
+        QList<BreezeNg::AuroraLight> lights;
+        if (StyleConfigData::auroraCornerLights()) {
+            const bool right = StyleConfigData::auroraAccentRight();
+            const qreal ofAccent = strength * qBound(0, StyleConfigData::auroraAccentStrength(), 200) / 100.0, ofSecond = strength * qBound(0, StyleConfigData::auroraSecondStrength(), 200) / 100.0;
+            lights.append({right ? windowRect.topRight() : windowRect.topLeft(), radius, accent, 0.52 * ofAccent});
+            lights.append({right ? windowRect.topLeft() : windowRect.topRight(), radius * 0.8, second, 0.36 * ofSecond});
+            lights.append({right ? windowRect.bottomLeft() : windowRect.bottomRight(), radius * 0.9, accent, 0.32 * ofAccent});
+        }
+        // (the sheet under it as the painter holds it: when the picture is laid over anything else, an invalid colour)
+        BreezeNg::paintAuroraLights(painter, windowRect, under, washes, lights, qBound(0, StyleConfigData::auroraGrain(), 100));
+        return;
+    }
     auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
         QRadialGradient gradient(centre, r);
         colour.setAlphaF(qMin(1.0, alpha * strength));
@@ -706,7 +798,7 @@ void Helper::renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, 
         // a breath of white first: light whatever is behind the glass
         // (2026-12-02: with the body's opacity, 120 at 60 % and above. Fixed, it made a light window nearly solid
         // whatever the setting said: at 25 % the window was still more than half white)
-        painter->fillRect(windowRect, QColor(255, 255, 255, qMin(120, 2 * qBound(10, StyleConfigData::auroraBodyOpacity(), 100))));
+        painter->fillRect(windowRect, QColor(255, 255, 255, qMin(120, 2 * auroraBodyOpacity(isDark(palette)))));
         QColor wash = accent;
         wash.setAlphaF(qMin(1.0, 0.10 * strength)); // (lighter than it was: the lights in the corners carry the colour now)
         painter->fillRect(windowRect, wash);
@@ -882,7 +974,7 @@ void Helper::clearUnder(QPainter *painter, const QRectF &rect) const
         painter->setCompositionMode(QPainter::CompositionMode_Source);
         painter->fillRect(rect, base);
         painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-        renderAuroraLights(painter, QRectF(widget->mapFrom(window, QPoint(0, 0)), window->size()), window->palette(), windowActive(window));
+        renderAuroraLights(painter, QRectF(widget->mapFrom(window, QPoint(0, 0)), window->size()), window->palette(), windowActive(window), base);
         for (const QColor &panel : std::as_const(panels)) {
             painter->fillRect(rect, panel);
         }
@@ -1312,6 +1404,51 @@ void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
+// Breeze NG Aurora, the fields of 2026-12-03 (asked for after a mock-up, "B: pills"). A text field was a dark slot, a
+// select a grey slab, a number a slot with two small arrows one over the other: three kinds of thing in one form, none
+// of them like the pills of the bars. Now one material for the three: a pill of veil (dark: a breath of white; light:
+// frost with a hairline), a ring of the accent when it has the focus.
+void Helper::renderAuroraPillField(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool hovered, bool focus, const QColor &ring) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const bool dark = isDark(palette);
+    const qreal radius = rect.height() / 2.0;
+    QColor ground = dark ? alphaColor(ink(palette), hovered ? 0.14 : 0.09) : QColor(255, 255, 255, hovered ? 224 : 178);
+    if (!enabled) {
+        ground.setAlphaF(ground.alphaF() * 0.45);
+    }
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(ground);
+    painter->drawRoundedRect(rect, radius, radius);
+    painter->setBrush(Qt::NoBrush);
+    if (!dark) { // (frost on a light glass has no edge of its own: a hairline says where the field ends)
+        painter->setPen(QPen(alphaColor(ink(palette), enabled ? 0.10 : 0.06), 1.0));
+        painter->drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
+    }
+    if (enabled && (focus || ring.isValid())) {
+        painter->setPen(QPen(ring.isValid() ? ring : auroraAccent(palette, 1.0), 2.0));
+        painter->drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), radius - 1.0, radius - 1.0);
+    }
+    painter->restore();
+}
+
+QColor Helper::renderAuroraPillButton(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool filled) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const bool dark = isDark(palette);
+    QColor ground = filled && enabled ? auroraAccent(palette, 1.0) : alphaColor(ink(palette), enabled ? 0.10 : 0.05);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(ground);
+    painter->drawEllipse(rect);
+    painter->restore();
+    if (filled && enabled) { // (the accent is a light colour on a dark scheme, a deep one on a light scheme)
+        return dark ? QColor(16, 20, 28) : QColor(255, 255, 255);
+    }
+    return alphaColor(ink(palette), enabled ? 0.85 : 0.35);
+}
+
 void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
@@ -1383,8 +1520,8 @@ void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges)
-    const
+void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges,
+                             bool edgeOnSheet) const
 {
     painter->save();
 
@@ -1415,6 +1552,17 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
 
         // set pen
         if (outline.isValid()) {
+            if (edgeOnSheet && color.isValid()) {
+                // A menu joined to its button (2026-12-03, measured on a screenshot: the button's edge 88, the menu's
+                // 67, around bodies of 73 and 75). Both edges are the same faint ink, but the button's lies on the
+                // button's sheet, and the menu's, stroked along the outline of the fill, had half a pixel of sheet
+                // under it and the shadow behind the menu under the rest: a darker line under a lighter one. The
+                // sheet first, out to the edge's outer side, then the edge over it.
+                painter->setPen(Qt::NoPen);
+                painter->drawRoundedRect(frameRect, radius, radius);
+                painter->setBrush(Qt::NoBrush);
+                painter->setCompositionMode(QPainter::CompositionMode_SourceOver); // (over the sheet, never in its place)
+            }
             painter->setPen(outline);
             frameRect = strokedRect(frameRect);
             radius = frameRadiusForNewPenWidth(radius, PenWidth::Frame);
@@ -1425,6 +1573,9 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
 
         // render
         painter->drawRoundedRect(frameRect, radius, radius);
+        if (edgeOnSheet && color.isValid()) {
+            painter->setBrush(color); // (for the grain's test below, which only reads it)
+        }
         // Breeze NG Aurora: the menu has the windows' grain too (the same tile, so that both look of one material)
         if (_aurora && color.isValid()) {
             if (const int grain = qBound(0, StyleConfigData::auroraGrain(), 100); grain > 0) {
@@ -1435,7 +1586,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
                 // (nearly clear) replaced the sheet: the menu lost its glass and its opacity setting
                 painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
                 // (tiled from the widget's origin: a corner drawn again on its own keeps the same grain)
-                painter->drawTiledPixmap(frameRect, ngGrainTile(grain), frameRect.topLeft());
+                painter->drawTiledPixmap(frameRect, ngGrainTile(ngMenuGrain(grain)), frameRect.topLeft());
             }
         }
 
@@ -1463,7 +1614,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
     painter->restore();
 }
 
-QRegion Helper::menuFrameRegion(const QMenu *widget)
+QRegion Helper::menuFrameRegion(const QWidget *widget)
 {
     if (!widget) {
         return {};
@@ -1695,7 +1846,9 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         if (dark) {
             // (variant B of the 2026-11-24 dark contrast mockup: a clearly lighter key on the dark glass)
             // (scaled by the buttons' veil setting: 0.22 at its default of 7 %)
-            const qreal rest = 0.22 * qBound(0, StyleConfigData::auroraButtonVeil(), 40) / 7.0;
+            // (2026-12-03, the pills: 0.13, a veil a little denser than a field's 0.09, and no edge; it was a key at
+            // 0.22 with a bright edge, a light along its top and a shadow under it)
+            const qreal rest = 0.13 * qBound(0, StyleConfigData::auroraButtonVeil(), 40) / 7.0;
             bg = QColor::fromRgbF(1, 1, 1, qMin(0.9, rest + 0.05 * lift + 0.08 * press));
         } else {
             // (light scheme, variant A of 2026-11-24: nearly white with 4 % of the accent)
@@ -1720,7 +1873,7 @@ void Helper::renderNgButtonFrame(QPainter *painter,
         edge = alphaColor(inkColor, checked ? 0.26 : (hovered ? 0.22 : 0.14));
     }
     if (key && !defaultButton) {
-        edge = dark ? QColor::fromRgbF(1, 1, 1, 0.32) : alphaColor(inkColor, 0.10); // (dark: a well defined light edge, variant B)
+        edge = dark ? QColor(0, 0, 0, 0) : alphaColor(inkColor, 0.12); // (dark: none, the veil is the pill; light: a hairline round the frost)
     }
     if (key && !enabled) {
         // a key that cannot be pressed: faded as a whole, as in the mockup (only its label was)
@@ -1738,14 +1891,17 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     }
     if (bg.alpha() == 0 && edge.alpha() == 0) {
         if (visualFocus) {
-            renderNgGlow(painter, rect, focusColor(palette), 1.0, roundButton ? std::max(rect.width(), rect.height()) / 2 : frameRadius(PenWidth::Frame));
+            renderNgGlow(painter, rect, focusColor(palette), 1.0, roundButton ? std::max(rect.width(), rect.height()) / 2 : _aurora ? qMin(rect.height() / 2.0, 17.0) : frameRadius(PenWidth::Frame));
         }
         return;
     }
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    const qreal radius = roundButton ? std::max(rect.width(), rect.height()) / 2 : frameRadius(PenWidth::Frame);
+    // Aurora, the buttons of 2026-12-03 (asked for after a mock-up, "A: pills"): the fields' own shape and material, see
+    // renderAuroraPillField. A pill up to the height of an ordinary button; a taller one (an icon over its label, a
+    // large tile) keeps that radius and does not turn into an oval
+    const qreal radius = roundButton ? std::max(rect.width(), rect.height()) / 2 : _aurora ? qMin(rect.height() / 2.0, 17.0) : frameRadius(PenWidth::Frame);
     QRectF frameRect = strokedRect(rect);
     QPainterPath path;
     // joined to an open menu (see Style::eventFilterNgMenu): one shape with it
@@ -1823,7 +1979,10 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     } else {
         path.addRoundedRect(frameRect, radius, radius);
     }
-    if ((key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled) {
+    // (2026-12-03: a pill is flat, a veil on the glass: the shadow under the key and the light along its top are gone
+    // with the key. Kept behind this switch, should the raised look come back as an option)
+    const bool raised = false;
+    if (raised && (key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled) {
         // the soft shadow under a key: its own shape a pixel lower, faint, under the fill
         painter->save();
         painter->setPen(Qt::NoPen);
@@ -1865,7 +2024,7 @@ void Helper::renderNgButtonFrame(QPainter *painter,
     }
     // (not on a dark scheme: there the light edge already draws the top, and a second line under it made the top
     // edge look twice as thick as the others)
-    if ((key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled && !dark) {
+    if (raised && (key || (_aurora && defaultButton && !checked)) && joined.isEmpty() && !down && enabled && !dark) {
         // the light along the top of a key, inside its edge
         painter->save();
         painter->setClipPath(path);
@@ -2020,13 +2179,15 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         }
         QColor edge = glass ? alphaColor(inkColor, 0.22 * (1.0 - on)) : QColor(0, 0, 0, 0);
         if (_aurora && !isDark(palette)) {
-            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink
-            off = QColor(255, 255, 255, 215);
-            edge = alphaColor(inkColor, 0.26 * (1.0 - on));
+            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink. (2026-12-04,
+            // mock-up B: the frost and edge of a field and of a slider's pill)
+            off = QColor(255, 255, 255, 205);
+            edge = alphaColor(inkColor, 0.14 * (1.0 - on));
         } else if (_aurora) {
-            // and on a dark one a faint slot with a light edge (a grey disc read as switched off and disabled)
-            off = QColor(255, 255, 255, 18);
-            edge = QColor::fromRgbF(1, 1, 1, 0.30 * (1.0 - on));
+            // and on a dark one the veil of a field, no edge (mock-up B, 2026-12-04; it was a fainter slot with a light
+            // edge)
+            off = QColor(255, 255, 255, 28);
+            edge = QColor(0, 0, 0, 0);
         }
         QColor fill = KColorUtils::mix(off, onColor, on);
         if (neutalHighlight) {
@@ -2037,7 +2198,8 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         }
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        QRectF frameRect(rect.adjusted(2, 2, -2, -2));
+        // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
+        QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
@@ -2118,7 +2280,8 @@ void Helper::renderCheckBox(QPainter *painter,
         painter->setPen(QPen(neutalHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
         painter->setBrush(Qt::NoBrush);
 
-        painter->drawRoundedRect(frameRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
+        const QRectF ring = _aurora ? QRectF(rect).adjusted(1, 1, -1, -1) : frameRect; // (round the box as it is drawn)
+        painter->drawRoundedRect(ring.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
 
         painter->restore();
     }
@@ -2218,13 +2381,15 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
         }
         QColor edge = glass ? alphaColor(inkColor, 0.22 * (1.0 - on)) : QColor(0, 0, 0, 0);
         if (_aurora && !isDark(palette)) {
-            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink
-            off = QColor(255, 255, 255, 215);
-            edge = alphaColor(inkColor, 0.26 * (1.0 - on));
+            // Aurora on a light scheme: an empty box is frost with a fine edge, not a grey disc of ink. (2026-12-04,
+            // mock-up B: the frost and edge of a field and of a slider's pill)
+            off = QColor(255, 255, 255, 205);
+            edge = alphaColor(inkColor, 0.14 * (1.0 - on));
         } else if (_aurora) {
-            // and on a dark one a faint slot with a light edge (a grey disc read as switched off and disabled)
-            off = QColor(255, 255, 255, 18);
-            edge = QColor::fromRgbF(1, 1, 1, 0.30 * (1.0 - on));
+            // and on a dark one the veil of a field, no edge (mock-up B, 2026-12-04; it was a fainter slot with a light
+            // edge)
+            off = QColor(255, 255, 255, 28);
+            edge = QColor(0, 0, 0, 0);
         }
         QColor fill = KColorUtils::mix(off, onColor, on);
         if (neutalHighlight) {
@@ -2235,7 +2400,8 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
         }
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        QRectF frameRect(rect.adjusted(2, 2, -2, -2));
+        // (Aurora, mock-up B: the box 2 px larger, 18 of the 20)
+        QRectF frameRect(_aurora ? rect.adjusted(1, 1, -1, -1) : rect.adjusted(2, 2, -2, -2));
         painter->setBrush(fill);
         if (edge.alpha() > 0) {
             painter->setPen(QPen(edge, PenWidth::Frame));
@@ -2310,7 +2476,8 @@ void Helper::renderRadioButton(QPainter *painter,
         painter->setPen(QPen(neutralHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
         painter->setBrush(Qt::NoBrush);
 
-        const QRectF contentRect(frameRect.adjusted(1, 1, -1, -1).adjusted(0.5, 0.5, -0.5, -0.5));
+        // (Aurora: round the disc as it is drawn, 18 of the 20)
+        const QRectF contentRect((_aurora ? frameRect : frameRect.adjusted(1, 1, -1, -1)).adjusted(0.5, 0.5, -0.5, -0.5));
         painter->drawEllipse(contentRect);
 
         painter->restore();
@@ -2351,7 +2518,9 @@ void Helper::renderSegmentTrack(QPainter *painter, const QRectF &rect, const QPa
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
     painter->setBrush(isDark(palette) ? QColor(255, 255, 255, 22) : alphaColor(ink(palette), 0.08));
-    painter->drawRoundedRect(rect.adjusted(0, 3, 0, -3), 10, 10);
+    // (2026-12-03: a pill, as the fields and buttons; it was a rounded rectangle of 10)
+    const QRectF track = rect.adjusted(0, 3, 0, -3);
+    painter->drawRoundedRect(track, track.height() / 2, track.height() / 2);
     painter->restore();
 }
 
@@ -2366,10 +2535,17 @@ void Helper::renderSegmentTab(QPainter *painter, const QRectF &rect, const QPale
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
     const QRectF segment = rect.adjusted(first ? 2 : 1, 5, last ? -2 : -1, -5);
-    painter->setBrush(dark ? QColor(0, 0, 0, 60) : alphaColor(ink(palette), 0.10));
-    painter->drawRoundedRect(segment.translated(0, 1), 8, 8);
-    painter->setBrush(dark ? QColor(255, 255, 255, 52) : QColor(255, 255, 255));
-    painter->drawRoundedRect(segment, 8, 8);
+    // (2026-12-03, asked for: the current tab in the accent, a pill, as a selection is; it was a raised segment of
+    // white or a light veil, grey beside the accent of everything else that is on. The accent as the primary button
+    // has it, under a white label: Style::drawTabBarTabLabelControl)
+    QColor accent = auroraAccent(palette, 1.0);
+    if (dark) {
+        accent = QColor::fromHslF(accent.hslHueF(), accent.hslSaturationF(), 0.60);
+    }
+    Q_UNUSED(first)
+    Q_UNUSED(last)
+    painter->setBrush(accent);
+    painter->drawRoundedRect(segment, segment.height() / 2, segment.height() / 2);
     painter->restore();
 }
 

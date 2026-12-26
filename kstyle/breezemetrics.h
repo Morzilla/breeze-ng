@@ -48,6 +48,8 @@ struct Metrics {
 
     // line editors
     static constexpr int LineEdit_FrameWidth = 7; // Breeze NG
+    // Breeze NG Aurora: how far the text of a pill-shaped field stays from its round ends, beyond the frame
+    static constexpr int NgPillInset = 6;
 
     // menu items
     static constexpr int Menu_FrameWidth = 6; // Breeze NG: room around the items
@@ -115,6 +117,7 @@ struct Metrics {
     // progressbars
     static constexpr int ProgressBar_BusyIndicatorSize = 14;
     static constexpr int ProgressBar_Thickness = 6;
+    static constexpr int ProgressBar_AuroraThickness = 10; // Breeze NG Aurora: a pill, the slider's veil and fill
     static constexpr int ProgressBar_ItemSpacing = 4;
 
     // mdi title bar
@@ -125,6 +128,9 @@ struct Metrics {
     static constexpr int Slider_TickMarginWidth = 2;
     static constexpr int Slider_GrooveThickness = 6;
     static constexpr int Slider_ControlThickness = 20;
+    // Breeze NG Aurora (2026-12-04, mock-up B "Pillola piena"): a slider is a pill of this height with a white knob in
+    // its round end, the same thing as a switch (a slider of two positions): the knob 6 px smaller than the pill
+    static constexpr int Slider_AuroraThickness = 24;
 
     // tabbar
     static constexpr int TabBar_TabMarginHeight = 4;

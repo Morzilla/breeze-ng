@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// ng-launch: the pre-screen of a starting program, in place of the icon that bounces by the pointer.
+//
+// The compositor tells which program is starting and when its start is over (the protocol Plasma's task manager
+// shows starting programs with: org_kde_plasma_activation_feedback). A moment after a start is told, a window of
+// glass comes up where that program's window was last, with the shapes of its content (see Skeleton); it goes when
+// the start is over. A program that is there within that moment shows nothing.
+// Where each program's window is, the compositor's script tells (kwin/: a client cannot know on Wayland), over the
+// session bus: org.ng.Launch, remember(program, x, y, width, height). preview(program) shows a pre-screen for three
+// seconds, to try one.
+
+#include "skeleton.h"
+
+#include "qwayland-plasma-window-management.h"
+
+#include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QHash>
+#include <QPointer>
+#include <QSettings>
+#include <QSocketNotifier>
+#include <QTimer>
+#include <QtWaylandClient/QWaylandClientExtension>
+
+#include <csignal>
+#include <unistd.h>
+
+static void bouncingIcon(bool on);
+
+class Activation : public QObject, public QtWayland::org_kde_plasma_activation
+{
+    Q_OBJECT
+
+public:
+    explicit Activation(struct ::org_kde_plasma_activation *object)
+        : QtWayland::org_kde_plasma_activation(object)
+    {
+    }
+    ~Activation() override
+    {
+        destroy();
+    }
+
+Q_SIGNALS:
+    void program(const QString &id);
+    void over();
+
+protected:
+    void org_kde_plasma_activation_app_id(const QString &id) override
+    {
+        Q_EMIT program(id);
+    }
+    void org_kde_plasma_activation_finished() override
+    {
+        Q_EMIT over();
+    }
+};
+
+class Feedback : public QWaylandClientExtensionTemplate<Feedback>, public QtWayland::org_kde_plasma_activation_feedback
+{
+    Q_OBJECT
+
+public:
+    Feedback()
+        : QWaylandClientExtensionTemplate<Feedback>(1)
+    {
+        initialize();
+    }
+
+Q_SIGNALS:
+    void started(Activation *activation);
+
+protected:
+    void org_kde_plasma_activation_feedback_activation(struct ::org_kde_plasma_activation *object) override
+    {
+        Q_EMIT started(new Activation(object));
+    }
+};
+
+class Launch : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.ng.Launch")
+
+public:
+    explicit Launch(QObject *parent = nullptr)
+        : QObject(parent)
+        , m_places(QStringLiteral("ng-launch"), QStringLiteral("places"))
+    {
+        connect(&m_feedback, &Feedback::started, this, [this](Activation *activation) {
+            activation->setParent(this);
+            connect(activation, &Activation::program, this, [this, activation](const QString &id) {
+                if (s_tell) {
+                    qInfo("ng-launch: %s is starting", qPrintable(id));
+                }
+                bouncingIcon(false);
+                connect(activation, &Activation::over, this, [id] {
+                    if (s_tell) {
+                        qInfo("ng-launch: %s: the start is over", qPrintable(id));
+                    }
+                });
+                // (a program that is there within a moment shows nothing: no flash for the quick ones, nor for a
+                // window that was only brought forward)
+                auto *wait = new QTimer(activation);
+                wait->setSingleShot(true);
+                connect(wait, &QTimer::timeout, activation, [this, activation, id] {
+                    QPointer<Skeleton> screen = show(id);
+                    connect(activation, &QObject::destroyed, screen, [screen] {
+                        if (screen) {
+                            screen->closeWhenFree();
+                        }
+                    });
+                });
+                wait->start(s_delay);
+            });
+            connect(activation, &Activation::over, activation, &QObject::deleteLater);
+            // (a start that is never told over: not for ever)
+            QTimer::singleShot(15000, activation, &QObject::deleteLater);
+        });
+    }
+
+    bool listening() const
+    {
+        return m_feedback.isActive();
+    }
+
+public Q_SLOTS:
+    /** The window of @p program is there now (told by the compositor's script). */
+    void remember(const QString &program, int x, int y, int width, int height)
+    {
+        if (program.isEmpty() || program.size() > 256 || program == QLatin1String("ng-launch") || width < 200 || height < 150) {
+            return;
+        }
+        m_places.setValue(program, QRect(x, y, width, height));
+    }
+    /** Where the pre-screen that is up stands, "x,y,width,height" on the desktop (it may have been dragged); empty:
+     *  none is up. The compositor's script asks, to put the program's window there. */
+    QString place() const
+    {
+        if (!m_latest) {
+            return {};
+        }
+        const QRect r = m_latest->place();
+        return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+    }
+    /** A pre-screen of @p program for three seconds. */
+    void preview(const QString &program)
+    {
+        QPointer<Skeleton> screen = show(program);
+        QTimer::singleShot(3000, this, [screen] {
+            if (screen) {
+                screen->close();
+            }
+        });
+    }
+
+private:
+    Skeleton *show(const QString &program)
+    {
+        auto *screen = new Skeleton(program, m_places.value(program).toRect());
+        screen->show();
+        m_latest = screen;
+        return screen;
+    }
+
+    static constexpr int s_delay = 150;
+    static inline const bool s_tell = qEnvironmentVariableIsSet("NG_LAUNCH_DEBUG"); // (what the compositor tells, on stderr)
+    Feedback m_feedback;
+    QPointer<Skeleton> m_latest;
+    QSettings m_places;
+};
+
+// The icon that bounces by the pointer is KWin's effect "startupfeedback": unloaded while ng-launch runs, loaded again
+// when it ends. Nothing is written to the user's settings: without ng-launch (not installed any more, an X11 session)
+// the launch feedback is what it was. (KWin loads its effects again when its settings change: asked again before each
+// pre-screen.)
+static void bouncingIcon(bool on)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"), QStringLiteral("org.kde.kwin.Effects"),
+                                                       on ? QStringLiteral("loadEffect") : QStringLiteral("unloadEffect"));
+    call << QStringLiteral("startupfeedback");
+    if (on) {
+        QDBusConnection::sessionBus().call(call, QDBus::Block, 800); // (at the end: before the connection goes)
+    } else {
+        QDBusConnection::sessionBus().asyncCall(call, 800);
+    }
+}
+
+// told to end (the session closing, a service manager stopping it): it ends as when asked to quit, so that the
+// bouncing icon is given back. The signal writes a byte to a pipe; the event loop reads it
+static int s_endPipe[2] = {-1, -1};
+static void endSignal(int)
+{
+    const char byte = 1;
+    [[maybe_unused]] const ssize_t written = ::write(s_endPipe[1], &byte, 1);
+}
+
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("ng-launch"));
+    QApplication::setApplicationVersion(QStringLiteral(NG_LAUNCH_VERSION));
+    QGuiApplication::setDesktopFileName(QStringLiteral("ng-launch"));
+    QApplication::setQuitOnLastWindowClosed(false);
+    // (started with every session of the desktop: only a Wayland one has what it needs)
+    if (QGuiApplication::platformName() != QLatin1String("wayland")) {
+        return 0;
+    }
+    Launch launch;
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.registerService(QStringLiteral("org.ng.Launch"))) {
+        qWarning("ng-launch: already running");
+        return 1;
+    }
+    bus.registerObject(QStringLiteral("/Launch"), &launch, QDBusConnection::ExportAllSlots);
+    QSocketNotifier *ending = nullptr;
+    if (::pipe(s_endPipe) == 0) {
+        ending = new QSocketNotifier(s_endPipe[0], QSocketNotifier::Read, &app);
+        QObject::connect(ending, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
+        std::signal(SIGTERM, endSignal);
+        std::signal(SIGINT, endSignal);
+        std::signal(SIGHUP, endSignal);
+    }
+    bouncingIcon(false);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [] {
+        bouncingIcon(true);
+    });
+    // (told a moment later: the compositor announces its interfaces after the connection is made)
+    QTimer::singleShot(1000, &launch, [&launch] {
+        if (!launch.listening()) {
+            qWarning("ng-launch: the compositor does not tell which programs start (org_kde_plasma_activation_feedback: is the desktop file installed?)");
+        }
+    });
+    return app.exec();
+}
+
+#include "main.moc"

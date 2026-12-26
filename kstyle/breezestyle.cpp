@@ -576,6 +576,11 @@ void Style::polish(QWidget *widget)
     }
 
     ngUnfill(widget);
+    // (System Settings' header over a page of widgets, CustomTitle: it paints itself a band of the window's colour, solid
+    // on Aurora's glass, a black bar on a dark scheme, 2026-12-04. Its paint is skipped: its title is a child of its own)
+    if (_helper->isAurora() && widget->inherits("CustomTitle")) {
+        addEventFilter(widget);
+    }
     if (widget->inherits("KMessageWidget")) {
         addEventFilter(widget); // Breeze NG Aurora: messages are tinted glass, see eventFilter()
     }
@@ -910,9 +915,24 @@ void Style::unpolish(QApplication *application)
 // Kirigami's theme objects (one attached to every item that asks for colours) take custom colours through their
 // properties; set on each, they hold whatever colour set the item uses. The style reaches them by name, without
 // linking Qt Quick or Kirigami: it only meets them inside applications that use both.
+// whether Breeze NG's Kirigami plugin is in the plugin path: then the themes are born glass, and there is nothing to set
+// on them from here
+static bool ngKirigamiPluginThere()
+{
+    static const bool there = qEnvironmentVariable("QT_PLUGIN_PATH").contains(QLatin1String("breeze-ng-kirigami"));
+    return there;
+}
+
 static void ngGlassQuickWalk(QObject *object, const QColor &ground, const QColor &veil, int depth, bool *changed = nullptr)
 {
     if (!object || depth > 64) {
+        return;
+    }
+    // (with the plugin there the walk has nothing to do, and it is not cheap: every object of the view, its class
+    // name searched six times and its "children" property looked up by name, thirteen times over while a window
+    // opens. Measured 2026-12-04, System Settings: 0.8 s of processor out of 1.5, all of it this walk)
+    static const bool debugWalk = qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_QUICK");
+    if (depth == 0 && ngKirigamiPluginThere() && !debugWalk) {
         return;
     }
     const QByteArray name = object->metaObject()->className();
@@ -930,7 +950,7 @@ static void ngGlassQuickWalk(QObject *object, const QColor &ground, const QColor
     // (1: lists stand on a veil, 2: on the bare glass, as in a sidebar, which has its card under it. A view may be
     // met before it has its final size and be taken for the other kind: set again when the kind changes)
     const int kind = veil.alpha() > 0 ? 1 : 2;
-    static const bool pluginThere = !qEnvironmentVariable("QT_PLUGIN_PATH").contains(QLatin1String("breeze-ng-kirigami")) ? false : true;
+    const bool pluginThere = ngKirigamiPluginThere();
     // (with Breeze NG's Kirigami plugin in the plugin path the themes are born glass: nothing to do here)
     if (!pluginThere && object->inherits("Kirigami::Platform::PlatformTheme") && object->property("_breeze_ng_glass").toInt() != kind) {
         object->setProperty("_breeze_ng_glass", kind);
@@ -1427,7 +1447,21 @@ void Style::unpolish(QWidget *widget)
         label->setStyleSheet(label->property("_breeze_ng_title_sheet").toString());
         label->setProperty("_breeze_ng_title_sheet", QVariant());
     }
-    if (widget && widget->property("_breeze_ng_joined").isValid()) {
+    // (Not while its menu is open. A widget is unpolished also when its own style sheet is set again, which Dolphin
+    // NG does to its bar buttons when their opening animation ends: the button forgot the menu's sheet a moment
+    // after the menu had opened, and showed a colour of its own under an open menu from then on. Found on
+    // 2026-12-03 with a log of what the button was given; it was the cause of every "the button and its menu are
+    // two colours again" before it.)
+    auto menuOpenOn = [](const QWidget *button) {
+        const auto windows = QApplication::topLevelWidgets();
+        for (const QWidget *popup : windows) {
+            if (popup->isVisible() && popup->property("_breeze_ng_joins").value<QPointer<QWidget>>() == button) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (widget && widget->property("_breeze_ng_joined").isValid() && !menuOpenOn(widget)) {
         // a button still joined to its menu (or fading out of it): let go now, and the next round makes a pending
         // fade's end do nothing
         widget->setProperty("_breeze_ng_join_round", widget->property("_breeze_ng_join_round").toInt() + 1);
@@ -1731,11 +1765,9 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // sliders
     case PM_SliderThickness:
-        return Metrics::Slider_ControlThickness;
     case PM_SliderControlThickness:
-        return Metrics::Slider_ControlThickness;
     case PM_SliderLength:
-        return Metrics::Slider_ControlThickness;
+        return _helper->isAurora() ? Metrics::Slider_AuroraThickness : Metrics::Slider_ControlThickness;
 
     // checkboxes and radio buttons
     case PM_IndicatorWidth:
@@ -2301,7 +2333,7 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
         painter->fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         if (_helper->isAurora()) {
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderAuroraLights(painter, widget->rect(), widget->palette(), _helper->windowActive(widget));
+            _helper->renderAuroraLights(painter, widget->rect(), widget->palette(), _helper->windowActive(widget), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         }
         painter->restore();
         _helper->cutCorners(painter, widget);
@@ -2861,6 +2893,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             Q_UNUSED(palette)
             return true;
         }
+        if (event->type() == QEvent::Paint && _helper->isAurora() && widget->inherits("CustomTitle") && widget->window()->property("_breeze_ng_glass").toBool()) {
+            return true; // (see polish: the window's glass shows through, under the title)
+        }
         if (event->type() == QEvent::Paint && widget->property("_breeze_ng_side_card_host").toBool() && _helper->isAurora()) {
             // the card under a Qt Quick sidebar (see ngGlassQuick)
             const auto children = widget->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
@@ -2873,7 +2908,12 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     // (2026-12-02: taken off for half an hour, with Discover's bare sidebar as the standard, and put
                     // back when Dolphin NG's sidebar became it: every sidebar on a card, Discover's too, which the
                     // Kirigami plugin lays through Style::ngPaintSideCard)
-                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette(), _helper->sideCardEdges(widget, QRectF(child->geometry())));
+                    // (a view at neither side of its window is a panel inside a page, not the window's sidebar: the
+                    // list of networks in System Settings' Wi-Fi page. Its own content runs to its edges, its search
+                    // field first: the card covers the whole view, or the field stood out of it, 2026-12-04)
+                    const int left = child->mapTo(child->window(), QPoint(0, 0)).x();
+                    const bool atSide = left <= 8 || left + child->width() >= child->window()->width() - 8;
+                    _helper->renderAuroraSideCard(&painter, QRectF(child->geometry()), widget->palette(), _helper->sideCardEdges(widget, QRectF(child->geometry())), atSide ? 6 : 0);
                 }
             }
         }
@@ -2920,7 +2960,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 painter.setCompositionMode(QPainter::CompositionMode_Source);
                 painter.fillRect(widget->rect(), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
                 painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-                _helper->renderAuroraLights(&painter, widget->rect(), widget->palette(), _helper->windowActive(widget));
+                _helper->renderAuroraLights(&painter, widget->rect(), widget->palette(), _helper->windowActive(widget), _helper->alphaColor(widget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
                 _helper->cutCorners(&painter, widget);
                 return false;
             }
@@ -3200,9 +3240,11 @@ bool Style::eventFilterNgPopup(QWidget *popup, QEvent *event)
         const QPoint topLeft = popup->pos();
         QWidget *button = nullptr;
         if (popup->inherits("QComboBoxPrivateContainer")) {
-            // the combo box itself, unless it is an editable one (a field, not a button)
+            // the combo box itself; an editable one too since 2026-12-03, Aurora's fields being pills as its selects
+            // are (it was left out as a field, not a button, and its list hung under it on its own: the cloned MAC
+            // address in System Settings' Wi-Fi page)
             auto comboBox = qobject_cast<QComboBox *>(popup->parentWidget());
-            if (!comboBox || comboBox->isEditable()) {
+            if (!comboBox || (comboBox->isEditable() && !_helper->isAurora())) {
                 return false;
             }
             button = comboBox;
@@ -3461,6 +3503,7 @@ void Style::ngUpdateJoinSpan(QWidget *popup) const
     const QRect span(x1, popup->property("_breeze_ng_join_top").toBool() ? 0 : 1, x2 - x1 + 1, 1);
     if (popup->property("_breeze_ng_join_span").toRect() != span) {
         popup->setProperty("_breeze_ng_join_span", span);
+        _blurHelper->update(popup); // (the blur follows the square corners of the join: Helper::menuFrameRegion)
         if (_helper->isGlass() && qobject_cast<QMenu *>(popup)) {
             _blurHelper->registerWidget(popup); // the blurred shape follows: its corner under the button is square
         }
@@ -3481,7 +3524,8 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
 
     painter->save();
     const auto mode = painter->compositionMode();
-    _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges);
+    // (joined to a button: the edge over the sheet, as the button's is. See Helper::renderMenuFrame)
+    _helper->renderMenuFrame(painter, rect, background, outline, hasAlpha, seamlessEdges, joinSpan.isValid());
 
     // (2026-12-01: the edge along the button's side was taken off for an evening and put back the same night, darker:
     // see Helper::menuSheet)
@@ -3509,7 +3553,7 @@ void Style::ngRenderPopupPanel(QPainter *painter, const QRect &rect, const QPale
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
                 painter->fillRect(corner, Qt::transparent);
                 painter->setCompositionMode(mode);
-                _helper->renderMenuFrame(painter, corner, background, outline, true, open);
+                _helper->renderMenuFrame(painter, corner, background, outline, true, open, true);
                 painter->restore();
             };
             const int cornerY = top ? rect.top() : rect.bottom() - radius + 1;
@@ -3557,7 +3601,7 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
         painter.fillRect(dockWidget->rect(), _helper->alphaColor(dockWidget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         if (_helper->isAurora()) {
             painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderAuroraLights(&painter, QRectF(dockWidget->mapFrom(dockWidget->window(), QPoint(0, 0)), dockWidget->window()->size()), dockWidget->palette(), _helper->windowActive(dockWidget));
+            _helper->renderAuroraLights(&painter, QRectF(dockWidget->mapFrom(dockWidget->window(), QPoint(0, 0)), dockWidget->window()->size()), dockWidget->palette(), _helper->windowActive(dockWidget), _helper->alphaColor(dockWidget->palette().color(QPalette::Window), _helper->windowSheetAlpha()));
         }
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         // Aurora, the controls of 2026-11-24: the content of a docked panel (Places, a sidebar) stands on a card, a
@@ -3934,7 +3978,8 @@ QRect Style::lineEditContentsRect(const QStyleOption *option, const QWidget *wid
     // take out margins if there is enough room
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
     if (rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-        return insideMargin(rect, frameWidth);
+        // (Aurora: the field is a pill, its text keeps clear of the round ends)
+        return _helper->isAurora() ? insideMargin(rect, frameWidth).adjusted(Metrics::NgPillInset, 0, -Metrics::NgPillInset, 0) : insideMargin(rect, frameWidth);
     } else {
         return rect;
     }
@@ -3956,6 +4001,7 @@ QRect Style::progressBarGrooveRect(const QStyleOption *option, const QWidget *wi
 
     // copy rectangle and adjust
     auto rect(option->rect);
+    const int progressThickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
     if (horizontal) {
         rect = insideMargin(rect, frameWidth, 0);
@@ -3968,13 +4014,13 @@ QRect Style::progressBarGrooveRect(const QStyleOption *option, const QWidget *wi
         textRect = visualRect(option, textRect);
         rect.setRight(textRect.left() - Metrics::ProgressBar_ItemSpacing - 1);
         rect = visualRect(option, rect);
-        rect = centerRect(rect, rect.width(), Metrics::ProgressBar_Thickness);
+        rect = centerRect(rect, rect.width(), progressThickness);
 
     } else if (horizontal) {
-        rect = centerRect(rect, rect.width(), Metrics::ProgressBar_Thickness);
+        rect = centerRect(rect, rect.width(), progressThickness);
 
     } else {
-        rect = centerRect(rect, Metrics::ProgressBar_Thickness, rect.height());
+        rect = centerRect(rect, progressThickness, rect.height());
     }
 
     return rect;
@@ -4700,6 +4746,11 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         if (!flat && rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
             labelRect.adjust(frameWidth, frameWidth, 0, -frameWidth);
         }
+        // (Aurora: the select is a pill, its text keeps clear of the round end as a text field's does. Not when it
+        // can be typed into: the field inside it brings its own distance)
+        if (_helper->isAurora() && !flat && !editable) {
+            labelRect.adjust(Metrics::NgPillInset, 0, 0, 0);
+        }
 
         return visualRect(option, labelRect);
     }
@@ -4730,6 +4781,12 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 
     case SC_SpinBoxUp:
     case SC_SpinBoxDown: {
+        // (Aurora: the field is a pill with two round buttons, less at its left end and more at its right one)
+        if (_helper->isAurora() && !flat && rect.height() >= 26) {
+            const int side = qMin(26, rect.height() - 8);
+            const int y = rect.top() + (rect.height() - side) / 2;
+            return visualRect(option, subControl == SC_SpinBoxDown ? QRect(rect.left() + 4, y, side, side) : QRect(rect.right() - 3 - side, y, side, side));
+        }
         // take out frame width
         if (!flat && rect.height() >= 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth) {
             rect = insideMargin(rect, Metrics::Frame_FrameWidth);
@@ -4750,6 +4807,13 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 
     case SC_SpinBoxEditField: {
         const bool showButtons = spinBoxOption->buttonSymbols != QAbstractSpinBox::NoButtons;
+        if (_helper->isAurora() && !flat && rect.height() >= 26) {
+            // (between the two buttons; without them, clear of the round ends)
+            const int side = showButtons ? qMin(26, rect.height() - 8) + 8 : int(Metrics::NgPillInset) + 6;
+            const int frame(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
+            const int v = rect.height() >= option->fontMetrics.height() + 2 * frame ? frame : 0;
+            return visualRect(option, rect.adjusted(side, v, -side, -v));
+        }
 
         QRect labelRect = rect;
         if (showButtons) {
@@ -4955,12 +5019,15 @@ QRect Style::sliderSubControlRect(const QStyleOptionComplex *option, SubControl 
 
     // somewhat a copy-pasta of QCommonStyle::subControlRect, except we want
     // to account for our specific tick marks, and perform centering.
-    auto rect(sliderRectWithoutTickMarks(sliderOption));
+    const bool aurora = _helper->isAurora();
+    auto rect(sliderRectWithoutTickMarks(sliderOption, aurora));
+    // (Aurora: the pill is as thick as the knob's place, its round ends are where the knob stops)
+    const int thickness = aurora ? Metrics::Slider_AuroraThickness : Metrics::Slider_ControlThickness;
 
     switch (subControl) {
     case SC_SliderHandle: {
-        QRect ret(centerRect(rect, Metrics::Slider_ControlThickness, Metrics::Slider_ControlThickness));
-        constexpr int len = Metrics::Slider_ControlThickness;
+        QRect ret(centerRect(rect, thickness, thickness));
+        const int len = thickness;
         const int sliderPos = sliderPositionFromValue(sliderOption->minimum,
                                                       sliderOption->maximum,
                                                       sliderOption->sliderPosition,
@@ -4976,6 +5043,9 @@ QRect Style::sliderSubControlRect(const QStyleOptionComplex *option, SubControl 
     }
 
     case SC_SliderGroove: {
+        if (aurora) { // (the whole length: the knob runs inside it, end to end)
+            return horizontal ? centerRect(rect, rect.width(), thickness) : centerRect(rect, thickness, rect.height());
+        }
         auto grooveRect = insideMargin(rect, pixelMetric(PM_DefaultFrameWidth, option, widget));
 
         // centering
@@ -5036,7 +5106,8 @@ QSize Style::lineEditSizeFromContents(const QStyleOption *option, const QSize &c
 
     const bool flat(frameOption->lineWidth == 0);
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    return flat ? contentsSize : expandSize(contentsSize, frameWidth);
+    // (Aurora: room for the text's distance from the pill's round ends, see lineEditContentsRect)
+    return flat ? contentsSize : expandSize(contentsSize, frameWidth) + QSize(_helper->isAurora() ? 2 * Metrics::NgPillInset : 0, 0);
 }
 
 //______________________________________________________________
@@ -5093,13 +5164,18 @@ QSize Style::spinBoxSizeFromContents(const QStyleOption *option, const QSize &co
     if (showButtons) {
         size.rwidth() += Metrics::SpinBox_ArrowButtonWidth;
     }
+    if (_helper->isAurora() && !flat) {
+        // (two round buttons, one at each end, in place of the one column of arrows; or the pill's round ends)
+        size.rwidth() += showButtons ? 2 * 34 - Metrics::SpinBox_ArrowButtonWidth - 2 * frameWidth : 2 * Metrics::NgPillInset;
+    }
 
     return size;
 }
 
-int Style::sliderTickMarksLength()
+int Style::sliderTickMarksLength(bool aurora)
 {
-    const bool disableTicks(!StyleConfigData::sliderDrawTickMarks());
+    // (Aurora: the ticks are dots inside the pill, no room for them beside it)
+    const bool disableTicks(aurora || !StyleConfigData::sliderDrawTickMarks());
 
     /*
      * Qt adds its own tick length directly inside QSlider.
@@ -5112,12 +5188,18 @@ int Style::sliderTickMarksLength()
     return tickLength - builtInTickLength;
 }
 
-QRect Style::sliderRectWithoutTickMarks(const QStyleOptionSlider *option)
+QRect Style::sliderRectWithoutTickMarks(const QStyleOptionSlider *option, bool aurora)
 {
     // store tick position and orientation
+    // (Aurora: the ticks are inside the pill, which is centred in whatever room it is given. Taking Qt's own tick room
+    // away was right for a QSlider, which adds it before asking the style, and wrong for a Qt Quick slider, which does
+    // not: in System Settings the pill stood 2-3 px too high and its top was cut, 2026-12-04)
+    if (aurora) {
+        return option->rect;
+    }
     const QSlider::TickPosition tickPosition(option->tickPosition);
     const bool horizontal(option->orientation == Qt::Horizontal);
-    const int tick = sliderTickMarksLength();
+    const int tick = sliderTickMarksLength(aurora);
 
     auto rect(option->rect);
 
@@ -5152,10 +5234,10 @@ QSize Style::sliderSizeFromContents(const QStyleOption *option, const QSize &con
     // store tick position and orientation
     const QSlider::TickPosition tickPosition(sliderOption->tickPosition);
     const bool horizontal(sliderOption->orientation == Qt::Horizontal);
-    const int tick = sliderTickMarksLength();
+    const int tick = sliderTickMarksLength(_helper->isAurora());
 
-    // do nothing if no ticks are requested
-    if (tickPosition == QSlider::NoTicks) {
+    // do nothing if no ticks are requested (nor on Aurora, whose ticks are inside the pill: see sliderRectWithoutTickMarks)
+    if (tickPosition == QSlider::NoTicks || _helper->isAurora()) {
         return contentsSize;
     }
 
@@ -5420,15 +5502,17 @@ QSize Style::progressBarSizeFromContents(const QStyleOption *option, const QSize
         // check text visibility
         const bool textVisible(progressBarOption->textVisible);
 
-        size.setWidth(qMax(size.width(), int(Metrics::ProgressBar_Thickness)));
-        size.setHeight(qMax(size.height(), int(Metrics::ProgressBar_Thickness)));
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
+        size.setWidth(qMax(size.width(), thickness));
+        size.setHeight(qMax(size.height(), thickness));
         if (textVisible) {
             size.setHeight(qMax(size.height(), option->fontMetrics.height()));
         }
 
     } else {
-        size.setHeight(qMax(size.height(), int(Metrics::ProgressBar_Thickness)));
-        size.setWidth(qMax(size.width(), int(Metrics::ProgressBar_Thickness)));
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
+        size.setHeight(qMax(size.height(), thickness));
+        size.setWidth(qMax(size.width(), thickness));
     }
 
     return size;
@@ -5833,6 +5917,13 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         // (2026-12-01, asked for: on a dark scheme the path is a field as every other, the dark slot with its hairline
         // and the shade inside its top edge. On the panels' card, beside the search field of the same row, it read as
         // another kind of thing. Light schemes keep the white sheet, which the search beside it shares: see barField)
+        if (_helper->isAurora()) {
+            // (2026-12-03: every field of Aurora is a pill, see Helper::renderAuroraPillField. The location bar's path
+            // too, which was already one on light schemes)
+            const bool wrong = hasHighlightNeutral(widget, option, mouseOver, hasFocus);
+            _helper->renderAuroraPillField(painter, rect, palette, enabled, mouseOver, hasFocus, wrong ? _helper->neutralText(palette) : QColor());
+            return true;
+        }
         const bool pathPill = locationBar && _helper->isAurora() && !_helper->isDark(palette);
         if (pathPill) {
             // (light: white that lets a little of the blurred glass through, lighter than a field's 97 %; the
@@ -6898,7 +6989,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
         painter->setBrush(color);
-        painter->drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+        // (a pill up to the height of one line: a taller row, a name over its state as the networks of System Settings,
+        // keeps that rounding; half its height made an oval that cut into the text, 2026-12-03)
+        painter->drawRoundedRect(pill, qMin(pill.height() / 2.0, 16.0), qMin(pill.height() / 2.0, 16.0));
         painter->restore();
         return true;
     }
@@ -6926,7 +7019,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
         painter->setBrush(color);
-        painter->drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+        // (a pill up to the height of one line: a taller row, a name over its state as the networks of System Settings,
+        // keeps that rounding; half its height made an oval that cut into the text, 2026-12-03)
+        painter->drawRoundedRect(pill, qMin(pill.height() / 2.0, 16.0), qMin(pill.height() / 2.0, 16.0));
         painter->restore();
         return true;
     }
@@ -8483,23 +8578,24 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 
     } else {
         const QRegion oldClipRegion(painter->clipRegion());
+        const int thickness = _helper->isAurora() ? Metrics::ProgressBar_AuroraThickness : Metrics::ProgressBar_Thickness;
         if (horizontal) {
-            if (rect.width() < Metrics::ProgressBar_Thickness) {
+            if (rect.width() < thickness) {
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (reverse) {
-                    rect.setLeft(rect.left() - Metrics::ProgressBar_Thickness + rect.width());
+                    rect.setLeft(rect.left() - thickness + rect.width());
                 } else {
-                    rect.setWidth(Metrics::ProgressBar_Thickness);
+                    rect.setWidth(thickness);
                 }
             }
 
         } else {
-            if (rect.height() < Metrics::ProgressBar_Thickness) {
+            if (rect.height() < thickness) {
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (reverse) {
-                    rect.setHeight(Metrics::ProgressBar_Thickness);
+                    rect.setHeight(thickness);
                 } else {
-                    rect.setTop(rect.top() - Metrics::ProgressBar_Thickness + rect.height());
+                    rect.setTop(rect.top() - thickness + rect.height());
                 }
             }
         }
@@ -8509,7 +8605,18 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             contentsColor = _helper->auroraFill(palette); // (as a slider's track)
         }
 
-        _helper->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        if (_helper->isAurora()) {
+            // (Aurora: a pill of the accent in the pill of the veil, as a slider's filled part; no edge)
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(contentsColor);
+            const qreal radius = 0.5 * qMin(rect.width(), rect.height());
+            painter->drawRoundedRect(QRectF(rect), radius, radius);
+            painter->restore();
+        } else {
+            _helper->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        }
         painter->setClipRegion(oldClipRegion);
     }
 
@@ -8520,6 +8627,24 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     const auto &palette(option->palette);
+    if (_helper->isAurora()) {
+        // (Aurora: the veil of a field and of a slider's pill, a frost with a fine edge on a light scheme)
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        QRectF pill(option->rect);
+        if (Helper::isDark(palette)) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(255, 255, 255, 28));
+        } else {
+            pill.adjust(0.5, 0.5, -0.5, -0.5);
+            painter->setPen(QPen(_helper->alphaColor(Helper::ink(palette), 0.14), 1.0));
+            painter->setBrush(QColor(255, 255, 255, 205));
+        }
+        const qreal radius = 0.5 * qMin(pill.width(), pill.height());
+        painter->drawRoundedRect(pill, radius, radius);
+        painter->restore();
+        return true;
+    }
     const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.2));
     _helper->renderProgressBarGroove(painter, option->rect, color, palette.color(QPalette::Window));
     return true;
@@ -9272,7 +9397,8 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
     if (segment && (option->state & State_Selected)) {
         // (the plain text on the raised segment: white on a dark scheme, the window's text on a light one. Not the
         // accent some tab bars give their current tab: on white it read as a link)
-        const QColor onSegment = _helper->isDark(option->palette) ? QColor(255, 255, 255) : option->palette.color(QPalette::WindowText);
+        // (2026-12-03: the segment is the accent now, its label white on both schemes)
+        const QColor onSegment(255, 255, 255);
         if (option->palette.color(QPalette::ButtonText) != onSegment || option->palette.color(QPalette::WindowText) != onSegment
             || option->palette.color(QPalette::Highlight) != onSegment) {
             QStyleOptionTab copy(*segmentTab);
@@ -10229,6 +10355,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
     // frame
     if (option->subControls & SC_ComboBoxFrame) {
+        // (an editable select joined to its open list: the one shape with it, as a select that is not editable)
+        if (editable && _helper->isAurora() && widget && widget->property("_breeze_ng_joined").isValid()) {
+            editable = false;
+        }
         if (editable) {
             flat |= (option->rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth);
             if (flat) {
@@ -10257,7 +10387,51 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
             stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
-            _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+            // (a select of Qt Quick with its list open right under it: the Kirigami plugin says so on the style item,
+            // and gives the list the menus' sheet with a square corner where the two meet. The select is the top of
+            // that one shape: the pill's round top, a square foot, the same sheet)
+            // (the mark is looked for on the style item and on the control it paints for: which of the two the
+            // option names depends on the version of the desktop style)
+            const QObject *quickControl = isQtQuickControl(option, widget) ? option->styleObject->property("control").value<QObject *>() : nullptr;
+            // (Breeze NG's Qt Quick Controls style, org.kde.breezeng, says where the open list lies in its ComboBox's
+            // ngJoined: "bottom" or "top", empty when the list is closed. See ng/qqc2-style)
+            const QString quickJoined = quickControl ? quickControl->property("ngJoined").toString() : QString();
+            if (_helper->isAurora() && !flat && isQtQuickControl(option, widget) && !quickJoined.isEmpty()) {
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                // (a whole pixel in from each side, where the list's sheet starts: the Kirigami plugin sets the list a
+                // pixel in from each side of the select. Measured on a screenshot: half a pixel in, the select still
+                // stood one pixel out on both sides)
+                const QRectF r = QRectF(option->rect).adjusted(1, 0, -1, 0);
+                const qreal radius = qMin(r.height() / 2.0, 17.0);
+                // (which side the list is on: "bottom", the list under the select; "top", turned upwards above it)
+                const QString side = quickJoined;
+                QPainterPath shape;
+                shape.moveTo(r.left(), r.bottom() + 1);
+                shape.lineTo(r.left(), r.top() + radius);
+                shape.arcTo(QRectF(r.left(), r.top(), 2 * radius, 2 * radius), 180, -90);
+                // (r is a QRectF: its right is already past the last pixel. The "+ 1" of a QRect's right, kept here,
+                // set the select's right side a pixel beyond its list's)
+                shape.lineTo(r.right() - radius, r.top());
+                shape.arcTo(QRectF(r.right() - 2 * radius, r.top(), 2 * radius, 2 * radius), 90, -90);
+                shape.lineTo(r.right(), r.bottom() + 1);
+                shape.closeSubpath();
+                if (side == QLatin1String("top")) { // (the same shape upside down: a square top on the list, a round foot)
+                    QTransform flip;
+                    flip.translate(0, r.top() + r.bottom());
+                    flip.scale(1, -1);
+                    shape = flip.map(shape);
+                }
+                painter->fillPath(shape, ngMenuSheetColour());
+                painter->restore();
+            } else
+            // (Aurora: a pill, as every field. With its list open and joined to it, the shape that goes on into the list)
+            if (_helper->isAurora() && !flat && !(widget && widget->property("_breeze_ng_joined").isValid())) {
+                _helper->renderAuroraPillField(painter, option->rect, option->palette, enabled, hovered || down || checked, visualFocus,
+                                               hasNeutralHighlight ? _helper->neutralText(option->palette) : QColor());
+            } else {
+                _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+            }
         }
     }
 
@@ -10266,9 +10440,10 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
         // detect empty comboboxes, different procedure between QWidgets and QQuickItems
         bool empty = true;
         if (isQtQuickControl(option, widget)) {
-            bool ok;
-            const int count = option->styleObject->property("count").toInt(&ok);
-            empty = !ok || count <= 0;
+            // (a select that does not say how many entries it has is not an empty one: the style item of Qt Quick's
+            // ComboBox has no such property, and every select of System Settings had the dimmed arrow of an empty list)
+            const QVariant count = option->styleObject->property("count");
+            empty = count.isValid() && count.toInt() <= 0;
         } else {
             const auto comboBox = qobject_cast<const QComboBox *>(widget);
             empty = comboBox && !comboBox->count();
@@ -10317,6 +10492,18 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
         // arrow rect
         auto arrowRect(subControlRect(CC_ComboBox, option, SC_ComboBoxArrow, widget));
+
+        // (Aurora: the arrow alone, in the colour of the text, as on Dolphin NG's pill buttons (sorting, filters). Until
+        // 2026-12-04 it stood in a disc of the accent; the user wanted the bare arrow. Its distance from the round end
+        // grows with the end's radius: 7 px on Dolphin's pills of 26, 10 on a select of 34)
+        if (_helper->isAurora() && !flat && option->rect.height() >= 26) {
+            const qreal side = Metrics::ArrowSize;
+            const qreal gap = qBound<qreal>(7.0, option->rect.height() / 2.0 - 7.0, 10.0);
+            const QRectF r(option->rect);
+            QRectF place(0, 0, side, side);
+            place.moveCenter(QPointF(option->direction == Qt::RightToLeft ? r.left() + gap + side / 2 : r.right() + 1 - gap - side / 2, r.center().y() + 0.5));
+            arrowRect = place.toAlignedRect();
+        }
 
         // render
         _helper->renderArrow(painter, arrowRect, arrowColor, ArrowDown);
@@ -10387,6 +10574,99 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     // retrieve rects of sub controls
     const auto grooveRect(subControlRect(CC_Slider, sliderOption, SC_SliderGroove, widget));
     const auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
+
+    // Breeze NG Aurora, mock-up B "Pillola piena" (2026-12-04): the slider is a pill of the fields' veil, the accent fills
+    // it from its start up to the knob, and the knob is a white disc inside the pill, as the switch's. The user: a
+    // switch is a slider of two positions, "inutile avere due cose differenti per la stessa logica": the Qt Quick
+    // switch of this style (ng/qqc2-style Switch.qml) is this very slider, drawn here. At the start the accent is not
+    // there (a switch that is off, a slider at zero): it comes in over the first half of the knob's way
+    if (_helper->isAurora()) {
+        const bool dark = Helper::isDark(palette);
+        const QColor ink = Helper::ink(palette);
+        const qreal thickness = horizontal ? grooveRect.height() : grooveRect.width();
+        const qreal radius = thickness / 2.0;
+        const bool neutral = hasHighlightNeutral(widget, option, mouseOver, hasFocus);
+        // where the knob is at the start: the filled part runs from there to the knob
+        QStyleOptionSlider atStart(*sliderOption);
+        atStart.sliderPosition = sliderOption->minimum;
+        const QRectF start(subControlRect(CC_Slider, &atStart, SC_SliderHandle, widget));
+        const QRectF knobPlace(handleRect);
+        const qreal travel = horizontal ? std::abs(knobPlace.center().x() - start.center().x()) : std::abs(knobPlace.center().y() - start.center().y());
+        const qreal shown = qBound<qreal>(0.0, travel / (thickness / 2.0), 1.0);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        if (!enabled) {
+            painter->setOpacity(painter->opacity() * 0.45); // (as a check box that cannot be used)
+        }
+        if (sliderOption->subControls & SC_SliderGroove) {
+            // the pill: the veil of a field (Helper::renderAuroraPillField), a frost with a fine edge on a light scheme
+            QRectF pill(grooveRect);
+            if (dark) {
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor(255, 255, 255, 28));
+            } else {
+                pill.adjust(0.5, 0.5, -0.5, -0.5);
+                painter->setPen(QPen(_helper->alphaColor(ink, 0.14), 1.0));
+                painter->setBrush(QColor(255, 255, 255, 205));
+            }
+            painter->drawRoundedRect(pill, radius, radius);
+            if (shown > 0) {
+                // (one that cannot be used: a grey of the text, not the accent; all of it is faded above too)
+                QColor fill = !enabled ? _helper->alphaColor(ink, 0.35) : neutral ? _helper->neutralText(palette) : _helper->auroraFill(palette);
+                if (enabled && mouseOver && !neutral) {
+                    fill = fill.lighter(106);
+                }
+                fill.setAlphaF(fill.alphaF() * shown);
+                QRectF part = start.united(knobPlace);
+                if (horizontal) {
+                    part.setTop(grooveRect.top());
+                    part.setBottom(grooveRect.top() + grooveRect.height());
+                } else {
+                    part.setLeft(grooveRect.left());
+                    part.setRight(grooveRect.left() + grooveRect.width());
+                }
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(fill);
+                painter->drawRoundedRect(part, radius, radius);
+            }
+        }
+        // the ticks: dots inside the pill, where the knob's centre stops (light on the filled part)
+        if (StyleConfigData::sliderDrawTickMarks() && (sliderOption->subControls & SC_SliderTickmarks) && sliderOption->tickPosition != QSlider::NoTicks) {
+            int interval = sliderOption->tickInterval;
+            if (interval < 1) {
+                interval = sliderOption->pageStep;
+            }
+            const int span = sliderOption->maximum - sliderOption->minimum;
+            const qreal length = horizontal ? grooveRect.width() : grooveRect.height();
+            if (interval >= 1 && span > 0 && span / interval <= length / 8) {
+                painter->setPen(Qt::NoPen);
+                QStyleOptionSlider at(*sliderOption);
+                for (int current = sliderOption->minimum; current <= sliderOption->maximum; current += interval) {
+                    at.sliderPosition = current;
+                    const QPointF centre = QRectF(subControlRect(CC_Slider, &at, SC_SliderHandle, widget)).center();
+                    const bool filled = shown > 0 && current <= sliderOption->sliderPosition;
+                    painter->setBrush(filled ? QColor(255, 255, 255, 150) : _helper->alphaColor(ink, dark ? 0.40 : 0.32));
+                    painter->drawEllipse(centre, 1.6, 1.6);
+                }
+            }
+        }
+        // the knob: white in both schemes, 6 px smaller than the pill, lifted by a soft shadow
+        if (sliderOption->subControls & SC_SliderHandle) {
+            const bool sunken(state & (State_On | State_Sunken));
+            const qreal side = thickness - 6.0;
+            QRectF knob(0, 0, side, side);
+            knob.moveCenter(knobPlace.center());
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(0, 0, 0, dark ? 70 : 40));
+            painter->drawEllipse(knob.translated(0, 1).adjusted(-0.5, -0.5, 0.5, 0.5));
+            painter->setPen(QPen(QColor(0, 0, 0, dark ? 40 : 26), 0.8));
+            painter->setBrush(sunken ? QColor(232, 236, 243) : QColor(255, 255, 255));
+            painter->drawEllipse(knob);
+        }
+        painter->restore();
+        return true;
+    }
 
     // tickmarks
     if (StyleConfigData::sliderDrawTickMarks() && (sliderOption->subControls & SC_SliderTickmarks)) {
@@ -10843,6 +11123,23 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
     // arrow rect
     const auto arrowRect(subControlRect(CC_SpinBox, option, subControl, widget));
 
+    if (_helper->isAurora() && option->frame && option->rect.height() >= 26) {
+        // (Aurora: a round button with a minus or a plus; under the pointer it fills with the accent)
+        const QColor glyph = _helper->renderAuroraPillButton(painter, QRectF(arrowRect), palette, enabled, subControlHover);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        QPen pen(glyph, 1.7);
+        pen.setCapStyle(Qt::RoundCap);
+        painter->setPen(pen);
+        const QPointF c = QRectF(arrowRect).center();
+        painter->drawLine(c + QPointF(-4.0, 0), c + QPointF(4.0, 0));
+        if (subControl == SC_SpinBoxUp) {
+            painter->drawLine(c + QPointF(0, -4.0), c + QPointF(0, 4.0));
+        }
+        painter->restore();
+        return;
+    }
+
     // render
     _helper->renderArrow(painter, arrowRect, color, orientation);
 }
@@ -11211,6 +11508,40 @@ bool Style::hasHighlightNeutral(const QObject *widget, const QStyleOption *optio
 void Breeze::Style::ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const
 {
     _helper->renderAuroraSideCard(painter, rect, palette);
+}
+
+QColor Breeze::Style::ngMenuSelectionColour() const
+{
+    return _helper->isAurora() ? _helper->auroraSelection(QApplication::palette(), 0.0) : _helper->alphaColor(QApplication::palette().color(QPalette::Highlight), 0.26);
+}
+
+QColor Breeze::Style::ngMenuSelectionTextColour() const
+{
+    return _helper->isAurora() ? _helper->auroraSelectionText(QApplication::palette()) : QApplication::palette().color(QPalette::WindowText);
+}
+
+QColor Breeze::Style::ngMenuSheetColour() const
+{
+    QColor sheet = _helper->menuSheet(QApplication::palette(), true, nullptr, true);
+    sheet.setAlpha(255); // (a menu of Qt Quick is an item of its window, with no blur of its own behind it)
+    return sheet;
+}
+
+void Breeze::Style::ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const
+{
+    // the colour the button was told when its menu opened (see eventFilterNgMenu); before that, or for a button
+    // nobody told, the one a joined menu would have now
+    QColor sheet = button ? button->property("_breeze_ng_joined_bg").value<QColor>() : QColor();
+    if (!sheet.isValid()) {
+        // (the application's palette: a button drawn by a style sheet has a palette of its own making, and the sheet
+        // worked out from it was a see-through pale blue. Solid, as a joined menu's)
+        sheet = _helper->menuSheet(QApplication::palette(), true, nullptr, true);
+        sheet.setAlpha(255);
+    }
+    painter->fillRect(rect, sheet);
+    QPainterPath shape;
+    shape.addRect(rect);
+    _helper->joinedGrain(painter, shape);
 }
 
 void Breeze::Style::ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const

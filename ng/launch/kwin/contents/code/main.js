@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// NG Launch, the compositor's side: it tells ng-launch where each program's window is (by the program's desktop file
+// name), which a client cannot know on Wayland, so that the pre-screen of its next start comes up in the same place;
+// and it puts the program's window exactly where its pre-screen stands.
+const OWN = "ng-launch";
+
+function keyOf(w) {
+    return String(w.desktopFileName || w.resourceClass || "");
+}
+
+function remember(w) {
+    if (!w || !w.normalWindow || w.resourceClass == OWN || w.fullScreen || w.minimized) {
+        return;
+    }
+    const key = keyOf(w);
+    const g = w.frameGeometry;
+    if (!key || g.width < 200 || g.height < 150) {
+        return;
+    }
+    callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "remember", key, Math.round(g.x), Math.round(g.y), Math.round(g.width), Math.round(g.height));
+}
+
+function watch(w) {
+    w.closed.connect(function () { remember(w); });
+    w.interactiveMoveResizeFinished.connect(function () { remember(w); });
+}
+
+// the pre-screen that is up (the latest, if there are more): a layer surface has no caption to tell which program it
+// stands for, and there is seldom more than one
+function preScreen() {
+    const windows = workspace.windowList();
+    for (let i = windows.length - 1; i >= 0; --i) {
+        if (windows[i].resourceClass == OWN) {
+            return windows[i];
+        }
+    }
+    return null;
+}
+
+function added(w) {
+    if (w.normalWindow && w.resourceClass != OWN) {
+        // the program's window takes the place of its pre-screen, exactly: where the compositor would put a new
+        // window is not where the last one was, and the pre-screen may have been dragged meanwhile
+        // (asked of ng-launch: the pre-screen's surface is as large as the screen, only ng-launch knows where its sheet is)
+        if (preScreen() && !w.fullScreen) {
+            callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (where) {
+                const p = String(where).split(",");
+                if (p.length != 4 || !(Number(p[2]) > 0 && Number(p[3]) > 0)) {
+                    return;
+                }
+                const want = {x: Number(p[0]), y: Number(p[1]), width: Number(p[2]), height: Number(p[3])};
+                // Put there, and kept there for its first moments: some programs' windows are placed or sized once
+                // more right after they show (their own saved size, the compositor's placement of a window that grew),
+                // and ended somewhere else than their pre-screen (2026-12-04). The place is held, the size is tried:
+                // a window that insists on another size keeps it, with its corner where the pre-screen's was.
+                const since = Date.now();
+                let tries = 0;
+                const hold = function () {
+                    if (Date.now() - since > 700 || tries >= 6 || w.fullScreen || w.move || w.resize) {
+                        return;
+                    }
+                    const g = w.frameGeometry;
+                    const area = workspace.clientArea(KWin.MaximizeArea, w);
+                    if (Math.abs(g.width - area.width) < 2 && Math.abs(g.height - area.height) < 2) {
+                        return; // (maximized: it fills the screen, as its pre-screen will next time)
+                    }
+                    if (Math.abs(g.x - want.x) > 1 || Math.abs(g.y - want.y) > 1) {
+                        ++tries;
+                        w.frameGeometry = {x: want.x, y: want.y, width: tries <= 2 ? want.width : g.width, height: tries <= 2 ? want.height : g.height};
+                    }
+                };
+                w.frameGeometry = want;
+                w.frameGeometryChanged.connect(hold);
+                // While the pre-screen stays (it is being dragged: it goes when it is let go) the window follows it
+                // underneath: asked ten times a second where the sheet is, until there is none
+                const follow = new QTimer();
+                follow.interval = 100;
+                follow.timeout.connect(function () {
+                    callDBus("org.ng.Launch", "/Launch", "org.ng.Launch", "place", function (now) {
+                        const q = String(now).split(",");
+                        if (q.length != 4 || w.fullScreen) {
+                            follow.stop();
+                            return;
+                        }
+                        const g = w.frameGeometry;
+                        if (Math.abs(g.x - Number(q[0])) > 1 || Math.abs(g.y - Number(q[1])) > 1) {
+                            want.x = Number(q[0]);
+                            want.y = Number(q[1]);
+                            w.frameGeometry = {x: want.x, y: want.y, width: g.width, height: g.height};
+                        }
+                    });
+                });
+                follow.start();
+                w.closed.connect(function () { follow.stop(); });
+            });
+        }
+        watch(w);
+        remember(w);
+    }
+}
+
+workspace.windowAdded.connect(added);
+workspace.windowList().forEach(function (w) {
+    if (w.normalWindow && w.resourceClass != OWN) {
+        watch(w);
+        remember(w);
+    }
+});

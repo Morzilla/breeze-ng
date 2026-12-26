@@ -73,6 +73,16 @@ public:
     Q_INVOKABLE void ngPaintSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette) const;
     /** the same, with the sides of the card that lie on the window's edges (Qt::Edges; used when SidebarFlush is on) */
     Q_INVOKABLE void ngPaintSideCardEdges(QPainter *painter, const QRectF &rect, const QPalette &palette, int edges) const;
+    /** Breeze NG: the sheet of a button that an open menu joins, for a button that paints itself (Dolphin NG's bar
+     * buttons, drawn by a style sheet). The colour and the grain of the menu, from the one place that paints the
+     * menu: a copy of them kept in the application went its own way at every change here. Over rect, inside the
+     * painter's clip (the caller clips to the button's shape). */
+    Q_INVOKABLE void ngPaintJoinedSheet(QPainter *painter, const QRectF &rect, QWidget *button) const;
+    /** the colour of a menu's sheet, solid, for what draws its own menus (the Kirigami plugin, for Qt Quick's) */
+    Q_INVOKABLE QColor ngMenuSheetColour() const;
+    /** the current item of a menu, and its text, as drawMenuItemControl has them */
+    Q_INVOKABLE QColor ngMenuSelectionColour() const;
+    Q_INVOKABLE QColor ngMenuSelectionTextColour() const;
 
     //* constructor
     explicit Style();
@@ -470,9 +480,9 @@ private:
         return QRect(rect.left() + (rect.width() - width) / 2, rect.top() + (rect.height() - height) / 2, width, height);
     }
 
-    static int sliderTickMarksLength();
+    static int sliderTickMarksLength(bool aurora = false);
 
-    static QRect sliderRectWithoutTickMarks(const QStyleOptionSlider *option);
+    static QRect sliderRectWithoutTickMarks(const QStyleOptionSlider *option, bool aurora = false);
 
     /*
     Checks whether the point is before the bound rect for bound of given orientation.

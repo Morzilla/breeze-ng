@@ -102,7 +102,12 @@ private:
     bool ngGlass() const; // Breeze NG
     bool m_ngGlass = false;
     bool m_ngAurora = false; // Aurora is Glass pushed further: m_ngGlass is true as well
-    int m_ngAuroraBody = 52;
+    int m_ngAuroraBody = -1; // the windows' opacity; -1: the preset of the scheme
+    // (as Helper::auroraBodyOpacity in the widget style: 60 on a dark scheme, 40 on a light one)
+    int ngBody(bool dark) const
+    {
+        return m_ngAuroraBody < 0 ? (dark ? 60 : 40) : qBound(10, m_ngAuroraBody, 100);
+    }
     qreal m_ngAccentStrength = 1.0, m_ngSecondStrength = 1.0; // AuroraAccentStrength, AuroraSecondStrength
     QColor m_ngHighlight; // the accent as kdeglobals has it now (see ngReadHighlight); invalid: the window's palette
     QColor ngHighlight() const;
@@ -129,7 +134,7 @@ private:
     void paintTitleBar(QPainter *painter, const QRectF &repaintRegion);
     // Breeze NG Aurora: the wash, the lights and the grain of the window over an area of the decoration, centred as
     // the widget style centres them on the window's contents (body: the contents' rectangle; bottom: the third light)
-    void ngPaintAuroraLights(QPainter *painter, const QRectF &area, const QRectF &body, bool bottom) const;
+    void ngPaintAuroraLights(QPainter *painter, const QRectF &area, const QRectF &body, bool bottom, const QColor &under = QColor()) const;
     // Breeze NG: the colour of the window's shadow: the accent, deep (the user's own colour if one was chosen)
     QColor ngShadowColor() const;
     bool ngShadowTucked() const;

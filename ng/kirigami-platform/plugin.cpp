@@ -64,6 +64,7 @@
 
 #include <dlfcn.h>
 
+#include "../auroralights.h"
 #include "../auroraring.h"
 
 using namespace Kirigami::Platform;
@@ -76,7 +77,8 @@ struct Look {
     QColor veil; // what lists stand on
     QColor ground; // everything else: nothing, in the window's own colour
     bool dark = true;
-    int body = 40; // settings of Breeze NG (breezengrc)
+    int body = 60; // settings of Breeze NG (breezengrc); resolved in colours(): the setting, or the scheme's preset
+    int bodySet = -1; // as set (-1: the preset, 60 on a dark scheme and 40 on a light one)
     int panel = 5;
     bool lightGlass = false; // "Breeze NG Aurora Light"
     bool cornerLights = true; // AuroraCornerLights
@@ -319,7 +321,15 @@ void tintText(PlatformTheme *theme, int accentText, const QColor &secondLight)
         release(); // (the light text of a dark scheme stays white, as the widget style leaves it)
         return;
     }
-    QColor tinted = QColor::fromHslF(accent.hslHueF(), 0.24, text.lightnessF());
+    // A Qt Quick view inside a window of widgets (System Settings' sidebar and pages) is drawn into a picture of its
+    // own with an alpha channel, where text gets plain greyscale smoothing, no sub-pixel one: the same word in the same
+    // colour had 16 % more ink there than in Discover's own window (measured on a screenshot, 2026-12-03: 257 against
+    // 221), and read as bold beside it. The dark text of a light scheme is that much lighter there.
+    qreal lightness = text.lightnessF();
+    if (const auto *item = qobject_cast<const QQuickItem *>(theme->parent()); item && item->window() && item->window()->inherits("QQuickWidgetOffscreenWindow")) {
+        lightness += (1.0 - lightness) * 0.16;
+    }
+    QColor tinted = QColor::fromHslF(accent.hslHueF(), 0.24, lightness);
     tinted.setAlphaF(text.alphaF());
     if (theme->textColor() != tinted) {
         theme->setCustomTextColor(tinted);
@@ -334,6 +344,7 @@ void colours(Look &look)
     const QColor window = QGuiApplication::palette().color(QPalette::Window);
     const bool dark = window.lightnessF() < 0.5;
     look.dark = dark;
+    look.body = look.bodySet < 0 ? (dark ? 60 : 40) : qBound(10, look.bodySet, 100); // (as Helper::auroraBodyOpacity)
     look.sheet = window;
     look.sheet.setAlphaF(qBound(10, look.body - ((dark && look.lightGlass) ? 22 : 0), 100) / 100.0); // as Helper::windowSheetAlpha in the widget style
     // Some components take a background colour and make it solid, or mix it with the text colour: "nothing" is the
@@ -389,7 +400,7 @@ Look readLook()
         return look;
     }
     const KConfigGroup common = KSharedConfig::openConfig(QStringLiteral("breezengrc"))->group(QStringLiteral("Common"));
-    look.body = qBound(10, common.readEntry("AuroraBodyOpacity", 40), 100);
+    look.bodySet = common.readEntry("AuroraBodyOpacity", -1);
     look.panel = qBound(0, common.readEntry("AuroraPanelVeil", 5), 40);
     look.lightGlass = lightGlass;
     look.lights = qBound(0, common.readEntry("AuroraLights", 100), 180) / 100.0;
@@ -478,6 +489,10 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
     if (sheet) {
         painter->fillRect(rect, m_look.sheet); // the window's glass
     }
+    // (computed pixel by pixel and dithered over the sheet, as the widget style's: filled as gradients the lights
+    // showed rings of different hues. See ng/auroralights.h)
+    QList<QColor> washes;
+    QList<BreezeNg::AuroraLight> lights;
     const qreal strength = (m_look.dark ? 1.0 : 0.95) * ((active || !m_look.dim) ? 1.0 : 0.6) * m_look.lights;
     if (strength > 0.0) {
         const QColor highlight = QGuiApplication::palette().color(QPalette::Active, QPalette::Highlight);
@@ -491,31 +506,20 @@ void paintAuroraLights(QPainter *painter, const QRectF &rect, Look &m_look, bool
             second = QColor::fromHslF(m_look.second.hslHueF() < 0 ? hue : m_look.second.hslHueF(), (m_look.second.hslSaturationF() < 0.15 ? m_look.second.hslSaturationF() : qBound(0.60, m_look.second.hslSaturationF() * 1.4, 0.95)), (m_look.dark) ? 0.64 : 0.78);
         }
         const qreal radius = qBound(260.0, rect.width() * 0.55, 620.0);
-        auto light = [&](const QPointF &centre, qreal r, QColor colour, qreal alpha) {
-            QRadialGradient gradient(centre, r);
-            colour.setAlphaF(qMin(1.0, alpha * strength));
-            gradient.setColorAt(0.0, colour);
-            colour.setAlphaF(qMin(1.0, alpha * strength * 0.46));
-            gradient.setColorAt(0.45, colour);
-            colour.setAlphaF(0.0);
-            gradient.setColorAt(1.0, colour);
-            painter->fillRect(rect, gradient);
-        };
         if (!m_look.dark) { // (as Helper::renderAuroraLights: the wash of the accent on light schemes)
-            painter->fillRect(rect, QColor(255, 255, 255, qMin(120, 2 * m_look.body))); // (as the widget style: with the body's opacity)
+            washes.append(QColor(255, 255, 255, qMin(120, 2 * m_look.body))); // (as the widget style: with the body's opacity)
             QColor wash = accent;
             wash.setAlphaF(qMin(1.0, 0.10 * strength));
-            painter->fillRect(rect, wash);
+            washes.append(wash);
         }
         if (m_look.cornerLights) { // (the corners' lights off: the sheet, the wash and the grain only)
-            light(m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52 * m_look.accentStrength); // (as the widget style)
-            light(m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36 * m_look.secondStrength);
-            light(m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength);
+            lights.append({m_look.accentRight ? rect.topRight() : rect.topLeft(), radius, accent, 0.52 * m_look.accentStrength * strength}); // (as the widget style)
+            lights.append({m_look.accentRight ? rect.topLeft() : rect.topRight(), radius * 0.8, second, 0.36 * m_look.secondStrength * strength});
+            lights.append({m_look.accentRight ? rect.bottomLeft() : rect.bottomRight(), radius * 0.9, accent, 0.32 * m_look.accentStrength * strength});
         }
     }
-    if (m_look.grain > 0) {
-        painter->drawTiledPixmap(rect, auroraGrainTile(m_look.grain));
-    }
+    // (over the sheet just painted when there is one; over a Plasma popup's own background, which is not ours to know)
+    BreezeNg::paintAuroraLights(painter, rect, sheet ? m_look.sheet : QColor(), washes, lights, m_look.grain);
 }
 
 // The lights and the grain of Aurora behind the content of a Qt Quick window, as the widget style paints them in its
@@ -1895,12 +1899,28 @@ public:
     // that listens to the settings' notice is told, now and once more when the change has settled.
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange) {
+        static bool s_echo = false; // a change of palette this plugin tells again itself
+        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange && !s_echo) {
             auto again = [this] {
                 Q_EMIT m_notifier->changed();
             };
             QTimer::singleShot(50, this, again);
             QTimer::singleShot(900, this, again);
+            // The colours of Qt Quick are read by Kirigami's theme from the application's own copy of the colours'
+            // file, which nobody has read again at this point: the widgets' palette comes from the platform theme's
+            // copy. After a change of global theme from light to dark, System Settings kept the dark text and icons of
+            // the light scheme in every Qt Quick page, invisible on the dark glass, beside buttons of widgets that had
+            // turned (2026-12-03). The file is read again, and the change of palette told once more for whoever
+            // answered the first with the old colours.
+            KSharedConfig::openConfig()->reparseConfiguration();
+            QTimer::singleShot(150, this, [this] {
+                KSharedConfig::openConfig()->reparseConfiguration();
+                s_echo = true; // (ours: not to be answered with another)
+                QEvent told(QEvent::ApplicationPaletteChange);
+                QCoreApplication::sendEvent(qApp, &told);
+                s_echo = false;
+                Q_EMIT m_notifier->changed();
+            });
         }
         return PlatformPluginFactory::eventFilter(watched, event);
     }
@@ -2301,6 +2321,25 @@ private:
                     if (itemWindow) {
                         textShadows(itemWindow, look);
                     }
+                    // A text field is a pill since 2026-12-03 (the widget style draws it, Helper::renderAuroraPillField). The
+                    // style gives a field of widgets room for its round ends; Qt Quick's TextField has its own padding,
+                    // 6 px, and its text stood on the curve. Twice that, where the field still has the plain padding
+                    // (a search field with an icon inside sets its own, and keeps it)
+                    if (look.aurora && item->inherits("QQuickTextField") && !item->property("_breeze_ng_pill").toBool()) {
+                        item->setProperty("_breeze_ng_pill", true);
+                        QPointer<QQuickItem> field(item);
+                        QTimer::singleShot(0, item, [field] {
+                            if (!field) {
+                                return;
+                            }
+                            for (const char *name : {"leftPadding", "rightPadding"}) {
+                                QQmlProperty padding(field, QString::fromLatin1(name));
+                                if (qFuzzyCompare(padding.read().toReal(), 6.0)) {
+                                    padding.write(12.0);
+                                }
+                            }
+                        });
+                    }
                     // (debugging: the coloured items of a view inside a window of widgets too, once per view)
                     if (itemWindow && itemWindow->inherits("QQuickWidgetOffscreenWindow") && qEnvironmentVariableIsSet("BREEZE_NG_DEBUG_QUICK")) {
                         static QSet<const QObject *> dumped;
@@ -2346,6 +2385,45 @@ private:
                         guard->setCustomBackgroundColor();
                         guard->setCustomAlternateBackgroundColor();
                         guard->setProperty("_breeze_ng_glass", 0);
+                    }
+                    return;
+                }
+            }
+            if (!window && floats(owner) && look.aurora) {
+                // A menu of Qt Quick (the list of a select in System Settings, an application's own menus) was the
+                // scheme's solid view colour, nearly black on a dark scheme, with corners of 5: nothing like the menus
+                // of the widgets beside it (2026-12-03). It takes the sheet the widget style gives its menus, asked of
+                // the style so that there is one reckoning of it, and their corners.
+                QObject *menu = nullptr;
+                for (QObject *up = owner; up && !menu; up = up->parent()) {
+                    if (up->inherits("QQuickMenu")) {
+                        menu = up;
+                    }
+                }
+                QObject *style = QCoreApplication::instance()->property("_breeze_ng_style").value<QObject *>();
+                QColor sheet;
+                if (menu && style && QMetaObject::invokeMethod(style, "ngMenuSheetColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, sheet)) && sheet.isValid()) {
+                    if (guard->backgroundColor() != sheet) {
+                        guard->setCustomBackgroundColor(sheet);
+                    }
+                    // the text on the current item as the widgets' menus have it (MenuItem.qml of org.kde.breezeng, whose
+                    // block the widget style draws itself)
+                    QColor onSelection;
+                    if (QMetaObject::invokeMethod(style, "ngMenuSelectionTextColour", Qt::DirectConnection, Q_RETURN_ARG(QColor, onSelection)) && onSelection.isValid()
+                        && guard->highlightedTextColor() != onSelection) {
+                        guard->setCustomHighlightedTextColor(onSelection);
+                    }
+                    guard->setProperty("_breeze_ng_glass", 0);
+                    // (once a menu, from the first of its items the plugin is asked about: no theme is attached to the
+                    // menu itself, and a test for it alone never held; the radius of the last commit never reached one)
+                    if (!menu->property("_breeze_ng_menu_seen").toBool()) {
+                        menu->setProperty("_breeze_ng_menu_seen", true);
+                        if (auto *background = menu->property("background").value<QQuickItem *>(); background && background->property("radius").isValid()) {
+                            background->setProperty("radius", 12.0);
+                        }
+                        // (the list of a select is joined to it by Breeze NG's own Qt Quick Controls style, org.kde.breezeng,
+                        // in its ComboBox: ng/qqc2-style. It was done here from outside until 2026-12-03, by placing
+                        // the list after the fact)
                     }
                     return;
                 }

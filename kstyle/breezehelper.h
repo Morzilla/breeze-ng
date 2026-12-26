@@ -145,9 +145,10 @@ public:
     //* Aurora: the lights behind a window. windowRect is the whole window in the painter's coordinates, so that
     //* every widget that lays its own piece of sheet continues the same lights.
     //* (`active`: the window has the focus; a window in the background dims its lights, as its title bar does)
-    void renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active = true) const;
+    // (under: the flat colour just painted there, the window's sheet, when there is one: the lights are computed for it)
+    void renderAuroraLights(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active = true, const QColor &under = QColor()) const;
     /** the lights themselves, computed (renderAuroraLights keeps the result as a picture) */
-    void renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active) const;
+    void renderAuroraLightsNow(QPainter *painter, const QRectF &windowRect, const QPalette &palette, bool active, const QColor &under = QColor(), bool fine = false) const;
     //* Breeze NG: white on a dark palette, black on a light one, for translucent sheets and edges
     static QColor ink(const QPalette &palette);
     static bool isDark(const QPalette &palette);
@@ -205,7 +206,7 @@ public:
 
     //* Breeze NG Aurora: the card of a sidebar on the glass, as the sidebar of Dolphin NG (6 px in from \a rect, round
     //* corners of 12 px, the veil, and on light schemes the bright hairline edge of frost)
-    void renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush = {}) const;
+    void renderAuroraSideCard(QPainter *painter, const QRectF &rect, const QPalette &palette, Qt::Edges flush = {}, qreal inset = 6) const;
     /** the sides of a sidebar's card that lie on its window's edges (SidebarFlush; none when the option is off) */
     Qt::Edges sideCardEdges(const QWidget *host, const QRectF &rect) const;
 
@@ -233,6 +234,7 @@ public:
     QColor inputBackground(const QPalette &palette) const;
     //* Breeze NG: background and outline of a menu panel (`alpha`: the menu window has an alpha channel)
     QColor menuSheet(const QPalette &palette, bool alpha, QColor *outline, bool joined = false) const;
+    static int auroraBodyOpacity(bool dark);
     //* Breeze NG: a neon glow just inside the edge of `rect`, `strength` 0-1 (the animation engine fades it)
     void renderNgGlow(QPainter *painter, const QRectF &rect, const QColor &color, qreal strength, qreal radius = -1) const;
     //* Breeze NG Glass: the sheet colour of a translucent window (invalid if the painter's widget is not in one)
@@ -327,9 +329,9 @@ public:
                          const QColor &color,
                          const QColor &outline,
                          bool roundCorners = true,
-                         Qt::Edges seamlessEdges = Qt::Edges()) const;
+                         Qt::Edges seamlessEdges = Qt::Edges(), bool edgeOnSheet = false) const;
 
-    QRegion menuFrameRegion(const QMenu *widget);
+    QRegion menuFrameRegion(const QWidget *widget); // (a menu, or the list of a select: its window is a menu too)
 
     //* button frame
     void renderButtonFrame(QPainter *painter,
@@ -438,6 +440,11 @@ public:
 
     //* generic arrow
     void renderArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
+    /** Breeze NG Aurora: the ground of a field (text, select, number): a pill. ring: another colour for the focus ring
+     * (a field marked as wrong), invalid for the accent */
+    void renderAuroraPillField(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool hovered, bool focus, const QColor &ring = QColor()) const;
+    /** the round button inside such a pill (a select's arrow, a number's minus and plus); filled: in the accent. Returns the colour for its glyph */
+    QColor renderAuroraPillButton(QPainter *painter, const QRectF &rect, const QPalette &palette, bool enabled, bool filled) const;
 
     //* generic button (for mdi decorations, tabs and dock widgets)
     void renderDecorationButton(QPainter *, const QRectF &, const QColor &, ButtonType, bool inverted) const;

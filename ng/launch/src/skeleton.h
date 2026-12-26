@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#pragma once
+
+#include <QIcon>
+#include <QImage>
+#include <QRect>
+#include <QTimer>
+#include <QWidget>
+
+/**
+ * The pre-screen of a starting program: a sheet of glass where its window will be, with its icon and name in a title
+ * row and the grey shapes of what its window holds (a sidebar and rows for a file manager, a form for settings, lines
+ * for an editor...), a light running over them. It goes when the program's own window is there.
+ */
+class Skeleton : public QWidget
+{
+    Q_OBJECT
+
+public:
+    enum Shape { Generic, SidebarRows, SidebarForm, Editor, Browser, Cards };
+
+    /** @p geometry: where the program's window was last (an empty rectangle: not known, the compositor centres it) */
+    Skeleton(const QString &program, const QRect &geometry);
+
+    /** what a program's window looks like, from its desktop file (its name, then its categories) */
+    static Shape shapeOf(const QString &program, const QStringList &categories);
+
+    /** where the pre-screen stands now, on the desktop (it may have been dragged) */
+    QRect place() const;
+    /** the program's window is there: the pre-screen goes, once it is not being dragged (then when it is let go) */
+    void closeWhenFree();
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+
+private:
+    void blur();
+
+    QString m_name;
+    QIcon m_icon;
+    Shape m_shape = Generic;
+    QTimer m_sweep;
+    qint64 m_started = 0;
+    // The surface is as large as the screen and stays put; the sheet is drawn in it, and it is the sheet that is
+    // dragged (see the constructor)
+    void sheetMoved();
+    QRect m_sheet; // on the surface
+    QPoint m_origin; // the screen's corner on the desktop
+    QPoint m_pressed;
+    bool m_dragging = false, m_closeDue = false;
+    QImage m_glass; // the sheet as Breeze NG Aurora paints a window: made once, for the sheet's size
+    void makeGlass();
+};

@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <QProcess>
+#include <QPointer>
 #include <QAbstractButton>
 #include <QList>
 #include <QPushButton>
@@ -36,7 +38,7 @@ public:
     explicit StyleConfig(QWidget *);
 
     //* destructor
-    ~StyleConfig() override = default;
+    ~StyleConfig() override;
 
 Q_SIGNALS:
 
@@ -104,6 +106,8 @@ private:
     QSlider *m_auroraLights = nullptr;
     QSlider *m_auroraAccentStrength = nullptr; // the accent's lights and the second light, each on its own
     QSlider *m_auroraSecondStrength = nullptr;
+    QSlider *m_auroraMenuAccent = nullptr; // how much of the accent in the menus' sheet
+    QLabel *m_auroraMenuAccentValue = nullptr;
     QSlider *m_blurStrength = nullptr;
     QSlider *m_auroraGrain = nullptr;
     QLabel *m_auroraGrainValue = nullptr;
@@ -130,6 +134,19 @@ private:
     QCheckBox *m_sidebarCompact = nullptr; // Breeze NG: compact rows in every application's sidebar
     QCheckBox *m_auroraCorners = nullptr; // Breeze NG Aurora: the coloured lights in the window's corners
     QCheckBox *m_auroraAccentRight = nullptr; // the accent's light on the right, the second on the left
+    QCheckBox *m_iconAccent = nullptr; // the one-colour icon themes (Aurora Pieno, Aurora Velo) tinged by the accent
+    bool m_savedIconAccent = false;
+    // an accent picked in the page shows at once but is a trial until Apply (see dropTrial)
+    void dropTrial(bool leaving);
+    void tryAccent(const QString &accent);
+    QProcess *applyAccent(const QString &accent);
+    void settleAccent();
+    bool m_accentTried = false;
+    QString m_triedAccent; // the accent on trial (#rrggbb; empty: the scheme's own)
+    QString m_savedAccent, m_savedSecond; // the accent set (empty: the scheme's own) and the second colour, as last applied
+    QPointer<QProcess> m_accentProcess; // the tool that is writing an accent, or wrote the last one
+    bool m_bodyAuto = true, m_sidebarAuto = true; // the window's and the sidebar's opacity left at the scheme's preset
+    bool m_iconsStale = false; // the icons' tinge could not be written: Apply tries again
     QString m_auroraSecond; // the second light's colour (#rrggbb), empty: next to the accent
     QList<QAbstractButton *> m_auroraSecondButtons;
     int m_savedAuroraLights = 100;

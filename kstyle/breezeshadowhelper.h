@@ -12,6 +12,7 @@
 
 #include <KWindowShadow>
 
+#include <QHash>
 #include <QMap>
 #include <QMargins>
 #include <QObject>
@@ -138,6 +139,11 @@ protected:
 
     // create shared shadow tiles from tileset
     const QVector<KWindowShadowTile::Ptr> &createShadowTiles();
+    //* Breeze NG: the tiles for this widget: the shared ones, or those of a window that rounds its own corners with a
+    //* radius of its own (property "_breeze_ng_radius")
+    const QVector<KWindowShadowTile::Ptr> &createShadowTiles(QWidget *);
+    //* the radius of the corners a window without a frame gives itself ("_breeze_ng_radius"), 0 for none
+    static int ngOwnRadius(const QWidget *);
 
     // create shadow tile from pixmap
     KWindowShadowTile::Ptr createTile(const QPixmap &);
@@ -169,6 +175,10 @@ private:
 
     //* shared shadow tiles
     QVector<KWindowShadowTile::Ptr> _tiles;
+
+    //* Breeze NG: tile sets and tiles of windows with their own radius, by radius
+    QHash<int, TileSet> _ngRadiusTileSets;
+    QHash<int, QVector<KWindowShadowTile::Ptr>> _ngRadiusTiles;
 };
 
 }
