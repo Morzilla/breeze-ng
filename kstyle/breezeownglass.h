@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QImage>
 #include <QList>
 #include <QObject>
@@ -36,6 +37,9 @@ class OwnGlass : public QObject
 public:
     /// active: whether a window counts as active for its lights (Helper::windowActive)
     explicit OwnGlass(std::function<bool(const QWidget *)> active);
+
+    /// whether the look is Aurora: it can change under open windows, and with no picture any more the views go back on top
+    void setOn(bool on);
 
     /// a view is being polished, before the style stacks it on top. Returns whether it is to be stacked: not when it
     /// paints its own glass already
@@ -100,6 +104,8 @@ private:
     Key keyOf(const QWidget *view) const;
     void want(View &entry); // a new picture, once the events at hand are done
     void makeWanted();
+    void later(); // new pictures in a moment, with all that changes meanwhile
+    void forgetGone(); // the views that were destroyed, and what they watched
     void make(QWidget *view); // decide and paint, now; never while a view draws its frame
     QImage paint(QWidget *view, const Key &key, QList<QPointer<QWidget>> &watched); // watched: what lies under the view beside its chain
     static void show(const View &entry); // the item is to fetch what was made
@@ -111,6 +117,8 @@ private:
     QList<View> _views;
     QTimer _soon;
     QTimer _late;
+    QDeadlineTimer _rest{0}; // no late pictures before, see later()
     bool _painting = false;
+    bool _on = true; // see setOn()
 };
 }

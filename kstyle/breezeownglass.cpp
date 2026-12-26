@@ -70,7 +70,6 @@ OwnGlass::OwnGlass(std::function<bool(const QWidget *)> active)
         makeWanted();
     });
     _late.setSingleShot(true);
-    _late.setInterval(60);
     connect(&_late, &QTimer::timeout, this, [this] {
         for (View &entry : _views) {
             entry.wanted |= entry.own;
@@ -79,8 +78,39 @@ OwnGlass::OwnGlass(std::function<bool(const QWidget *)> active)
         clock.start();
         makeWanted();
         // (something that moves under a view for ever, a busy bar: never more than a twentieth of the time goes into its pictures)
-        _late.setInterval(std::clamp<int>(20 * clock.elapsed(), 60, 1000));
+        _rest.setRemainingTime(std::min<qint64>(20 * clock.elapsed(), 1000));
     });
+}
+
+void OwnGlass::setOn(bool on)
+{
+    if (std::exchange(_on, on) == on) {
+        return;
+    }
+    for (View &entry : _views) {
+        if (entry.view) {
+            want(entry);
+        }
+    }
+}
+
+void OwnGlass::later()
+{
+    // (not started anew: under something that paints again before the wait is over it would never end)
+    if (!_late.isActive()) {
+        _late.start(std::max<int>(60, _rest.remainingTime()));
+    }
+}
+
+void OwnGlass::forgetGone()
+{
+    for (qsizetype i = _views.size() - 1; i >= 0; --i) {
+        if (!_views.at(i).view) {
+            const View gone = _views.takeAt(i);
+            leave(gone.chain);
+            leave(gone.under);
+        }
+    }
 }
 
 OwnGlass::View *OwnGlass::find(const QObject *view)
@@ -95,9 +125,7 @@ OwnGlass::View *OwnGlass::find(const QObject *view)
 
 bool OwnGlass::polish(QWidget *view)
 {
-    _views.removeIf([](const View &entry) {
-        return !entry.view;
-    });
+    forgetGone();
     if (View *entry = find(view)) {
         return !entry->own;
     }
@@ -388,10 +416,10 @@ void OwnGlass::make(QWidget *view)
     if (entry->chain.isEmpty()) {
         watchChain(*entry);
     }
-    // stays as it was: a view in a window that is not glass, or one that must be on top, see mustStack().
+    // stays as it was: a view in a window that is not glass, or not any more, or one that must be on top, see mustStack().
     // (Asking to be on top is not enough: KCMUtils does so for every page of System Settings, to have it see-through)
     entry->held = !view->isWindow() && mustStack(*entry);
-    const bool stays = entry->held || view->isWindow() || !view->window()->property("_breeze_ng_glass").toBool();
+    const bool stays = !_on || entry->held || view->isWindow() || !view->window()->property("_breeze_ng_glass").toBool();
     const bool other = stays != entry->stays || !entry->made;
     entry->made = true;
     entry->stays = stays;
@@ -556,8 +584,8 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
         // (a widget put under a view paints alone when it is opaque: it is to be found, and watched)
         if (static_cast<QChildEvent *>(event)->child()->isWidgetType()) {
             for (const View &entry : _views) {
-                if (entry.own && !_late.isActive() && (entry.chain.contains(watched) || entry.under.contains(watched))) {
-                    _late.start();
+                if (entry.own && (entry.chain.contains(watched) || entry.under.contains(watched))) {
+                    later();
                     break;
                 }
             }
@@ -572,9 +600,9 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
         int grabbed = -1;
         for (View &entry : _views) {
             // (an opaque one under the view: Qt paints it alone, without the widgets it is in)
-            if (entry.own && entry.view && !_late.isActive() && entry.under.contains(watched) && entry.view->isVisible()
+            if (!_late.isActive() && entry.own && entry.view && entry.under.contains(watched) && entry.view->isVisible()
                 && region.boundingRect().translated(widget->mapTo(widget->window(), QPoint())).intersects(entry.key.part)) {
-                _late.start();
+                later();
             }
             if ((!entry.own && !entry.held) || !entry.view || !entry.view->isVisible() || !entry.chain.contains(watched)
                 || !region.intersects(QRect(entry.view->mapTo(widget, QPoint()), entry.view->size()))) {
@@ -610,9 +638,8 @@ bool OwnGlass::eventFilter(QObject *watched, QEvent *event)
                 }
             } else if (keyOf(entry.view) != entry.key) {
                 want(entry);
-            } else if (!_late.isActive()) {
-                // (not started anew: under something that paints again before the wait is over it would never end)
-                _late.start();
+            } else {
+                later();
             }
         }
         break;

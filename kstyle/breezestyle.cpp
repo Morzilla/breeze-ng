@@ -4437,6 +4437,7 @@ void Style::loadConfiguration()
 {
     // load helper configuration
     _helper->loadConfig();
+    _ownGlass->setOn(_helper->isAurora()); // Breeze NG
 
     loadGlobalAnimationSettings();
 
@@ -12586,7 +12587,7 @@ void Breeze::Style::ngQuickCardsChanged(QObject *window)
 
 QImage Breeze::Style::ngGlassUnder(QObject *window)
 {
-    return _helper->isAurora() ? _ownGlass->picture(window) : QImage();
+    return _ownGlass->picture(window); // (another look than Aurora: none, and the view goes back on top)
 }
 
 void Breeze::Style::ngGlassUnderWanted(QObject *window)
