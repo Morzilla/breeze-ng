@@ -5136,6 +5136,13 @@ private:
             if (selected.isValid() && (onSelection != selected || theme->highlightedTextColor() != selected)) {
                 theme->setCustomHighlightedTextColor(selected);
                 onSelection = selected;
+            } else if (!selected.isValid() && onSelection.isValid()) {
+                // (from a light scheme to a dark one: the scheme's own again, and not the deep accent on a dark selection.
+                // Taken back, the colour is nothing until the theme lays its colours again: told to, as in lateActive)
+                onSelection = QColor();
+                theme->setCustomHighlightedTextColor();
+                PlatformThemeEvents::ColorGroupChangedEvent told(theme, theme->colorGroup(), theme->colorGroup());
+                QCoreApplication::sendEvent(theme, &told);
             }
         }
     };
