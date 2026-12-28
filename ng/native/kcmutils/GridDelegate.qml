@@ -92,6 +92,13 @@ T.ItemDelegate {
 
         readonly property color ngAccent: delegate.enabled && delegate.GridView.view.neutralHighlight ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.highlightColor
 
+        // the same as ink for the title: a dark scheme's accent is the ground of a selection, dark blue on dark glass, and
+        // a light one's is pale on light glass. Its hue, at a lightness that reads (dark or light told by the text: the
+        // background is see-through here). A grey accent has no hue: the plain text then
+        readonly property bool ngDark: Kirigami.Theme.textColor.hslLightness > 0.5
+        readonly property color ngAccentInk: ngAccent.hslSaturation < 0.15 ? Kirigami.Theme.textColor
+                                           : Qt.hsla(ngAccent.hslHue, ngDark ? 0.80 : 0.62, ngDark ? 0.80 : 0.31, 1)
+
         shadow.xOffset: 0
         shadow.yOffset: 2
         shadow.size: delegate.GridView.isCurrentItem ? 14 : 8
@@ -204,7 +211,7 @@ T.ItemDelegate {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignTop
             text: delegate.text
-            color: !enabled ? Kirigami.Theme.disabledTextColor : delegate.GridView.isCurrentItem ? thumbnail.ngAccent : Kirigami.Theme.textColor
+            color: !enabled ? Kirigami.Theme.disabledTextColor : delegate.GridView.isCurrentItem ? thumbnail.ngAccentInk : Kirigami.Theme.textColor
             maximumLineCount: 1
             elide: Text.ElideRight
             font.bold: delegate.GridView.isCurrentItem
