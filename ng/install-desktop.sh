@@ -947,7 +947,7 @@ MONITOR_NEEDS=(Qt6Quick Qt6QuickControls2 Qt6Qml Qt6Widgets Qt6Network KF6Config
     KF6WindowSystem KSysGuard KWayland module:libudev)
 MENU_NEEDS=(Qt6Quick Qt6Qml Qt6Widgets KF6Config KF6CoreAddons KF6GuiAddons KF6IconThemes KF6KIO KF6Notifications KF6Runner KF6Service KF6Svg
     KF6WindowSystem Plasma PlasmaQuick PlasmaActivities PlasmaActivitiesStats LibKWorkspace)
-NOTIFY_NEEDS=(Qt6Quick Qt6Qml Qt6Sql Qt6Widgets Qt6WaylandClient Qt6WaylandScannerTools KF6Auth KF6Config KF6CoreAddons KF6GlobalAccel KF6GuiAddons
+NOTIFY_NEEDS=(Qt6Quick Qt6Qml Qt6Sql Qt6Widgets Qt6WaylandClient Qt6WaylandScannerTools KF6Auth KF6Config KF6CoreAddons KF6GlobalAccel KF6GuiAddons KF6ItemModels
     KF6I18n KF6JobWidgets KF6KIO KF6Notifications KF6Service KF6Svg KF6WindowSystem Plasma PlasmaQuick LayerShellQt LibNotificationManager
     PlasmaWaylandProtocols module:wayland-client)
 capabilities() { # CMake packages and "module:name" of pkg-config: as rpm capabilities, into the array CAPS
@@ -1113,7 +1113,7 @@ if [ "$DEPS" = 1 ]; then
         fi
         if want notify; then
             safe_pkgs apt-get install pkgconf qt6-base-dev qt6-declarative-dev qt6-wayland-dev libkf6auth-dev libkf6config-dev libkf6coreaddons-dev \
-                libkf6globalaccel-dev libkf6guiaddons-dev libkf6i18n-dev libkf6jobwidgets-dev libkf6kio-dev libkf6notifications-dev libkf6service-dev \
+                libkf6globalaccel-dev libkf6guiaddons-dev libkf6i18n-dev libkf6itemmodels-dev libkf6jobwidgets-dev libkf6kio-dev libkf6notifications-dev libkf6service-dev \
                 libkf6svg-dev libkf6windowsystem-dev libplasma-dev liblayershellqtinterface-dev plasma-workspace-dev plasma-wayland-protocols libwayland-dev \
                 || { warn "notify: Notify NG's development files were not installed"; DEPS_MISSING=1; }
             run_time "Notify NG" apt-get libqt6sql6-sqlite qml6-module-qt5compat-graphicaleffects qml6-module-qtquick-effects qml6-module-qtquick-shapes plasma-pa \
@@ -1195,7 +1195,7 @@ if [ "$DEPS" = 1 ]; then
         want menu && { pac_safe qt6-base qt6-declarative kconfig kcoreaddons kguiaddons kiconthemes kio knotifications krunner kservice ksvg kwindowsystem libplasma \
             plasma-activities plasma-activities-stats plasma-workspace appstream-qt || { warn "menu: Menu NG's packages were not installed"; DEPS_MISSING=1; }; }
         if want notify; then
-            pac_safe qt6-base qt6-declarative kauth kconfig kcoreaddons kglobalaccel kguiaddons ki18n kjobwidgets kio knotifications kservice ksvg kwindowsystem \
+            pac_safe qt6-base qt6-declarative kauth kconfig kcoreaddons kglobalaccel kguiaddons ki18n kitemmodels kjobwidgets kio knotifications kservice ksvg kwindowsystem \
                 libplasma layer-shell-qt plasma-workspace plasma-wayland-protocols wayland || { warn "notify: Notify NG's packages were not installed"; DEPS_MISSING=1; }
             run_time "Notify NG" pacman qt6-5compat plasma-pa kdeclarative kcmutils kirigami
         fi
