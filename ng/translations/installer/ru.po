@@ -206,6 +206,16 @@ msgid "An application menu for the panel: pinned programs, last files, plain gro
 msgstr "Меню приложений для панели: закреплённые программы, последние файлы, понятные группы, один поиск"
 
 #: ng/install-gui.py
+msgctxt "notify"
+msgid "Notify NG"
+msgstr "Notify NG"
+
+#: ng/install-gui.py
+msgctxt "notify_d"
+msgid "A bell for the panel: notifications, jobs and their history in a column at the side"
+msgstr "Колокольчик для панели: уведомления, задания и их история в столбце сбоку"
+
+#: ng/install-gui.py
 msgctxt "qt"
 msgid "Corrected Qt"
 msgstr "Исправленная Qt"
@@ -685,6 +695,16 @@ msgid "The new window title bars appear after you log out and in: KWin, which dr
 msgstr "Новые заголовки окон появятся после выхода из системы и повторного входа: KWin, который их рисует, загружает их только при запуске сеанса."
 
 #: ng/install-gui.py
+msgctxt "place_menu"
+msgid "Menu NG is not in your panel yet: from the next login, right click on the application menu › Show Alternatives › Menu NG."
+msgstr "Menu NG пока нет на панели: после следующего входа щёлкните правой кнопкой по меню приложений › Варианты виджета › Menu NG."
+
+#: ng/install-gui.py
+msgctxt "place_notify"
+msgid "Notify NG is not in your panel yet: from the next login, right click on the panel › Add or Manage Widgets › Notify NG, and drag it there. While its bell is there it takes the place of Plasma's notifications."
+msgstr "Notify NG пока нет на панели: после следующего входа щёлкните правой кнопкой по панели › Добавить или изменить виджеты › Notify NG и перетащите его на панель. Пока колокольчик там, он заменяет уведомления Plasma."
+
+#: ng/install-gui.py
 msgctxt "logout"
 msgid "Log out now…"
 msgstr "Выйти из системы…"
@@ -752,11 +772,11 @@ msgstr "Удалить"
 #: ng/install-gui.py
 msgctxt "uninstall_ask"
 msgid ""
-"Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n"
+"Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, Notify NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n"
 "\n"
 "Your settings files are kept."
 msgstr ""
-"Удалить Dolphin NG, Breeze NG, значки NeoLine, Dialog NG, «Последние файлы», KWin NG, Settings NG, System Monitor NG, Menu NG, исправленную Qt и их исходный код из домашней папки и вернуться к Breeze?\n"
+"Удалить Dolphin NG, Breeze NG, значки NeoLine, Dialog NG, «Последние файлы», KWin NG, Settings NG, System Monitor NG, Menu NG, Notify NG, исправленную Qt и их исходный код из домашней папки и вернуться к Breeze?\n"
 "\n"
 "Файлы параметров сохранятся."
 
@@ -790,6 +810,16 @@ msgstr "Рабочий стол NG удалён, возвращён Breeze. Чт
 msgctxt "credits"
 msgid "by Morzilla, built with Claude (Anthropic) on top of KDE software"
 msgstr "Morzilla, с Claude (Anthropic), на основе KDE"
+
+#~ msgctxt "uninstall_ask"
+#~ msgid ""
+#~ "Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n"
+#~ "\n"
+#~ "Your settings files are kept."
+#~ msgstr ""
+#~ "Удалить Dolphin NG, Breeze NG, значки NeoLine, Dialog NG, «Последние файлы», KWin NG, Settings NG, System Monitor NG, Menu NG, исправленную Qt и их исходный код из домашней папки и вернуться к Breeze?\n"
+#~ "\n"
+#~ "Файлы параметров сохранятся."
 
 #~ msgctxt "qt_d"
 #~ msgid "Your distribution's Qt with two corrections for see-through windows. A long build"

@@ -231,7 +231,7 @@ Italian, like the session).
 
 [`ng/install-desktop.sh`](ng/install-desktop.sh) installs the whole desktop this style belongs to: [Dolphin NG](https://github.com/Morzilla/dolphin-ng),
 Breeze NG, the [NeoLine icons](https://github.com/Morzilla/neoline-icons), the [NG file dialog](https://github.com/Morzilla/dialog-ng), [Recent Files](https://github.com/Morzilla/ng-recent), [KWin NG](https://github.com/Morzilla/kwin-ng),
-[Settings NG](https://github.com/Morzilla/settings-ng), [System Monitor NG](https://github.com/Morzilla/system-monitor-ng) and [Menu NG](https://github.com/Morzilla/menu-ng), dependencies included. It asks what to
+[Settings NG](https://github.com/Morzilla/settings-ng), [System Monitor NG](https://github.com/Morzilla/system-monitor-ng), [Menu NG](https://github.com/Morzilla/menu-ng) and [Notify NG](https://github.com/Morzilla/notify-ng), dependencies included. It asks what to
 install and whether to switch the desktop to it; `--yes` runs it without questions, `--help` lists the options,
 `--licence` prints the notices (the installer is MIT; Breeze NG and Dolphin NG stay GPL).
 
@@ -274,6 +274,7 @@ asked. With nothing ticked there is no going on.
 | **Settings NG** | System Settings reorganised: nine categories, a home page and redrawn pages ([repository](https://github.com/Morzilla/settings-ng)). Plasma 6.8 or later: elsewhere the tile is off | `~/.local/settings-ng`, beside System Settings | yes |
 | **System Monitor NG** | What is using the computer, app by app; close it or slow it down ([repository](https://github.com/Morzilla/system-monitor-ng)). Not the system's own processes: [why](#settings-ng-and-system-monitor-ng) | `~/.local/system-monitor-ng`, beside KDE's System Monitor | yes |
 | **Menu NG** | An application menu for the panel: pinned programs, last files, plain groups, one search ([repository](https://github.com/Morzilla/menu-ng)). KDE Frameworks 6.33 or later: elsewhere the tile is off | `~/.local/menu-ng`, beside KDE's application menu | yes |
+| **Notify NG** | A bell for the panel: notifications, jobs and their history in a column at the side of the screen ([repository](https://github.com/Morzilla/notify-ng)). Plasma 6.8 or later: elsewhere the tile is off | `~/.local/notify-ng`, one file in `~/.config/plasma-workspace/env` and one in `~/.local/share/dbus-1/services` | yes |
 | **In real time** | A system service that sees what changes anywhere in the home folder, also with every program closed ([repository](https://github.com/Morzilla/ng-fsevents)). It needs Recent Files | outside the home folder, as root: asks for the password a second time | no |
 | **Blur** | [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), the KWin effect the screenshots rely on. A third-party project | system-wide | no (recommended) |
 | **Transcription** | Speech to text, offline, for Dolphin NG's "Transcribe": [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a 550 MB speech model. Third-party projects | `~/.local/src`, `~/.local/share/ng-transcribe` | no |
@@ -306,9 +307,9 @@ every detail can be changed later from the settings. The desktop is switched to 
 box under the icons. The last page shows the progress, with the full log behind "Show details"; if a part fails the
 others go on, and a button opens a report already filled in with your versions and the end of the log.
 
-To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `settings`, `monitor`, `menu`, `fsevents`, `transcribe` and the developer option `qt`; `launch`, the name of the part `kwin` until December 2026, is still understood).
+To remove it, press **Uninstall** on the wizard's first page: every installed part is ticked, untick what you want to keep. In the terminal, `--uninstall` removes everything and `--uninstall --only kwin,recent` only those parts (`dolphin`, `breeze`, `icons`, `dialog`, `recent`, `kwin`, `settings`, `monitor`, `menu`, `notify`, `fsevents`, `transcribe` and the developer option `qt`; `launch`, the name of the part `kwin` until December 2026, is still understood).
 It deletes what the parts put in your home folder (programs, themes, icons, the file dialog, Recent Files, KWin NG's
-effects, Settings NG, System Monitor NG, Menu NG, the corrected Qt, sources and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
+effects, Settings NG, System Monitor NG, Menu NG, Notify NG, the corrected Qt, sources and logs) and switches the desktop back to Breeze; your settings files stay. The real-time service is removed as
 root, with its journal. The two KWin effects are system files: it prints the command that removes them.
 
 Tested from a fresh install, as a normal user with sudo, in November 2026, with the parts it picked by default then
@@ -349,6 +350,17 @@ folder that belongs to root, as its [README](https://github.com/Morzilla/system-
 From the next login: right click on the application menu in the panel > *Show Alternatives* > *Menu NG*. KDE's own menu
 stays installed and comes back the same way. The installer does not touch the panel, neither to put it there nor to
 take it away: before uninstalling it, choose *Application Launcher* again.
+
+#### Notify NG
+
+From the next login: right click on the panel > *Add or Manage Widgets* > *Notify NG*, and drag it to the panel. While its
+bell is there it takes the place of Plasma's notifications, bell and popups; taken away, they are back at once. As for the
+menu, the installer does not touch the panel: before uninstalling it, remove the bell (*Show Panel Configuration*).
+
+It needs Plasma 6.8, Qt 6.10 and KDE Frameworks 6.30 or later, and it is built for the installed version of Plasma, whose
+library of the notifications it uses. After an update of Plasma it is not loaded, and Plasma's notifications are back,
+until the installer is run again: `ng/install-desktop.sh --only notify`. The history stays on this computer, in
+`~/.local/state/ng-notify`, also after uninstalling.
 
 #### The corrected Qt (a developer option)
 
@@ -467,7 +479,7 @@ Every file states its own in an SPDX header, and the full texts are in [`LICENSE
 
 The installers build other projects, each under its own licence: Dolphin NG (GPL-2.0-or-later, a fork of Dolphin),
 the NeoLine icons (MIT), Dialog NG (LGPL-2.0-or-later, a patch on KDE's KIO), Settings NG (GPL-2.0-or-later, with files
-under LGPL-2.0-only and GPL-2.0-only, a fork of System Settings), System Monitor NG and Menu NG (GPL-2.0-or-later), and, only if you choose them, your distribution's Qt with two patches (LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only) and Better Blur DX
+under LGPL-2.0-only and GPL-2.0-only, a fork of System Settings), System Monitor NG, Menu NG and Notify NG (GPL-2.0-or-later, the last with parts of Plasma's own applet under their licences), and, only if you choose them, your distribution's Qt with two patches (LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only) and Better Blur DX
 (GPL-3.0, an external project not written or maintained here). `bash ~/.local/src/breeze-ng/ng/install-desktop.sh --licence`
 prints all the notices.
 
