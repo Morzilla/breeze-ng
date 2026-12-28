@@ -49,6 +49,8 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <utility>
+#include <vector>
 #include <QElapsedTimer>
 #include <QRegion>
 #include <QSurfaceFormat>
@@ -5116,11 +5118,61 @@ private:
         });
     }
 
+    // What a theme was given last, and what it is waiting for
+    struct Given {
+        QColor background, onSelection;
+        int set = -1;
+        bool waiting = false;
+
+        // Its glass. Only what is not there already: Kirigami tells everything that uses the theme's colours of a colour
+        // it is given even when it is the one it had
+        void give(PlatformTheme *theme, const QColor &colour, const QColor &selected)
+        {
+            if (background != colour || theme->backgroundColor() != colour || theme->alternateBackgroundColor() != colour) {
+                theme->setCustomBackgroundColor(colour);
+                theme->setCustomAlternateBackgroundColor(colour);
+                background = colour;
+            }
+            if (selected.isValid() && (onSelection != selected || theme->highlightedTextColor() != selected)) {
+                theme->setCustomHighlightedTextColor(selected);
+                onSelection = selected;
+            }
+        }
+    };
+
+    // The passes that wait are made all together: when the program is done with what it is doing, or right before the
+    // window of one of them is painted, if that comes first
+    void waitForPaint(QObject *owner)
+    {
+        if (auto item = qobject_cast<QQuickItem *>(owner); item && item->window() && !item->window()->property("_breeze_ng_passes").toBool()) {
+            item->window()->setProperty("_breeze_ng_passes", true);
+            QObject::connect(item->window(), &QQuickWindow::afterAnimating, this, &BreezeNgKirigamiFactory::makePasses);
+        }
+        if (!m_passesAsked) {
+            m_passesAsked = true;
+            QTimer::singleShot(0, this, [this] {
+                m_passesAsked = false;
+                makePasses();
+            });
+        }
+    }
+
+    void makePasses()
+    {
+        const auto passes = std::exchange(m_waiting, {});
+        for (const auto &[theme, pass] : passes) {
+            if (theme) {
+                pass();
+            }
+        }
+    }
+
     void glass(PlatformTheme *theme, QObject *parent)
     {
         QPointer<PlatformTheme> guard(theme);
         QPointer<QObject> owner(parent);
-        auto apply = [guard, owner, this] {
+        auto given = std::make_shared<Given>();
+        auto apply = [guard, owner, given, this] {
             if (!guard) {
                 return;
             }
@@ -5248,11 +5300,7 @@ private:
             } else {
                 titleOnly(guard, look.accentText, look.second);
             }
-            {
-                Look forIcon = m_look;
-                colours(forIcon);
-                checkedIcon(guard, owner, forIcon);
-            }
+            checkedIcon(guard, owner, look);
             // the indicators of switches and check boxes draw their track and handle in the theme's background
             // colour: made see-through, the handle vanished and the track was a dark smudge. They keep the scheme's
             // solid colours (as in the widget style)
@@ -5347,11 +5395,7 @@ private:
                 // It would take its colours from the theme above it, which has ours: but custom colours were seen
                 // not to reach it every time (a solid block in the middle of a glass page). Give it the same ones.
                 const bool veil = above == 1 && !sideView(owner) && (look.dark || !fillsWindow(owner)) && isBackground(owner);
-                guard->setCustomBackgroundColor(veil ? look.veil : look.ground);
-                guard->setCustomAlternateBackgroundColor(veil ? look.veil : look.ground);
-                if (look.onSelection.isValid()) {
-                    guard->setCustomHighlightedTextColor(look.onSelection);
-                }
+                given->give(guard, veil ? look.veil : look.ground, look.onSelection);
                 guard->setProperty("_breeze_ng_glass", veil ? 5 : 6);
                 cardShadow(owner);
                 messageGlass(owner);
@@ -5366,11 +5410,7 @@ private:
             // (the window's own theme is nothing too: the sheet is painted once, by the backdrop; as the window's
             // colour it was laid again by every item that took its colour from the window)
             const QColor background = veiled ? look.veil : look.ground;
-            guard->setCustomBackgroundColor(background);
-            guard->setCustomAlternateBackgroundColor(veiled ? look.veil : look.ground);
-            if (look.onSelection.isValid()) {
-                guard->setCustomHighlightedTextColor(look.onSelection);
-            }
+            given->give(guard, background, look.onSelection);
             guard->setProperty("_breeze_ng_glass", window ? 4 : veiled ? 1 : view ? 3 : 2); // (the widget style's own pass leaves these alone)
             // (a veiled view of an application's own window may be one of its sidebars: the window's backdrop paints the
             // glass under it at the sidebars' opacity, see windowSides)
@@ -5476,12 +5516,38 @@ private:
             }
         };
         apply();
-        QObject::connect(theme, &PlatformTheme::colorSetChanged, theme, apply);
+        // Kirigami says "the colour set has changed" also when a theme only gets another theme to take its colours from,
+        // which happens to every theme under an item each time that item is put into its place while a page is made: ten
+        // and more times for each, all with the same colour set. A real change is answered at once; for the others one
+        // pass is enough, when the page is made and before anything of it is painted (what the item is in may be new).
+        auto later = [this, guard, owner, given, apply] {
+            if (!guard) {
+                return;
+            }
+            if (!given->waiting) {
+                given->waiting = true;
+                m_waiting.push_back({guard, [given, apply] {
+                    given->waiting = false;
+                    apply();
+                }});
+            }
+            waitForPaint(owner); // (also when it waits already: the item may have had no window yet)
+        };
+        given->set = theme->colorSet();
+        QObject::connect(theme, &PlatformTheme::colorSetChanged, theme, [guard, given, apply, later] {
+            const int set = guard ? int(guard->colorSet()) : given->set;
+            if (set == given->set) {
+                later();
+                return;
+            }
+            given->set = set;
+            apply();
+        });
         QObject::connect(theme, &PlatformTheme::inheritChanged, theme, apply);
         QObject::connect(m_notifier, &LookNotifier::changed, theme, apply);
         // the item is given its parent, and a popup its content, a moment after the theme is asked for; the widget
         // style finds out which view is a sidebar a little later still
-        QTimer::singleShot(0, theme, apply);
+        later();
         QTimer::singleShot(500, theme, apply);
         QTimer::singleShot(1500, theme, apply);
     }
@@ -5729,6 +5795,8 @@ private:
     PlatformPluginFactory *m_real = nullptr;
     bool m_searched = false;
     bool m_floatingPending = false;
+    std::vector<std::pair<QPointer<PlatformTheme>, std::function<void()>>> m_waiting; // (see waitForPaint)
+    bool m_passesAsked = false;
 };
 
 #include "plugin.moc"
