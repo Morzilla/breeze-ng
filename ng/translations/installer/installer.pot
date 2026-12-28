@@ -202,6 +202,16 @@ msgid "An application menu for the panel: pinned programs, last files, plain gro
 msgstr ""
 
 #: ng/install-gui.py
+msgctxt "notify"
+msgid "Notify NG"
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "notify_d"
+msgid "A bell for the panel: notifications, jobs and their history in a column at the side"
+msgstr ""
+
+#: ng/install-gui.py
 msgctxt "qt"
 msgid "Corrected Qt"
 msgstr ""
@@ -667,6 +677,16 @@ msgid "The new window title bars appear after you log out and in: KWin, which dr
 msgstr ""
 
 #: ng/install-gui.py
+msgctxt "place_menu"
+msgid "Menu NG is not in your panel yet: from the next login, right click on the application menu › Show Alternatives › Menu NG."
+msgstr ""
+
+#: ng/install-gui.py
+msgctxt "place_notify"
+msgid "Notify NG is not in your panel yet: from the next login, right click on the panel › Add or Manage Widgets › Notify NG, and drag it there. While its bell is there it takes the place of Plasma's notifications."
+msgstr ""
+
+#: ng/install-gui.py
 msgctxt "logout"
 msgid "Log out now…"
 msgstr ""
@@ -733,7 +753,7 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "uninstall_ask"
-msgid "Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n\nYour settings files are kept."
+msgid "Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, Notify NG, the corrected Qt and their sources from your home folder, and go back to Breeze?\n\nYour settings files are kept."
 msgstr ""
 
 #: ng/install-gui.py

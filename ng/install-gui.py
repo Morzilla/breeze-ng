@@ -150,6 +150,9 @@ TEXT = {
     "menu": ("Menu NG", "Menu NG"),
     "menu_d": ("An application menu for the panel: pinned programs, last files, plain groups, one search",
                "Un menu delle applicazioni per il pannello: programmi fissati, ultimi file, gruppi chiari, una sola ricerca"),
+    "notify": ("Notify NG", "Notify NG"),
+    "notify_d": ("A bell for the panel: notifications, jobs and their history in a column at the side",
+                 "Una campanella per il pannello: notifiche, operazioni e la loro cronologia in una colonna a lato"),
     "qt": ("Corrected Qt", "Qt corretta"),
     "dev": ("Developer options", "Opzioni per sviluppatori"),
     "tag_dev": ("DEV", "DEV"),
@@ -297,6 +300,13 @@ TEXT = {
         "poi sceglilo in Impostazioni di sistema › Tema globale. Rilancia questo installer quando vuoi per aggiornare."),
     "relogin": ("The new window title bars appear after you log out and in: KWin, which draws them, loads them only when the session starts.",
                 "Le nuove barre del titolo delle finestre compaiono dopo che esci e rientri dalla sessione: KWin, che le disegna, le carica solo all'avvio della sessione."),
+    # (the two parts that are widgets: they are never put in the panel by the installer)
+    "place_menu": ("Menu NG is not in your panel yet: from the next login, right click on the application menu › Show Alternatives › Menu NG.",
+                   "Menu NG non è ancora nel pannello: dal prossimo accesso, clic destro sul menu delle applicazioni › Mostra alternative › Menu NG."),
+    "place_notify": ("Notify NG is not in your panel yet: from the next login, right click on the panel › Add or Manage Widgets › Notify NG, and drag it there. "
+                     "While its bell is there it takes the place of Plasma's notifications.",
+                     "Notify NG non è ancora nel pannello: dal prossimo accesso, clic destro sul pannello › Aggiungi o gestisci oggetti › Notify NG, e trascinalo lì. "
+                     "Finché la sua campanella è lì, prende il posto delle notifiche di Plasma."),
     "logout": ("Log out now…", "Esci ora…"),
     "failed": ("Something went wrong", "Qualcosa è andato storto"),
     "report": ("Report the problem on GitHub", "Segnala il problema su GitHub"),
@@ -315,9 +325,9 @@ TEXT = {
                             "È spuntato tutto ciò che è installato. Togli la spunta a ciò che vuoi tenere."),
     "uninstall_some": ("Remove the ticked parts? The others stay as they are.", "Rimuovere le parti spuntate? Le altre restano come sono."),
     "uninstall_go": ("Remove", "Rimuovi"),
-    "uninstall_ask": ("Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources from your home folder, "
+    "uninstall_ask": ("Remove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, Notify NG, the corrected Qt and their sources from your home folder, "
                       "and go back to Breeze?\n\nYour settings files are kept.",
-                      "Rimuovere Dolphin NG, Breeze NG, le icone NeoLine, Dialog NG, i File Recenti, KWin NG, Impostazioni NG, Monitor di sistema NG, Menu NG, la Qt corretta e i loro sorgenti dalla cartella home, "
+                      "Rimuovere Dolphin NG, Breeze NG, le icone NeoLine, Dialog NG, i File Recenti, KWin NG, Impostazioni NG, Monitor di sistema NG, Menu NG, Notify NG, la Qt corretta e i loro sorgenti dalla cartella home, "
                       "e tornare a Breeze?\n\nI file delle impostazioni restano."),
     "uninstall_service": ("\n\nThe real-time service of Recent Files is installed too: it is removed from the system, with its journal of "
                           "what changed. Your password is asked for that.",
@@ -602,6 +612,7 @@ def not_here():
 
     needs(("settings",), ("Plasma", plasma, (6, 8)), ("Qt", qt, (6, 11)), ("KDE Frameworks", frameworks, (6, 30)))
     needs(("menu",), ("KDE Frameworks", frameworks, (6, 33)))
+    needs(("notify",), ("Plasma", plasma, (6, 8)), ("Qt", qt, (6, 10)), ("KDE Frameworks", frameworks, (6, 30)))
     # (NEED_QT and NEED_KF there: every part that is built, which is all but the icons)
     needs([part for part in (*ART, "qt") if part != "icons"], ("Qt", qt, (6, 10)), ("KDE Frameworks", frameworks, (6, 23)))
     if os.path.exists("/run/ostree-booted"):
@@ -643,6 +654,11 @@ ART = {
     "menu": [("r", 14, 74, 132, 8, 4, "S"), ("r", 17, 75.5, 9, 5, 2, "a"), ("r", 17, 8, 92, 62, 8, "S"), ("r", 23, 14, 80, 8, 4, "F"), ("r", 23, 28, 20, 5, 2.5, "a")]
     + [("r", 23, 37 + i * 9, 17, 5, 2.5, "L") for i in range(3)] + [("r", 50 + i * 14, 28, 10, 10, 3, "abcd"[i]) for i in range(4)]
     + [("r", 50, 44 + i * 9, 52, 5, 2.5, "F") for i in range(3)],
+    "notify": [("r", 14, 74, 132, 8, 4, "S"), ("c", 137, 78, 2.5, "a"), ("r", 88, 8, 58, 62, 8, "S"), ("r", 94, 13, 46, 13, 4, "F"), ("r", 98, 17, 24, 5, 2.5, "a"),
+               ("p", ((98, 34), (98, 64)), "L", 1.5)]
+    + [("c", 98, 35 + i * 14, 3, "bde"[i]) for i in range(3)] + [("r", 105, 32 + i * 14, w, 4, 2, "L") for i, w in enumerate((32, 24, 29))]
+    + [("r", 105, 38 + i * 14, 20, 3, 1.5, "F") for i in range(2)]
+    + [("p", ((38, 50), (42, 46), (42, 34), (46, 26), (52, 23), (58, 26), (62, 34), (62, 46), (66, 50), (38, 50)), "a", 3), ("p", ((48, 56), (52, 58), (56, 56)), "a", 3)],
     "fsevents": [("r", 16, 30, 26, 22, 5, "F"), ("r", 118, 30, 26, 22, 5, "F"), ("r", 67, 58, 26, 20, 5, "F"),
                  ("p", ((10, 44), (40, 44), (48, 26), (60, 62), (70, 38), (78, 50), (100, 50), (108, 40), (118, 50), (150, 50)), "e", 3), ("c", 136, 20, 6, "b"), ("o", 136, 20, 10, "b", 1.5)],
     "effects": [("c", 52, 40, 22, "b"), ("r", 84, 20, 42, 42, 6, "a"), ("r", 40, 34, 84, 44, 14, "S", 0.78), ("r", 52, 46, 40, 6, 3, "L"), ("r", 52, 58, 60, 6, 3, "F")],
@@ -997,6 +1013,7 @@ ON_DISK = (
     ("settings", (".local/settings-ng", ".local/share/applications/org.ng.settings.desktop")),
     ("monitor", (".local/system-monitor-ng",)),
     ("menu", (".local/menu-ng", ".config/plasma-workspace/env/menu-ng.sh")),
+    ("notify", (".local/notify-ng", ".config/plasma-workspace/env/notify-ng.sh")),
     ("qt", (".local/qt-ng/qt-ng",)),
     ("fsevents", ("/usr/local/libexec/ng-fseventsd", "/etc/systemd/system/ng-fsevents.service")),
     ("transcribe", (".local/share/ng-transcribe", ".local/src/whisper.cpp")),
@@ -1179,7 +1196,7 @@ class Installer(QWidget):
         tiles = (("dolphin", (("tag_home", "tag"),), None), ("breeze", (("tag_recommended", "tagrec"), ("tag_home", "tag")), None), ("icons", (("tag_home", "tag"),), None),
                  ("dialog", (("tag_home", "tag"),), None), ("recent", (("tag_new", "tagnew"), ("tag_home", "tag")), None),
                  ("kwin", (("tag_new", "tagnew"), ("tag_home", "tag")) if wayland else (("tag_unavailable", "tagsys"),), None),
-                 ours("settings"), ours("monitor"), ours("menu"),
+                 ours("settings"), ours("monitor"), ours("menu"), ours("notify"),
                  ("fsevents", service_tags, None),
                  ("effects", (("tag_recommended", "tagrec"), ("tag_third", "tagsys"), ("tag_system", "tagsys")), "third_effects"),
                  ("transcribe", (("tag_third", "tagsys"), ("tag_size", "tag")), "third_transcribe"))
@@ -1402,6 +1419,8 @@ class Installer(QWidget):
         # KWin shows a new or rebuilt decoration only after a new login: the installer says so with the line NG-RELOGIN
         self.relogin_note = label(t("relogin"), "warn"); self.relogin_note.setWordWrap(True); self.relogin_note.hide()
         v.addWidget(self.relogin_note)
+        self.place_note = label("", "dim"); self.place_note.setWordWrap(True); self.place_note.hide()
+        v.addWidget(self.place_note)
         self.logout = QPushButton(t("logout")); self.logout.hide(); self.logout.clicked.connect(self.ask_logout)
         v.addWidget(self.logout, 0, Qt.AlignmentFlag.AlignLeft)
         # when a part fails: an invitation and a button that opens the pre-filled GitHub issue(s)
@@ -1639,7 +1658,10 @@ class Installer(QWidget):
             self.logout.setVisible(True)
         elif good:
             self.launch.setVisible(not SETUP and self.parts["dolphin"].isChecked() and os.path.exists(os.path.expanduser("~/.local/bin/dolphin-ng")))
-            self.relogin_note.setVisible(self.relogin)
+            # (the title bars are Breeze NG's and KWin NG's; Menu NG and Notify NG wait for a place in the panel)
+            self.relogin_note.setVisible(self.relogin and (SETUP or any(self.parts[k].isChecked() for k in ("breeze", "kwin"))))
+            places = [] if SETUP else [t("place_" + k) for k in ("menu", "notify") if self.parts[k].isChecked()]
+            self.place_note.setText("\n\n".join(places)); self.place_note.setVisible(bool(places))
             self.logout.setVisible(self.relogin)
         else:
             self.toggle.setChecked(True)

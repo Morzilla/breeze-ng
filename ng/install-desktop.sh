@@ -5,9 +5,10 @@
 # The NG desktop installer: Dolphin NG, the Breeze NG style and window decoration, the NeoLine icons,
 # the NG file dialog, Recent Files (what happened lately to your files), KWin NG (two effects of KWin's), Settings NG
 # (System Settings reorganised, Plasma 6.8 or later), System Monitor NG (what is using the computer), Menu NG (an
-# application menu), and optional: the system service that tells Recent Files what programs change anywhere in the home,
-# a third-party KWin effect, and speech to text on this computer for Dolphin NG's "Transcribe". For developers: the
-# distribution's Qt with two corrections for see-through windows (--dev).
+# application menu), Notify NG (the notifications in a column, Plasma 6.8 or later), and optional: the system service that
+# tells Recent Files what programs change anywhere in the home, a third-party KWin effect, and speech to text on this
+# computer for Dolphin NG's "Transcribe". For developers: the distribution's Qt with two corrections for see-through
+# windows (--dev).
 #
 #   ng/install-desktop.sh                 from a clone of breeze-ng
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Morzilla/breeze-ng/ng/ng/install-desktop.sh)
@@ -18,7 +19,7 @@
 # Options (any of them skips the matching question):
 #   --yes                  no questions: install every part but the optional ones, do not switch the desktop
 #   --only LIST            parts to install, comma separated:
-#                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,effects,transcribe
+#                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,notify,effects,transcribe
 #                          and, for developers, qt
 #                          (kwin = KWin NG, two effects of KWin's: NG Launch, the pre-screen of a starting program
 #                          in place of the icon that bounces by the pointer, and NG Title Tone, the title bar
@@ -30,6 +31,9 @@
 #                          folder (without its helper for the system's own processes, which runs as root);
 #                          menu = Menu NG, a widget for the panel beside KDE's application menu (left out where KDE
 #                          Frameworks are older than 6.33), in your home folder;
+#                          notify = Notify NG, a bell for the panel that opens the notifications and their history in a
+#                          column; it takes the place of Plasma's own while it is in a panel, where you put it (left out
+#                          where Plasma is older than 6.8), in your home folder;
 #                          fsevents = ng-fsevents, a system service that runs as root and is installed outside the
 #                          home folder, under /usr/local and /etc: opt-in;
 #                          effects = Better Blur DX, a third-party project: see --licence;
@@ -77,7 +81,7 @@ JOBS="${JOBS:-$(( ($(nproc 2>/dev/null || echo 4) + 1) / 2 ))}"
 DEV=0 # (--dev: the developer options are in the list)
 
 # The parts, by the names --only takes. A new one goes here and, at the same place, in NAMES, NOTES and PICK below
-KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu effects transcribe qt)
+KEYS=(dolphin breeze icons dialog recent fsevents kwin settings monitor menu notify effects transcribe qt)
 # The developer options among them: at the end, never ticked by default nor by "all", and in the list only with --dev or
 # when they are installed. By name (--only, --uninstall --only) they are parts like the others
 is_dev() { [ "$1" = qt ]; }
@@ -126,6 +130,8 @@ NOTICES
   System Monitor NG             GPL-2.0-or-later, Copyright (c) 2026 Morzilla; it reads the figures with KDE's
                                 library libksysguard
   Menu NG                       GPL-2.0-or-later, Copyright (c) 2026 Morzilla
+  Notify NG                     GPL-2.0-or-later, with files under other licences of KDE's: parts of it come from Plasma's
+                                notifications applet, Copyright (c) the KDE community
   Qt (developer option "qt")    LGPL-3.0-only or GPL-2.0-only or GPL-3.0-only, Copyright (c) The Qt Company Ltd. and
                                 others: your distribution's sources (Qt's own release where they cannot be had),
                                 built on this computer with the two patches in ng/qt; not affiliated with The Qt Company
@@ -340,6 +346,18 @@ history_service() { # restart (after an update, where it runs) | remove
     fi
     return 0
 }
+# Notify NG's service (ng-notifyd, which the session bus starts when the bell calls it): ended when it is taken away, only
+# the one that runs from our prefix
+notify_service_stop() {
+    local pid program home
+    home=$(readlink -f "$HOME")
+    for pid in $(pgrep -u "$(id -u)" -x ng-notifyd 2>/dev/null); do
+        program=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+        # (".old": started before an update, whose files are gone)
+        case "$program" in "$HOME/.local/notify-ng/"*|"$home/.local/notify-ng/"*|"$HOME/.local/notify-ng.old/"*|"$home/.local/notify-ng.old/"*) kill "$pid" 2>/dev/null || true ;; esac
+    done
+    return 0
+}
 gone() { [ -z "$ONLY" ] && return 0; case ",$ONLY," in *",$1,"*) return 0 ;; esac; return 1; }
 uninstall() {
     if [ -z "$ONLY" ]; then say "Uninstalling the NG desktop"; else say "Uninstalling: $ONLY"; fi
@@ -434,6 +452,17 @@ uninstall() {
             warn "it is still in your panel: before you log out, right click on it > Show Alternatives > Application Launcher"
         fi
     fi
+    if gone notify && { [ -d "$HOME/.local/notify-ng" ] || [ -e "$HOME/.config/plasma-workspace/env/notify-ng.sh" ]; }; then
+        notify_service_stop
+        rm -rf "$HOME/.local/notify-ng" "$HOME/.config/plasma-workspace/env/notify-ng.sh"
+        # (the service's file only when it is ours: one that starts a copy installed elsewhere stays)
+        grep -qsF ".local/notify-ng/bin/ng-notifyd" "$share/dbus-1/services/org.ng.Notify1.service" && rm -f "$share/dbus-1/services/org.ng.Notify1.service"
+        ok "Notify NG removed (Plasma's own notifications are back from the next login)"
+        [ ! -d "${XDG_STATE_HOME:-$HOME/.local/state}/ng-notify" ] || ok "its history of the notifications stays in ${XDG_STATE_HOME:-$HOME/.local/state}/ng-notify"
+        if grep -qsx 'plugin=org.morzilla.ngnotify' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then
+            warn "its bell is still in your panel: before you log out, right click on the panel > Show Panel Configuration, and remove it there"
+        fi
+    fi
     if gone qt && [ -x "$HOME/.local/qt-ng/qt-ng" ]; then
         if SRC="$SRC/qt-ng" "$HOME/.local/qt-ng/qt-ng" remove >/dev/null; then ok "corrected Qt removed (the distribution's was never touched)"
         else warn "the corrected Qt could not be removed; by hand: $HOME/.local/qt-ng/qt-ng remove"; fi
@@ -477,7 +506,7 @@ uninstall() {
         ok "transcription removed (whisper.cpp and its speech model)"
     fi
     if [ -z "$ONLY" ]; then
-        rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/settings-ng" "$SRC/system-monitor-ng" "$SRC/menu-ng" "$SRC/logs"
+        rm -rf "$SRC/breeze-ng" "$SRC/dolphin-ng" "$SRC/neoline-icons" "$SRC/dialog-ng" "$SRC/dialog-ng-src" "$SRC/ng-recent" "$SRC/settings-ng" "$SRC/system-monitor-ng" "$SRC/menu-ng" "$SRC/notify-ng" "$SRC/logs"
         [ "${keep_fsevents:-0}" = 1 ] || rm -rf "$SRC/ng-fsevents"
         rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/ng-installer"
         ok "sources and logs removed"
@@ -490,6 +519,7 @@ uninstall() {
         gone settings && rm -rf "$SRC/settings-ng"
         gone monitor && rm -rf "$SRC/system-monitor-ng"
         gone menu && rm -rf "$SRC/menu-ng"
+        gone notify && rm -rf "$SRC/notify-ng"
         gone fsevents && [ "${keep_fsevents:-0}" != 1 ] && rm -rf "$SRC/ng-fsevents"
         gone breeze && rm -rf "$SRC/breeze-ng"
         gone recent && [ -e /usr/local/libexec/ng-fseventsd ] && ! gone fsevents && warn "the file change service is still installed and has no use without Recent Files: --uninstall --only fsevents removes it"
@@ -521,7 +551,7 @@ if [ "$UNINSTALL" = 1 ]; then
             exit 1
         fi
         if [ -n "$ONLY" ]; then printf '%sRemove these parts of the NG desktop: %s? [y/N]%s ' "$B" "$ONLY" "$R"
-        else printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, the corrected Qt and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"; fi
+        else printf '%sRemove Dolphin NG, Breeze NG, the NeoLine icons, Dialog NG, Recent Files, KWin NG, Settings NG, System Monitor NG, Menu NG, Notify NG, the corrected Qt and their sources, and go back to Breeze? [y/N]%s ' "$B" "$R"; fi
         read -r -u 4 answer || answer=""
         exec 4<&-
         case "$answer" in y|Y|yes|s|S|si|sì) ;; *) echo "Nothing removed."; exit 0 ;; esac
@@ -531,7 +561,7 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 # ---- the parts (in the order of KEYS, at the top)
-NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "KWin NG" "Settings NG" "System Monitor NG" "Menu NG" "Blur" "Transcription" "Corrected Qt [dev]")
+NAMES=("Dolphin NG" "Breeze NG" "NeoLine icons" "Dialog NG" "Recent Files" "  in real time" "KWin NG" "Settings NG" "System Monitor NG" "Menu NG" "Notify NG" "Blur" "Transcription" "Corrected Qt [dev]")
 NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "widget style and window decoration: Soft, Glass and Aurora Glass" "outline icon themes: NeoLine (colour, white, yellow) and Aurora (Filo, Vetro, Gemma)"
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
@@ -540,10 +570,11 @@ NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "w
        "System Settings reorganised: nine categories, a home page and redrawn pages (Plasma 6.8 or later)"
        "what is using the computer, app by app; close it or slow it down (not the system's own processes)"
        "an application menu for the panel: pinned programs, last files, plain groups, one search (KDE Frameworks 6.33 or later)"
+       "a bell for the panel: the notifications, the jobs and their history in a column at the side (Plasma 6.8 or later)"
        "Better Blur DX, the blur behind the glass: a THIRD-PARTY project, installed system-wide (sudo)"
        "speech to text for Dolphin NG, offline (whisper.cpp): a 550 MB model download"
        "not needed for the normal look: for developers, and for trying the rare cases; a quarter of an hour or more, 3 GB")
-PICK=(1 1 1 1 1 0 1 1 1 1 0 0 0) # the system service, the third-party effects, the transcription (a large download) and the developer options are opt-in
+PICK=(1 1 1 1 1 0 1 1 1 1 1 0 0 0) # the system service, the third-party effects, the transcription (a large download) and the developer options are opt-in
 SHOWN=() # the places in KEYS of the parts that are in the list
 for i in "${!KEYS[@]}"; do if ! is_dev "${KEYS[$i]}" || [ "$DEV" = 1 ] || qt_installed; then SHOWN+=("$i"); fi; done
 if qt_installed; then
@@ -601,6 +632,7 @@ FSE_NO=$(fsevents_cannot)
 [ -z "$FSE_NO" ] || CANNOT[fsevents]=$(fsevents_why "$FSE_NO")
 CANNOT[settings]=$(too_old_for 6.8 6.11 6.30)
 CANNOT[menu]=$(too_old_for 6.0 6.8 6.33)
+CANNOT[notify]=$(too_old_for 6.8 6.10 6.30) # (Plasma's library of the notifications as it is in 6.8)
 # (the corrections are made for these versions; what else can stand in the way is told by "qt-ng can", when it is there)
 if [ -e /run/ostree-booted ]; then CANNOT[qt]="this is an image-based system, where the tools to build Qt cannot simply be installed"
 elif [ -z "$HAVE_QT" ] || older "$HAVE_QT" 6.10 || ! older "$HAVE_QT" 6.13; then CANNOT[qt]="the corrections are made for Qt 6.10 to 6.12, this system has ${HAVE_QT:-none}"; fi
@@ -880,8 +912,8 @@ if older "$HAVE_QT" "$NEED_QT" || older "$HAVE_KF" "$NEED_KF"; then
     say "This system is too old for the parts that are built"
     printf '  It has Qt %s and KDE Frameworks %s; they need Qt %s and KDE Frameworks %s or later\n' "${HAVE_QT:-?}" "${HAVE_KF:-?}" "$NEED_QT" "$NEED_KF"
     printf '  (%s).\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-this distribution}")"
-    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service, KWin NG, Settings NG, System Monitor NG\n'
-    printf '  Menu NG, the blur and the developer options are left out:\n'
+    printf '  Dolphin NG, Breeze NG, Dialog NG, Recent Files with its service, KWin NG, Settings NG, System Monitor NG,\n'
+    printf '  Menu NG, Notify NG, the blur and the developer options are left out:\n'
     printf '  nothing of them is downloaded or built.\n'
     printf '  They should work on Kubuntu 26.04, Fedora 44 and later, and rolling distributions with a current Plasma.\n'
     # (everything but the icons, which are not built. Recent Files is shown by Dolphin NG and Dialog NG: without them it
@@ -904,7 +936,7 @@ if [ "$DEPS" = 1 ] && only_icons; then
     command -v git >/dev/null && command -v python3 >/dev/null || die "the icons need git and python3: install them with your package manager and run this again."
 fi
 
-# What Settings NG and System Monitor NG are built with, as their CMakeLists.txt ask for it (Settings NG's list is that of
+# What Settings NG, System Monitor NG, Menu NG and Notify NG are built with, as their CMakeLists.txt ask for it (Settings NG's list is that of
 # its redrawn pages too, which are coming one after the other): CMake packages, and pkg-config's modules. Checked before
 # building; dnf and zypper install them by these names, "cmake(...)" and "pkgconfig(...)", apt and pacman by the packages'
 SETTINGS_NEEDS=(Qt6QuickWidgets Qt6Quick Qt6Qml KF6Auth KF6Crash KF6ItemViews KF6ItemModels KF6KCMUtils KF6I18n KF6KIO KF6Service KF6IconThemes
@@ -914,7 +946,10 @@ SETTINGS_NEEDS=(Qt6QuickWidgets Qt6Quick Qt6Qml KF6Auth KF6Crash KF6ItemViews KF
 MONITOR_NEEDS=(Qt6Quick Qt6QuickControls2 Qt6Qml Qt6Widgets Qt6Network KF6Config KF6CoreAddons KF6DBusAddons KF6I18n KF6Kirigami KF6Service
     KF6WindowSystem KSysGuard KWayland module:libudev)
 MENU_NEEDS=(Qt6Quick Qt6Qml Qt6Widgets KF6Config KF6CoreAddons KF6GuiAddons KF6IconThemes KF6KIO KF6Notifications KF6Runner KF6Service KF6Svg
-    Plasma PlasmaQuick PlasmaActivities PlasmaActivitiesStats LibKWorkspace)
+    KF6WindowSystem Plasma PlasmaQuick PlasmaActivities PlasmaActivitiesStats LibKWorkspace)
+NOTIFY_NEEDS=(Qt6Quick Qt6Qml Qt6Sql Qt6Widgets Qt6WaylandClient Qt6WaylandScannerTools KF6Auth KF6Config KF6CoreAddons KF6GlobalAccel KF6GuiAddons
+    KF6I18n KF6JobWidgets KF6KIO KF6Notifications KF6Service KF6Svg KF6WindowSystem Plasma PlasmaQuick LayerShellQt LibNotificationManager
+    PlasmaWaylandProtocols module:wayland-client)
 capabilities() { # CMake packages and "module:name" of pkg-config: as rpm capabilities, into the array CAPS
     local name
     CAPS=('cmake(Qt6GuiPrivate)') # (Qt's private headers, not asked for by either: with them a window opens where it was left)
@@ -1004,6 +1039,12 @@ if [ "$DEPS" = 1 ]; then
             # (optional: with it a program can be uninstalled from its menu)
             safe_pkgs dnf install 'cmake(AppStreamQt)' || true
         fi
+        if want notify; then
+            capabilities "${NOTIFY_NEEDS[@]}"
+            safe_pkgs dnf install "${CAPS[@]}" || { warn "notify: Notify NG's development files were not installed"; DEPS_MISSING=1; }
+            # (Qt's SQLite driver, for the captures in the clipboard's history, is in Qt's own package here)
+            run_time "Notify NG" dnf qt6-qt5compat plasma-pa kf6-kdeclarative kf6-kcmutils kf6-kirigami plasma-workspace
+        fi
         # (what the distribution builds Qt Gui and the Wayland client with, less the databases and the rest of Qt)
         want qt && { safe_pkgs dnf install cmake ninja-build gcc-c++ patch perl rpm-build 'dnf-command(download)' procps-ng binutils xz qt6-qtbase-private-devel \
             vulkan-headers vulkan-loader-devel libxkbcommon-devel libxkbcommon-x11-devel xcb-util-devel xcb-util-cursor-devel xcb-util-image-devel \
@@ -1066,9 +1107,18 @@ if [ "$DEPS" = 1 ]; then
         fi
         if want menu; then
             safe_pkgs apt-get install qt6-base-dev qt6-declarative-dev libkf6config-dev libkf6coreaddons-dev libkf6guiaddons-dev libkf6iconthemes-dev \
-                libkf6kio-dev libkf6notifications-dev libkf6runner-dev libkf6service-dev libkf6svg-dev libplasma-dev libplasmaactivities-dev \
+                libkf6kio-dev libkf6notifications-dev libkf6runner-dev libkf6service-dev libkf6svg-dev libkf6windowsystem-dev libplasma-dev libplasmaactivities-dev \
                 libplasmaactivitiesstats-dev plasma-workspace-dev || { warn "menu: Menu NG's development files were not installed"; DEPS_MISSING=1; }
             safe_pkgs apt-get install libappstreamqt-dev || true
+        fi
+        if want notify; then
+            safe_pkgs apt-get install pkgconf qt6-base-dev qt6-declarative-dev qt6-wayland-dev libkf6auth-dev libkf6config-dev libkf6coreaddons-dev \
+                libkf6globalaccel-dev libkf6guiaddons-dev libkf6i18n-dev libkf6jobwidgets-dev libkf6kio-dev libkf6notifications-dev libkf6service-dev \
+                libkf6svg-dev libkf6windowsystem-dev libplasma-dev liblayershellqtinterface-dev plasma-workspace-dev plasma-wayland-protocols libwayland-dev \
+                || { warn "notify: Notify NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "Notify NG" apt-get libqt6sql6-sqlite qml6-module-qt5compat-graphicaleffects qml6-module-qtquick-effects qml6-module-qtquick-shapes plasma-pa \
+                qml6-module-org-kde-kquickcontrolsaddons qml6-module-org-kde-coreaddons qml6-module-org-kde-config qml6-module-org-kde-kcmutils \
+                qml6-module-org-kde-kirigami plasma-workspace
         fi
         want qt && { safe_pkgs apt-get install ca-certificates curl cmake ninja-build g++ patch perl dpkg-dev pkgconf procps xz-utils qt6-base-private-dev \
             qt6-wayland-dev qt6-wayland-private-dev libvulkan-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-cursor-dev libxcb-glx0-dev \
@@ -1142,8 +1192,13 @@ if [ "$DEPS" = 1 ]; then
                 || { warn "monitor: System Monitor NG's packages were not installed"; DEPS_MISSING=1; }
             run_time "System Monitor NG" pacman qqc2-desktop-style ksystemstats
         fi
-        want menu && { pac_safe qt6-base qt6-declarative kconfig kcoreaddons kguiaddons kiconthemes kio knotifications krunner kservice ksvg libplasma \
+        want menu && { pac_safe qt6-base qt6-declarative kconfig kcoreaddons kguiaddons kiconthemes kio knotifications krunner kservice ksvg kwindowsystem libplasma \
             plasma-activities plasma-activities-stats plasma-workspace appstream-qt || { warn "menu: Menu NG's packages were not installed"; DEPS_MISSING=1; }; }
+        if want notify; then
+            pac_safe qt6-base qt6-declarative kauth kconfig kcoreaddons kglobalaccel kguiaddons ki18n kjobwidgets kio knotifications kservice ksvg kwindowsystem \
+                libplasma layer-shell-qt plasma-workspace plasma-wayland-protocols wayland || { warn "notify: Notify NG's packages were not installed"; DEPS_MISSING=1; }
+            run_time "Notify NG" pacman qt6-5compat plasma-pa kdeclarative kcmutils kirigami
+        fi
         want qt && { pac_safe base-devel cmake ninja git curl procps-ng qt6-base vulkan-headers libxkbcommon-x11 xcb-util-cursor xcb-util-image xcb-util-keysyms \
             xcb-util-renderutil xcb-util-wm mtdev wayland mesa libglvnd at-spi2-core renderdoc || { warn "qt: what Qt is built with was not installed"; DEPS_MISSING=1; }; }
         want kwin && { pac_safe kwin kdecoration libepoxy libdrm wayland vulkan-headers qt6-declarative kconfig kcoreaddons kservice kwindowsystem || true; }
@@ -1241,6 +1296,11 @@ if [ "$DEPS" = 1 ]; then
             zyp_safe "${CAPS[@]}" || { warn "menu: Menu NG's development files were not installed"; DEPS_MISSING=1; }
             zyp_safe 'cmake(AppStreamQt)' || true
         fi
+        if want notify; then
+            capabilities "${NOTIFY_NEEDS[@]}"
+            zyp_safe "${CAPS[@]}" || { warn "notify: Notify NG's development files were not installed"; DEPS_MISSING=1; }
+            run_time "Notify NG" zypper qt6-sql-sqlite qt6-qt5compat-imports plasma6-pa kf6-kdeclarative-imports kf6-kcmutils-imports kf6-kirigami-imports plasma6-workspace
+        fi
         want qt && { zyp_safe cmake ninja gcc-c++ patch perl rpm-build procps binutils xz curl qt6-gui-private-devel qt6-waylandclient-private-devel \
             'cmake(VulkanHeaders)' 'pkgconfig(vulkan)' 'pkgconfig(xkbcommon)' 'pkgconfig(xkbcommon-x11)' 'pkgconfig(xcb-util)' 'pkgconfig(xcb-cursor)' \
             'pkgconfig(xcb-image)' 'pkgconfig(xcb-keysyms)' 'pkgconfig(xcb-renderutil)' 'pkgconfig(xcb-icccm)' 'pkgconfig(x11)' 'pkgconfig(x11-xcb)' \
@@ -1321,7 +1381,7 @@ rm -f "$LOGS/issues.txt"   # one "title<TAB>link" line per part that fails: the 
 # opened, and opening it gives that text to GitHub (as part of the address) before the form is submitted.
 issue_url() { # title log
     local repo=breeze-ng
-    case "$1" in "Dolphin NG"*|"Transcription"*) repo=dolphin-ng ;; "NeoLine"*) repo=neoline-icons ;; "Dialog NG"*) repo=dialog-ng ;; "Settings NG"*) repo=settings-ng ;; "System Monitor NG"*) repo=system-monitor-ng ;; "Menu NG"*) repo=menu-ng ;; esac
+    case "$1" in "Dolphin NG"*|"Transcription"*) repo=dolphin-ng ;; "NeoLine"*) repo=neoline-icons ;; "Dialog NG"*) repo=dialog-ng ;; "Settings NG"*) repo=settings-ng ;; "System Monitor NG"*) repo=system-monitor-ng ;; "Menu NG"*) repo=menu-ng ;; "Notify NG"*) repo=notify-ng ;; esac
     command -v python3 >/dev/null || { echo "https://github.com/Morzilla/$repo/issues/new"; return; }
     local distro plasma kf qt
     distro=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")
@@ -1403,7 +1463,7 @@ ready() { # title, log name, CMake package names: true when they are all there; 
             echo
             echo "This is an image-based system (rpm-ostree): the installer cannot add development files to it, so it cannot"
             # (named apart: a package that is not in the repository would stop the whole command below)
-            if [ "$title" = "System Monitor NG" ] || [ "$title" = "Menu NG" ]; then
+            if [ "$title" = "System Monitor NG" ] || [ "$title" = "Menu NG" ] || [ "$title" = "Notify NG" ]; then
                 echo "build this part, and there is no package of it yet. The others have one: add the COPR repository, layer"
                 echo "them, and restart:"
             else
@@ -1670,6 +1730,56 @@ if want menu; then
         echo "NG-RELOGIN"
         DONE+=("Menu NG      from the next login: right click on the application menu in the panel > Show Alternatives > Menu NG")
         DONE+=("             (KDE's own menu stays installed, and comes back the same way)")
+    fi
+fi
+
+# Notify NG (github.com/Morzilla/notify-ng): a bell for the panel that opens the notifications, the jobs and their history
+# in a column, and the service that keeps the history, in a prefix of their own in the home folder. It is not put in the
+# panel: that is the user's own. Until the bell is there Plasma's notifications are as they were; while it is there it
+# stops Plasma's own in the tray by itself, and writes nothing of it.
+# It uses Plasma's library of the notifications, which changes with Plasma's versions: the session is told of the widget
+# only while the library is the one it was built for. After an update of Plasma its own notifications are back until this
+# part is built again.
+build_notify() {
+    fetch notify-ng main || return 1
+    local prefix="$HOME/.local/notify-ng" build="$SRC/notify-ng/build" plugin plugins version services="$HOME/.local/share/dbus-1/services"
+    version=$(lib_version libnotificationmanager)
+    [ -n "$version" ] || { echo "Plasma's library of the notifications (libnotificationmanager) was not found"; return 1; }
+    cmake -S "$SRC/notify-ng" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DKDE_INSTALL_USE_QT_SYS_PATHS=OFF \
+        -DBUILD_TESTING=OFF || return 1
+    cmake --build "$build" -j"$JOBS" || return 1
+    install_beside "$build" "$prefix" || return 1
+    plugin=$(find "$prefix.new" -path '*/plasma/applets/org.morzilla.ngnotify.so' | head -n1)
+    [ -n "$plugin" ] || { echo "the widget (org.morzilla.ngnotify.so) was not installed"; rm -rf "$prefix.new"; return 1; }
+    [ -x "$prefix.new/bin/ng-notifyd" ] || { echo "the service of the history (ng-notifyd) was not installed"; rm -rf "$prefix.new"; return 1; }
+    plugins="${plugin%/plasma/applets/org.morzilla.ngnotify.so}"
+    plugins="$prefix${plugins#"$prefix.new"}"
+    swap_in "$prefix" || return 1
+    mkdir -p "$HOME/.config/plasma-workspace/env" "$services" || return 1
+    # (the session bus looks for services in ~/.local/share, not in the prefix. One that runs from the version before stays
+    # with the bell that called it, until the logout)
+    printf '[D-BUS Service]\nName=org.ng.Notify1\nExec=%s\n' "$(shell_word "$prefix/bin/ng-notifyd")" > "$services/org.ng.Notify1.service" \
+        || { echo "the service of the history could not be registered ($services/org.ng.Notify1.service)"; return 1; }
+    {
+        echo "# Notify NG (the NG desktop's installer): Plasma finds the widget here, as long as its library of the notifications is"
+        echo "# the one the widget was built for"
+        echo 'for ng_lib in /usr/lib64/libnotificationmanager.so.[0-9] /usr/lib/libnotificationmanager.so.[0-9] /usr/lib/*/libnotificationmanager.so.[0-9]; do'
+        printf '    if [ "$(basename "$(readlink -f "$ng_lib")")" = "libnotificationmanager.so.%s" ]; then\n' "$version"
+        printf '        export QT_PLUGIN_PATH=%s"${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"\n' "$(shell_word "$plugins")"
+        echo '        break'
+        echo '    fi'
+        echo 'done'
+        echo 'unset ng_lib'
+    } > "$HOME/.config/plasma-workspace/env/notify-ng.sh" || { echo "the session could not be told where the widget is"; return 1; }
+}
+if want notify; then
+    say "Notify NG"
+    if ready "Notify NG" notify-ng "${NOTIFY_NEEDS[@]}" && part "Notify NG" notify-ng build_notify; then
+        ok "Notify NG installed"
+        echo "NG-RELOGIN"
+        DONE+=("Notify NG    from the next login: right click on the panel > Add or Manage Widgets > Notify NG, and drag it to the panel")
+        DONE+=("             (while its bell is there it takes the place of Plasma's notifications; taken away, they are back)")
+        DONE+=("             built for Plasma $(lib_version libPlasma): after an update of Plasma run the installer again with --only notify")
     fi
 fi
 
