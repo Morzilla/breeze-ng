@@ -574,7 +574,15 @@ TTY=""
 if [ "$YES" = 0 ] && { exec 3</dev/tty; } 2>/dev/null; then TTY=1; fi
 
 lib_version() { # library base name -> its version, from the installed library's file name
-    basename "$(readlink -f /usr/lib*/"$1".so.[0-9] /usr/lib/*/"$1".so.[0-9] 2>/dev/null | head -n1)" 2>/dev/null | sed -n 's/.*\.so\.//p'
+    # (one path at a time: Ubuntu 26.04's readlink, of the Rust coreutils, prints nothing at all when the first of them is
+    # not there, and every version was unknown)
+    local file
+    for file in /usr/lib*/"$1".so.[0-9] /usr/lib/*/"$1".so.[0-9]; do
+        [ -e "$file" ] || continue
+        basename "$(readlink -f "$file")" | sed -n 's/.*\.so\.//p'
+        return 0
+    done
+    return 0
 }
 older() { [ -n "$1" ] && [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
 HAVE_QT=$(lib_version libQt6Core); HAVE_KF=$(lib_version libKF6CoreAddons); HAVE_PLASMA=$(lib_version libPlasma)
@@ -1318,7 +1326,7 @@ issue_url() { # title log
     local distro plasma kf qt
     distro=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")
     plasma=$(plasmashell --version 2>/dev/null | awk '{print $2}')
-    kf=$(basename "$(readlink -f /usr/lib*/libKF6CoreAddons.so.6 /usr/lib/*/libKF6CoreAddons.so.6 2>/dev/null | head -1)" 2>/dev/null | sed -n 's/.*\.so\.//p')
+    kf=$(lib_version libKF6CoreAddons)
     qt=$(qtpaths6 --qt-version 2>/dev/null || qtpaths --qt-version 2>/dev/null)
     TITLE="$1" LOGFILE="$2" REPO="$repo" DISTRO="$distro" PLASMA="${plasma:-?}" KF="${kf:-?}" QT="${qt:-?}" SESS="${XDG_SESSION_TYPE:-?}" python3 - <<'END'
 import os, urllib.parse
