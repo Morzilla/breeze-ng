@@ -24,7 +24,7 @@
 #                          (kwin = KWin NG, three effects of KWin's: NG Launch, the pre-screen of a starting program
 #                          in place of the icon that bounces by the pointer, NG Title Tone, the title bar
 #                          that continues the window, and NG Edge Light, the light round the window in front:
-#                          Wayland sessions only, in your home folder; "launch", the
+#                          Wayland sessions only, left out where Plasma is older than 6.8, in your home folder; "launch", the
 #                          part's name until 2026-12, is still understood;
 #                          recent = ng-recent, in your home folder; settings = Settings NG, a program of its own
 #                          beside System Settings (left out where Plasma is older than 6.8), in your home folder;
@@ -631,6 +631,7 @@ too_old_for() { # the lowest Plasma, Qt and KDE Frameworks a part needs: what is
 declare -A CANNOT=()
 FSE_NO=$(fsevents_cannot)
 [ -z "$FSE_NO" ] || CANNOT[fsevents]=$(fsevents_why "$FSE_NO")
+CANNOT[kwin]=$(too_old_for 6.8 6.10 6.23) # (KWin's own library changes with every version: these are made for the one of 6.8)
 CANNOT[settings]=$(too_old_for 6.8 6.11 6.30)
 CANNOT[menu]=$(too_old_for 6.0 6.8 6.33)
 CANNOT[notify]=$(too_old_for 6.8 6.10 6.30) # (Plasma's library of the notifications as it is in 6.8)

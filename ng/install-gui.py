@@ -610,6 +610,7 @@ def not_here():
                 for part in parts:
                     no.setdefault(part, t("too_old") % ("%s %d.%d" % ((name,) + version), have))
 
+    needs(("kwin",), ("Plasma", plasma, (6, 8)))
     needs(("settings",), ("Plasma", plasma, (6, 8)), ("Qt", qt, (6, 11)), ("KDE Frameworks", frameworks, (6, 30)))
     needs(("menu",), ("KDE Frameworks", frameworks, (6, 33)))
     needs(("notify",), ("Plasma", plasma, (6, 8)), ("Qt", qt, (6, 10)), ("KDE Frameworks", frameworks, (6, 30)))
