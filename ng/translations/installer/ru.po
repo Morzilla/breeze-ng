@@ -162,8 +162,8 @@ msgstr "KWin NG"
 
 #: ng/install-gui.py
 msgctxt "kwin_d"
-msgid "Two effects: a starting program shows its window's shape at once, title bars continue the window"
-msgstr "Два эффекта: запускаемая программа сразу показывает форму своего окна, а заголовки продолжают окно"
+msgid "Three effects: a starting program shows its window's shape at once, title bars continue the window, a light runs round the window in front"
+msgstr "Три эффекта: запускаемая программа сразу показывает форму своего окна, заголовки продолжают окно, а вокруг активного окна идёт свет"
 
 #: ng/install-gui.py
 msgctxt "kwin_no"

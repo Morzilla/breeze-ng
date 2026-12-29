@@ -158,7 +158,7 @@ msgstr ""
 
 #: ng/install-gui.py
 msgctxt "kwin_d"
-msgid "Two effects: a starting program shows its window's shape at once, title bars continue the window"
+msgid "Three effects: a starting program shows its window's shape at once, title bars continue the window, a light runs round the window in front"
 msgstr ""
 
 #: ng/install-gui.py

@@ -13,7 +13,7 @@ sudo dnf copr enable morzilla/desktop-ng
 sudo dnf install breeze-ng
 ```
 
-Log out and in again afterwards. The same repository has the rest of the NG desktop: `breeze-ng`, `dolphin-ng`, `dialog-ng`, `neoline-icons` ([project page](https://copr.fedorainfracloud.org/coprs/morzilla/desktop-ng/)).
+Log out and in again afterwards. The same repository has the rest of the NG desktop: `dolphin-ng`, `kwin-ng`, `settings-ng`, `dialog-ng`, `ng-recent`, `ng-fsevents` and `neoline-icons` ([project page](https://copr.fedorainfracloud.org/coprs/morzilla/desktop-ng/)).
 
 **Kubuntu 26.04: there are packages in a PPA too**:
 
@@ -120,7 +120,7 @@ Plasma style together. Each colour scheme has the same name as the themes that u
 - NeoLine Accent Light and Accent Dark – the same outlines in one colour, the accent: deeper for light looks, lighter for dark ones, the system tray included; they take the new colour when an accent is applied in Breeze NG's settings
 - [Aurora icons](https://github.com/Morzilla/neoline-icons#aurora-icons-new) – five new icon themes drawn for the Aurora look (Filo, Vetro, Gemma, Pieno, Velo), in the NeoLine repository and in the installer; not in the packages yet
 - [Dialog NG](https://github.com/Morzilla/dialog-ng) – the Open/Save window of every KDE app in Dolphin NG's look: drawn rows, a quick preview on hover, filters with their counts, the glass sidebar
-- [KWin NG](https://github.com/Morzilla/kwin-ng) – two effects of KWin's (Wayland): *NG Launch*, the pre-screen of a starting program in place of the icon that bounces by the pointer, and *NG Title Tone*, which lets Breeze NG's title bar continue the window; see [below](#kwin-ng-the-pre-screen-and-the-title-tone)
+- [KWin NG](https://github.com/Morzilla/kwin-ng) – three effects of KWin's (Wayland): *NG Launch*, the pre-screen of a starting program in place of the icon that bounces by the pointer, *NG Title Tone*, which lets Breeze NG's title bar continue the window, and *NG Edge Light*, the light round the window in front; see [below](#kwin-ng-the-pre-screen-and-the-title-tone)
 - Breeze NG on the KDE Store: https://store.kde.org/p/2381557/
 
 ### KWin NG: the pre-screen and the title tone
@@ -135,6 +135,7 @@ It is now an effect inside the compositor, and lives with NG Title Tone in a rep
   Aurora window.
 - **NG Title Tone**: Breeze NG's title bar takes the colour of the top of the program under it (the settings name
   Slack, VS Code and Elisa as examples), so that the bar continues the window.
+- **NG Edge Light**: with the look Aurora a soft light runs round the edge of the window in front.
 
 What they do is set in Breeze NG's settings: the pages [*Program start* and *Windows*](#settings), and a switch for
 each on *Desktop*. The installer's part **KWin NG** builds them ([below](#the-graphical-installer)).
@@ -270,7 +271,7 @@ asked. With nothing ticked there is no going on.
 | **NeoLine icons** | Icon themes: NeoLine in three variants, and the five Aurora themes (Filo, Vetro, Gemma, Pieno, Velo) ([repository](https://github.com/Morzilla/neoline-icons)) | `~/.local/share/icons` | yes |
 | **Dialog NG** | The Open/Save window of every KDE application ([repository](https://github.com/Morzilla/dialog-ng)); builds one KIO library | `~/.local/dialog-ng` | yes |
 | **Recent Files** | What happened to your files, and with which application, shown by Dolphin NG and Dialog NG ([repository](https://github.com/Morzilla/ng-recent)) | `~/.local/ng-recent` | yes |
-| **KWin NG** | Two effects of KWin's: NG Launch, a starting program shows the shape of its window at once, and NG Title Tone, title bars continue the window ([repository](https://github.com/Morzilla/kwin-ng)). Wayland sessions only: elsewhere the tile is off | `~/.local/kwin-ng`, and one file in `~/.config/plasma-workspace/env` | yes |
+| **KWin NG** | Three effects of KWin's: NG Launch, a starting program shows the shape of its window at once, NG Title Tone, title bars continue the window, and NG Edge Light, a light round the window in front ([repository](https://github.com/Morzilla/kwin-ng)). Wayland sessions only: elsewhere the tile is off | `~/.local/kwin-ng`, and one file in `~/.config/plasma-workspace/env` | yes |
 | **Settings NG** | System Settings reorganised: nine categories, a home page and redrawn pages ([repository](https://github.com/Morzilla/settings-ng)). Plasma 6.8 or later: elsewhere the tile is off | `~/.local/settings-ng`, beside System Settings | yes |
 | **System Monitor NG** | What is using the computer, app by app; close it or slow it down ([repository](https://github.com/Morzilla/system-monitor-ng)). Not the system's own processes: [why](#settings-ng-and-system-monitor-ng) | `~/.local/system-monitor-ng`, beside KDE's System Monitor | yes |
 | **Menu NG** | An application menu for the panel: pinned programs, last files, plain groups, one search ([repository](https://github.com/Morzilla/menu-ng)). KDE Frameworks 6.33 or later: elsewhere the tile is off | `~/.local/menu-ng`, beside KDE's application menu | yes |
@@ -323,8 +324,8 @@ what CMake looks for, as `cmake(…)` names, which need the ordinary repositorie
 
 **KWin NG** (the part was called `launch`, "Launch screen", and installed the first NG Launch: a program of the
 session with a script and an effect of KWin's in JavaScript) fetches [kwin-ng](https://github.com/Morzilla/kwin-ng),
-builds NG Launch and NG Title Tone against the KWin that is installed, puts them into `~/.local/kwin-ng` and switches
-both on. KWin finds them, from the next login, through a small script, `~/.config/plasma-workspace/env/kwin-ng.sh`,
+builds NG Launch, NG Title Tone and NG Edge Light against the KWin that is installed, puts them into `~/.local/kwin-ng`
+and switches them on. KWin finds them, from the next login, through a small script, `~/.config/plasma-workspace/env/kwin-ng.sh`,
 which leaves them out when KWin is no longer the version they were built for: after an update of Plasma, run the
 installer again with `--only kwin`. Installing it takes the first NG Launch away. Tried on Fedora 45 with KWin
 6.8.4: `--only kwin` builds, installs and enables both; the session had not been restarted with them when this was

@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Morzilla
 #
 # The NG desktop installer: Dolphin NG, the Breeze NG style and window decoration, the NeoLine icons,
-# the NG file dialog, Recent Files (what happened lately to your files), KWin NG (two effects of KWin's), Settings NG
+# the NG file dialog, Recent Files (what happened lately to your files), KWin NG (three effects of KWin's), Settings NG
 # (System Settings reorganised, Plasma 6.8 or later), System Monitor NG (what is using the computer), Menu NG (an
 # application menu), Notify NG (the notifications in a column, Plasma 6.8 or later), and optional: the system service that
 # tells Recent Files what programs change anywhere in the home, a third-party KWin effect, and speech to text on this
@@ -21,9 +21,10 @@
 #   --only LIST            parts to install, comma separated:
 #                          dolphin,breeze,icons,dialog,recent,fsevents,kwin,settings,monitor,menu,notify,effects,transcribe
 #                          and, for developers, qt
-#                          (kwin = KWin NG, two effects of KWin's: NG Launch, the pre-screen of a starting program
-#                          in place of the icon that bounces by the pointer, and NG Title Tone, the title bar
-#                          that continues the window: Wayland sessions only, in your home folder; "launch", the
+#                          (kwin = KWin NG, three effects of KWin's: NG Launch, the pre-screen of a starting program
+#                          in place of the icon that bounces by the pointer, NG Title Tone, the title bar
+#                          that continues the window, and NG Edge Light, the light round the window in front:
+#                          Wayland sessions only, in your home folder; "launch", the
 #                          part's name until 2026-12, is still understood;
 #                          recent = ng-recent, in your home folder; settings = Settings NG, a program of its own
 #                          beside System Settings (left out where Plasma is older than 6.8), in your home folder;
@@ -477,7 +478,7 @@ uninstall() {
         rm -rf "$HOME/.local/ng-launch" "$HOME/.local/kwin-ng" "$share/applications/ng-launch.desktop" "$HOME/.config/autostart/ng-launch.desktop" \
             "$share/kwin/scripts/nglaunch" "$share/kwin/effects/nglauncheffect" "$SRC/ng-launch-build" "$SRC/kwin-ng-build" "$SRC/kwin-ng"
         rm -f "$HOME/.config/plasma-workspace/env/kwin-ng.sh"
-        for k in nglaunchEnabled nglauncheffectEnabled ng_launchEnabled ng_titletoneEnabled; do
+        for k in nglaunchEnabled nglauncheffectEnabled ng_launchEnabled ng_titletoneEnabled ng_edgelightEnabled; do
             kwriteconfig6 --file kwinrc --group Plugins --key "$k" --delete 2>/dev/null || true
         done
         dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
@@ -566,7 +567,7 @@ NOTES=("the file manager: cards view, two-line list, glass sidebar, previews" "w
        "the file dialog of every KDE app, like Dolphin NG: rows, quick preview, filters, glass sidebar"
        "what happened lately to your files, and with which application; for Dolphin NG and Dialog NG"
        "a SYSTEM SERVICE (root, outside the home folder) that sees what changes anywhere in the home; needs Recent Files"
-       "two effects of KWin's (Wayland): a starting program shows its window's shape at once, and title bars continue the window"
+       "three effects of KWin's (Wayland): a starting program shows its window's shape at once, title bars continue the window, a light runs round the window in front"
        "System Settings reorganised: nine categories, a home page and redrawn pages (Plasma 6.8 or later)"
        "what is using the computer, app by app; close it or slow it down (not the system's own processes)"
        "an application menu for the panel: pinned programs, last files, plain groups, one search (KDE Frameworks 6.33 or later)"
@@ -1842,9 +1843,10 @@ elif qt_installed; then
     esac
 fi
 
-# KWin NG (github.com/Morzilla/kwin-ng): two effects of KWin's, plugins built against the installed KWin, in a prefix of
+# KWin NG (github.com/Morzilla/kwin-ng): three effects of KWin's, plugins built against the installed KWin, in a prefix of
 # their own in the home folder. NG Launch is the pre-screen of a starting program; NG Title Tone hands the colours of
-# a window's top to Breeze NG's title bar. KWin finds them through QT_PLUGIN_PATH, set for the session from the next
+# a window's top to Breeze NG's title bar; NG Edge Light is the light round the window in front (Aurora).
+# KWin finds them through QT_PLUGIN_PATH, set for the session from the next
 # login by a small script, which leaves them out when KWin is no longer the version they were built for (after an
 # update of Plasma: run the installer again). Their settings are in Breeze NG's settings ("Program start", "Windows",
 # "Desktop"). The first NG Launch, a session program with a script and an effect of KWin's in JavaScript, is taken
@@ -1873,6 +1875,7 @@ build_kwin() {
     } > "$HOME/.config/plasma-workspace/env/kwin-ng.sh" || return 1
     kwriteconfig6 --file kwinrc --group Plugins --key ng_launchEnabled true || return 1
     kwriteconfig6 --file kwinrc --group Plugins --key ng_titletoneEnabled true || return 1
+    # (NG Edge Light is on by its own default, and stays off for who switched it off)
     return 0
 }
 if want kwin; then
@@ -1881,7 +1884,8 @@ if want kwin; then
         ok "KWin NG installed"
         echo "NG-RELOGIN" # (the effects come with the next login: the graphical installer offers the logout)
         DONE+=("KWin NG      from the next login: a starting program shows the shape of its window at once (NG Launch),")
-        DONE+=("             and Breeze NG's title bars continue the window (NG Title Tone)")
+        DONE+=("             Breeze NG's title bars continue the window (NG Title Tone), and with Aurora a light runs round")
+        DONE+=("             the window in front (NG Edge Light)")
         DONE+=("             their options, and the bouncing icon instead, are in Breeze NG's settings")
         DONE+=("             built for KWin $(kwin_wayland --version 2>/dev/null | awk '{print $NF}'): after an update of Plasma run the installer again with --only kwin")
     fi
