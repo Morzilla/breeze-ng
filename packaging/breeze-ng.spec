@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      a150b1b7e54d2d8c5082c27b958a801e67e8277a
+%global commit      708863655109b50d471e97e1dc7150c5305d9a60
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612202214
+%global snapdate    202612291812
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -188,6 +188,13 @@ fi
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Tue Dec 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612291812git7088636-1
+- The Aurora look on Plasma's panel, popups and the pages of System Settings, also with the distribution's own Qt
+- Qt Quick applications: lighter pages, and the chosen row can be read after going from light to dark
+- Disabled controls and hints can be read in the dark schemes; date fields, menus and lists put right
+- Glass under Qt Quick views follows a change of look; no crash when a settings page closes or moves to another window
+- Setup window and installers: Settings NG, System Monitor NG, Menu NG and Notify NG
+
 * Sun Dec 20 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612202214gita150b1b-1
 - Joined menus: the button carries the menu's edge on its sides and top (Qt Quick and Plasma buttons)
 - Installer: paru and yay ask for the password through the graphical prompt
