@@ -281,10 +281,25 @@ bool Decoration::event(QEvent *event)
     if (event->type() == QEvent::DynamicPropertyChange && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "ngTopTone") {
         const QImage tone = property("ngTopTone").value<QImage>();
         if (tone != m_ngTopTone) {
-            m_ngFontFrom = fontColor();
-            m_ngToneFrom = m_ngTopTone;
+            // (While the window is resized the effect tells a row at each new size, a little different from the one before:
+            // shown at once. With a fade for each, begun anew before the last had ended, the bar was always one row
+            // behind and was painted all the time. A fade under way goes on, towards the new row.)
+            const bool atOnce = property("ngTopToneAtOnce").toBool() && !tone.isNull() && !m_ngTopTone.isNull();
+            const bool fading = ngToneFading();
+            if (!atOnce) {
+                m_ngFontFrom = fontColor();
+                m_ngToneFrom = m_ngTopTone;
+            }
             m_ngTopTone = tone;
             m_ngToneMean = tone.isNull() ? QColor() : tone.scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
+            if (atOnce) {
+                if (!fading) {
+                    m_ngToneShown = 1.0;
+                    m_ngToneFrom = QImage();
+                }
+                update();
+                return KDecoration3::Decoration::event(event);
+            }
             if (!m_ngToneAnimation) {
                 m_ngToneAnimation = new QVariantAnimation(this);
                 m_ngToneAnimation->setStartValue(0.0);
