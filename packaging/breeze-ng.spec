@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      65a9688252d3eda9fae7d9f95ae2f53d768f68e8
+%global commit      9ab6a882068e63ee3d1f217964629082a65680ea
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612301437
+%global snapdate    202612301834
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -190,6 +190,9 @@ fi
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612301834git9ab6a88-1
+- Discover, Elisa and the other programs that only look at the environment have Aurora's controls again; Flatpak applications still start
+
 * Wed Dec 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612301437git65a9688-1
 - Aurora no longer keeps Flatpak's Kirigami applications from starting (issue 37): its Qt Quick style is named in a file of the session, not in a variable
 
