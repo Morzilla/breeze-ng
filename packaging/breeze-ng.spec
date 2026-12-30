@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-%global commit      708863655109b50d471e97e1dc7150c5305d9a60
+%global commit      65a9688252d3eda9fae7d9f95ae2f53d768f68e8
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612291812
+%global snapdate    202612301437
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 # installed apart from the system, next to Fedora's own Breeze
 %global ngprefix    /opt/ng/breeze-ng
@@ -190,6 +190,9 @@ fi
 %{_qt6_plugindir}/org.kde.kdecoration3.kcm/kcm_breezengdecoration.so
 
 %changelog
+* Wed Dec 30 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612301437git65a9688-1
+- Aurora no longer keeps Flatpak's Kirigami applications from starting (issue 37): its Qt Quick style is named in a file of the session, not in a variable
+
 * Tue Dec 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.7.5^202612291812git7088636-1
 - The Aurora look on Plasma's panel, popups and the pages of System Settings, also with the distribution's own Qt
 - Qt Quick applications: lighter pages, and the chosen row can be read after going from light to dark
