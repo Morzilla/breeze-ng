@@ -112,7 +112,9 @@ cat > %{buildroot}%{_sysconfdir}/xdg/plasma-workspace/env/breeze-ng-kirigami.sh 
 export QT_PLUGIN_PATH="%{ngprefix}/%{_lib}/breeze-ng-kirigami${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 # Aurora's Qt Quick Controls style (the selects joined to their lists): only when Aurora is the look of the user
 export QML_IMPORT_PATH="%{ngprefix}/%{_lib}/breeze-ng-qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
-if [ -z "$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "${XDG_CONFIG_HOME:-$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
+# Chosen with a file in the session's runtime folder and not with QT_QUICK_CONTROLS_STYLE: a Flatpak application is
+# handed the variable too, has no such style inside, and did not start (issue 37); the file it cannot see is passed over
+if [ -z "$QT_QUICK_CONTROLS_STYLE$QT_QUICK_CONTROLS_CONF" ] && [ -n "$XDG_RUNTIME_DIR" ] && grep -qs "^Variant=Aurora" "${XDG_CONFIG_HOME:-$HOME/.config}/breezengrc" && printf '[Controls]\nStyle=org.kde.breezeng\n' > "$XDG_RUNTIME_DIR/breeze-ng-controls.conf"; then export QT_QUICK_CONTROLS_CONF="$XDG_RUNTIME_DIR/breeze-ng-controls.conf"; fi
 EOT
 # desktop-ng: the window where the look is chosen (the installer's own page, with what it needs), its notification
 install -Dm755 ng/setup/desktop-ng-setup %{buildroot}%{_bindir}/desktop-ng-setup

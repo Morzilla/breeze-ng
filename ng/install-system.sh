@@ -176,7 +176,9 @@ EOT
 export QT_PLUGIN_PATH="$kirigami\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
 # Aurora's Qt Quick Controls style (the selects joined to their lists): only when Aurora is the look
 export QML_IMPORT_PATH="$(dirname "$kirigami")/breeze-ng-qml\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
-if [ -z "\$QT_QUICK_CONTROLS_STYLE" ] && grep -qs "^Variant=Aurora" "\${XDG_CONFIG_HOME:-\$HOME/.config}/breezengrc"; then export QT_QUICK_CONTROLS_STYLE=org.kde.breezeng; fi
+# Chosen with a file in the session's runtime folder and not with QT_QUICK_CONTROLS_STYLE: a Flatpak application is
+# handed the variable too, has no such style inside, and did not start (issue 37); the file it cannot see is passed over
+if [ -z "\$QT_QUICK_CONTROLS_STYLE\$QT_QUICK_CONTROLS_CONF" ] && [ -n "\$XDG_RUNTIME_DIR" ] && grep -qs "^Variant=Aurora" "\${XDG_CONFIG_HOME:-\$HOME/.config}/breezengrc" && printf '[Controls]\nStyle=org.kde.breezeng\n' > "\$XDG_RUNTIME_DIR/breeze-ng-controls.conf"; then export QT_QUICK_CONTROLS_CONF="\$XDG_RUNTIME_DIR/breeze-ng-controls.conf"; fi
 EOT
     fi
     put "$TMP/ng-desktop.sh" "$ENVFILE"

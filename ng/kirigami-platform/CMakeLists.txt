@@ -28,7 +28,7 @@ target_link_libraries(KirigamiPlasmaStyle PRIVATE Qt6::Core Qt6::DBus Qt6::Gui Q
 install(TARGETS KirigamiPlasmaStyle DESTINATION ${CMAKE_INSTALL_LIBDIR}/breeze-ng-kirigami/kf6/kirigami/platform)
 
 # Breeze NG Aurora's Qt Quick Controls style (ng/qqc2-style): qqc2-desktop-style for everything but the select, whose
-# list it joins to it. Chosen for a session by QT_QUICK_CONTROLS_STYLE=org.kde.breezeng (the env script, only when
+# list it joins to it. Chosen for a session by a file that QT_QUICK_CONTROLS_CONF names (the env script, only when
 # Aurora is the look). Kirigami looks for a platform plugin of the style's name: the same plugin under that name too.
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../qqc2-style/org DESTINATION ${CMAKE_INSTALL_LIBDIR}/breeze-ng-qml)
 install(CODE "execute_process(COMMAND \${CMAKE_COMMAND} -E create_symlink org.kde.desktop.so \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_LIBDIR}/breeze-ng-kirigami/kf6/kirigami/platform/org.kde.breezeng.so\")")
