@@ -30,6 +30,9 @@
 #include <QLabel>
 #include <QRegularExpression>
 #include <QApplication>
+#include <QFile>
+#include <QFileInfo>
+#include <QLibraryInfo>
 #include <QWindow>
 #include <QElapsedTimer>
 #include <QMetaMethod>
@@ -47,6 +50,10 @@
 #include <QProxyStyle>
 #include <QFormLayout>
 #include <dlfcn.h>
+#ifdef Q_OS_LINUX
+#include <link.h>
+#endif
+#include <cstring>
 #include <QGridLayout>
 #include <QGraphicsItem>
 #include <QGraphicsProxyWidget>
@@ -384,6 +391,70 @@ private:
 };
 
 //______________________________________________________________
+// Breeze NG Aurora: the session names its Qt Quick style in a file (QT_QUICK_CONTROLS_CONF, see ng/breeze-ng env), which a
+// Flatpak application cannot see: with QT_QUICK_CONTROLS_STYLE it was told of a style it has not, and did not start
+// (issue 37). Some programs look at the variable alone, though, and take org.kde.desktop when it is empty: those that
+// start with kirigami-addons' KirigamiAppDefaults (Discover, Elisa...) and the few named below. For them it is set while
+// they start, and gone when their event loop runs. Never in the others: xdg-open starts a link's program before its loop
+// runs, kded6 the welcome window, and the variable would go with it. One that came from outside all the same ends here.
+static void controlsStyleVariable()
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    static const char variable[] = "QT_QUICK_CONTROLS_STYLE";
+    static const QByteArray aurora("org.kde.breezeng");
+    const QByteArray given = qgetenv(variable);
+    if (!qApp || (!given.isEmpty() && given != aurora)) {
+        return; // (a style the user or the program chose)
+    }
+    const QString file = qEnvironmentVariable("QT_QUICK_CONTROLS_CONF");
+    if (!file.endsWith(QLatin1String("/breeze-ng-controls.conf")) || !QFile::exists(file)) {
+        return;
+    }
+
+    bool wanted = false;
+#ifdef Q_OS_LINUX
+    dl_iterate_phdr(
+        [](dl_phdr_info *library, size_t, void *found) {
+            if (library->dlpi_name && strstr(library->dlpi_name, "/libKirigamiApp.so")) {
+                *static_cast<bool *>(found) = true;
+                return 1;
+            }
+            return 0;
+        },
+        &wanted);
+#endif
+    if (!wanted) {
+        static const QStringList names{QStringLiteral("filelight"),
+                                       QStringLiteral("kdeconnect-app"),
+                                       QStringLiteral("kdeconnect-sms"),
+                                       QStringLiteral("kjournaldbrowser"),
+                                       QStringLiteral("qrca"),
+                                       QStringLiteral("accountwizard")};
+        wanted = names.contains(QFileInfo(QCoreApplication::applicationFilePath()).fileName());
+    }
+    if (wanted) {
+        // (only where the style is there to be found: with its name and without its files a program does not start)
+        QStringList folders = qEnvironmentVariable("QML_IMPORT_PATH").split(QLatin1Char(':'), Qt::SkipEmptyParts);
+        folders << QLibraryInfo::path(QLibraryInfo::QmlImportsPath);
+        wanted = std::any_of(folders.cbegin(), folders.cend(), [](const QString &folder) {
+            return QFile::exists(folder + QLatin1String("/org/kde/breezeng/qmldir"));
+        });
+    }
+    if (!wanted) {
+        if (!given.isEmpty()) {
+            qunsetenv(variable);
+        }
+        return;
+    }
+    qputenv(variable, aurora);
+    QTimer::singleShot(0, qApp, [] {
+        if (qgetenv(variable) == aurora) {
+            qunsetenv(variable);
+        }
+    });
+#endif
+}
+
 Style::Style()
     : _helper(std::make_shared<Helper>(StyleConfigData::self()->sharedConfig()))
     , _shadowHelper(std::make_unique<ShadowHelper>(_helper))
@@ -406,6 +477,7 @@ Style::Style()
     , CE_IconButton(newControlElement(QStringLiteral("CE_IconButton")))
 #endif
 {
+    controlsStyleVariable();
 #if HAVE_QTDBUS
     // use DBus connection to update on breeze configuration change
     auto dbus = QDBusConnection::sessionBus();
